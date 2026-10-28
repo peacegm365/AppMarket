@@ -240,6 +240,10 @@
     <string name="waiting_install_confirmation">Waiting for installation</string>
     <string name="installer_delta_update">Delta updates</string>
     <string name="installer_delta_update_summary">Download and synthesize patch files when available</string>
+    <string name="download_multi_thread">Multi-threaded download</string>
+    <string name="download_multi_thread_summary">Split large packages into parallel segments for faster downloads</string>
+    <string name="download_connections">Parallel connections</string>
+    <string name="download_connections_summary">Number of connections used by each download task</string>
     <string name="installer_delta_fallback_notice">Notify on delta fallback</string>
     <string name="installer_delta_fallback_notice_summary">Show a toast when a patch cannot be applied and the full package is downloaded instead</string>
     <string name="installer_delta_fallback_toast">Delta update failed for %1$s, downloading full package: %2$s</string>

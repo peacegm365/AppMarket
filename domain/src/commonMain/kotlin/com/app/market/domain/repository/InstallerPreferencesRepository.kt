@@ -16,6 +16,13 @@ interface InstallerPreferencesRepository {
     fun deltaUpdateSupported(): Boolean
     suspend fun deltaUpdateEnabled(): Boolean
     suspend fun setDeltaUpdateEnabled(enabled: Boolean)
+    /** 大体积安装包按字节范围分片并发下载；关闭或单连接时按单连接下载。 */
+    fun multiThreadDownloadSupported(): Boolean
+    suspend fun multiThreadDownloadEnabled(): Boolean
+    suspend fun setMultiThreadDownloadEnabled(enabled: Boolean)
+    /** 分片并发连接数，取值 [1, 32]，1 表示单连接下载。 */
+    suspend fun downloadConnections(): Int
+    suspend fun setDownloadConnections(connections: Int)
 
     /** 增量回退全量时弹提示，用于暴露尚未实现的补丁格式分支。 */
     suspend fun deltaFallbackNoticeEnabled(): Boolean

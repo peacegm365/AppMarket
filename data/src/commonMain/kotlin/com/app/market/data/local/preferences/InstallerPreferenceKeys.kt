@@ -14,5 +14,7 @@ internal object InstallerPreferenceKeys {
     val UserActionNotRequired = BooleanPreferenceKey(Namespace, "user_action_not_required", default = false)
     val DeltaUpdate = BooleanPreferenceKey(Namespace, "delta_update", default = true)
     val DeltaFallbackNotice = BooleanPreferenceKey(Namespace, "delta_fallback_notice", default = true)
+    val MultiThreadDownload = BooleanPreferenceKey(Namespace, "multi_thread_download", default = true)
+    val DownloadConnections = StringPreferenceKey(Namespace, "download_connections")
     val XiaomiIslandOptimization = BooleanPreferenceKey(Namespace, "xiaomi_island_optimization")
 }

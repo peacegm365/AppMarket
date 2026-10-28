@@ -22,6 +22,10 @@ import com.app.market.resources.clipboard_link_detect
 import com.app.market.resources.clipboard_link_detect_summary
 import com.app.market.resources.device_profile
 import com.app.market.resources.device_profile_summary
+import com.app.market.resources.download_connections
+import com.app.market.resources.download_connections_summary
+import com.app.market.resources.download_multi_thread
+import com.app.market.resources.download_multi_thread_summary
 import com.app.market.resources.downloading_apps
 import com.app.market.resources.downloading_apps_summary
 import com.app.market.resources.filter_quick_games
@@ -183,6 +187,28 @@ fun SettingsTab(
                             checked = updatesState.showSystemUpdates,
                             onCheckedChange = updatesViewModel::setShowSystemUpdates,
                         )
+                        if (installerState.multiThreadDownloadSupported) {
+                            val downloadConnectionOptions = listOf(2, 4, 8, 16)
+                            SwitchPreference(
+                                title = stringResource(Res.string.download_multi_thread),
+                                summary = stringResource(Res.string.download_multi_thread_summary),
+                                checked = installerState.multiThreadDownloadEnabled,
+                                onCheckedChange = installerSettingsViewModel::setMultiThreadDownloadEnabled,
+                            )
+                            if (installerState.multiThreadDownloadEnabled) {
+                                WindowDropdownPreference(
+                                    title = stringResource(Res.string.download_connections),
+                                    summary = stringResource(Res.string.download_connections_summary),
+                                    items = downloadConnectionOptions.map { it.toString() },
+                                    selectedIndex = downloadConnectionOptions
+                                        .indexOf(installerState.downloadConnections)
+                                        .coerceAtLeast(0),
+                                    onSelectedIndexChange = {
+                                        installerSettingsViewModel.setDownloadConnections(downloadConnectionOptions[it])
+                                    },
+                                )
+                            }
+                        }
                         if (installerState.deltaUpdateSupported && selectedUpdateSource.capabilities.supportsDeltaUpdates) {
                             SwitchPreference(
                                 title = stringResource(Res.string.installer_delta_update),

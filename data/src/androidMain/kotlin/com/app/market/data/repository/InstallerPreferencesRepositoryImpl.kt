@@ -61,6 +61,24 @@ internal class InstallerPreferencesRepositoryImpl(
     override suspend fun setDeltaUpdateEnabled(enabled: Boolean) {
         preferences.put(InstallerPreferenceKeys.DeltaUpdate, enabled && deltaUpdateSupported())
     }
+    override fun multiThreadDownloadSupported(): Boolean = true
+    override suspend fun multiThreadDownloadEnabled(): Boolean =
+        multiThreadDownloadSupported() && preferences.read(InstallerPreferenceKeys.MultiThreadDownload)
+
+    override suspend fun setMultiThreadDownloadEnabled(enabled: Boolean) {
+        preferences.put(InstallerPreferenceKeys.MultiThreadDownload, enabled && multiThreadDownloadSupported())
+    }
+    override suspend fun downloadConnections(): Int =
+        preferences.read(InstallerPreferenceKeys.DownloadConnections)
+            ?.toIntOrNull()?.coerceIn(DOWNLOAD_CONNECTIONS_RANGE)
+            ?: DEFAULT_DOWNLOAD_CONNECTIONS
+
+    override suspend fun setDownloadConnections(connections: Int) {
+        preferences.put(
+            InstallerPreferenceKeys.DownloadConnections,
+            connections.coerceIn(DOWNLOAD_CONNECTIONS_RANGE).toString(),
+        )
+    }
 
     override suspend fun deltaFallbackNoticeEnabled(): Boolean =
         preferences.read(InstallerPreferenceKeys.DeltaFallbackNotice)
@@ -99,5 +117,7 @@ internal class InstallerPreferencesRepositoryImpl(
 
     private companion object {
         const val SYSTEM_APP_FLAGS = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
-    }
+        val DOWNLOAD_CONNECTIONS_RANGE = 1..32
+        const val DEFAULT_DOWNLOAD_CONNECTIONS = 8
+}
 }

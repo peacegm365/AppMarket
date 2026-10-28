@@ -43,6 +43,7 @@
 ## 特性概览
 
 - **多源聚合与自由定制**：支持独立为「搜索来源」、「更新来源」以及「今日来源」指定不同的商店源，各取所长。
+- **多线程分片下载**：大体积安装包按字节范围切分为多段并发下载，支持断点续传、分片独立重试与并行连接数调节（参考 AB Download Manager）。
 - **纯客户端增量更新**：内置多套差分算法还原引擎，可用时下载补丁包并于本地合成为完整 APK，节省 70%~90% 流量。
 - **全场景安装器支持**：支持系统标准 PackageInstaller、Shizuku 免 Root 静默安装、Root 极速静默安装以及第三方安装器交接。
 - **纯净体验与结果净化**：
@@ -149,6 +150,7 @@
 - [Shizuku](https://github.com/RikkaApps/Shizuku) - Android 系统级 API 免 Root 调用框架
 - [HiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass) - Android 非公开 API 限制绕过方案
 - [HDiffPatch](https://github.com/sisong/HDiffPatch) - 高性能差分与补丁还原库
+- [AB Download Manager](https://github.com/amir1376/ab-download-manager) - 多线程分片下载设计参考（字节范围分片、并发连接与断点续传）
 - [HyperNotification](https://github.com/xzakota/HyperNotification) - 小米澎湃焦点通知与超级岛适配支持
 - [HSSkyBoy/AppMarket](https://github.com/HSSkyBoy/AppMarket) - 移植了商店外链解析与剪贴板识别、Monet/AMOLED 主题色彩管线及多源分类浏览等核心功能，感谢原作者 @HSSkyBoy 的开源贡献。
 

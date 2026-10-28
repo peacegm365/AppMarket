@@ -41,6 +41,11 @@ class DesktopInstallerPreferencesRepositoryImpl : InstallerPreferencesRepository
     override fun deltaUpdateSupported(): Boolean = false
     override suspend fun deltaUpdateEnabled(): Boolean = false
     override suspend fun setDeltaUpdateEnabled(enabled: Boolean) {}
+    override fun multiThreadDownloadSupported(): Boolean = false
+    override suspend fun multiThreadDownloadEnabled(): Boolean = false
+    override suspend fun setMultiThreadDownloadEnabled(enabled: Boolean) {}
+    override suspend fun downloadConnections(): Int = 1
+    override suspend fun setDownloadConnections(connections: Int) {}
     override suspend fun deltaFallbackNoticeEnabled(): Boolean = false
     override suspend fun setDeltaFallbackNoticeEnabled(enabled: Boolean) {}
     override fun focusNotificationSupported(): Boolean = false

@@ -241,6 +241,10 @@
     <string name="waiting_install_confirmation">等待安装完成</string>
     <string name="installer_delta_update">增量更新</string>
     <string name="installer_delta_update_summary">可用时下载补丁包并合成为 APK</string>
+    <string name="download_multi_thread">多线程下载</string>
+    <string name="download_multi_thread_summary">大体积安装包分片并发下载，提升下载速度</string>
+    <string name="download_connections">并行连接数</string>
+    <string name="download_connections_summary">每个下载任务同时使用的连接数量</string>
     <string name="installer_delta_fallback_notice">增量回退提示</string>
     <string name="installer_delta_fallback_notice_summary">补丁无法合成、改下整包时弹出提示</string>
     <string name="installer_delta_fallback_toast">%1$s 增量更新失败，回退全量下载：%2$s</string>

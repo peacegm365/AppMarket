@@ -14,6 +14,7 @@ import com.app.market.data.install.backend.StandardInstallerBackend
 import com.app.market.data.install.backend.root.RootBinderBridge
 import com.app.market.data.install.network.ArtifactSourceReader
 import com.app.market.data.install.network.InstallHttpClient
+import com.app.market.data.install.network.SegmentedDownloader
 import com.app.market.data.install.platform.InstallResultHandler
 import com.app.market.data.install.platform.InstallTaskProcessor
 import com.app.market.data.install.platform.PackageChangeHandler
@@ -71,6 +72,7 @@ internal actual val platformDataModule: Module = module {
     singleOf(::ArtifactStagingStore)
     singleOf(::InstallHttpClient)
     singleOf(::DeltaFallbackBus)
+    singleOf(::SegmentedDownloader)
     singleOf(::ArtifactSourceReader)
     singleOf(::PackageStagingDownloader)
     singleOf(::PrivilegedPackageInstallerFactory)

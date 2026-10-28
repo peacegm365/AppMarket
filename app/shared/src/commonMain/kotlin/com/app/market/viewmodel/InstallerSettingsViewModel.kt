@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private const val DEFAULT_DOWNLOAD_CONNECTIONS = 8
+
 @Immutable
 data class InstallerSettingsUiState(
     val mode: InstallerMode = InstallerMode.STANDARD,
@@ -23,6 +25,9 @@ data class InstallerSettingsUiState(
     val deltaUpdateSupported: Boolean = false,
     val deltaUpdateEnabled: Boolean = false,
     val deltaFallbackNoticeEnabled: Boolean = true,
+    val multiThreadDownloadSupported: Boolean = false,
+    val multiThreadDownloadEnabled: Boolean = false,
+    val downloadConnections: Int = DEFAULT_DOWNLOAD_CONNECTIONS,
     val focusNotificationSupported: Boolean = false,
     val xiaomiIslandSupported: Boolean = false,
     val xiaomiIslandOptimizationEnabled: Boolean = false,
@@ -80,6 +85,9 @@ class InstallerSettingsViewModel(
             deltaUpdateSupported = controller.deltaUpdateSupported(),
             deltaUpdateEnabled = controller.deltaUpdateEnabled(),
             deltaFallbackNoticeEnabled = controller.deltaFallbackNoticeEnabled(),
+            multiThreadDownloadSupported = controller.multiThreadDownloadSupported(),
+            multiThreadDownloadEnabled = controller.multiThreadDownloadEnabled(),
+            downloadConnections = controller.downloadConnections(),
             focusNotificationSupported = controller.focusNotificationSupported(),
             xiaomiIslandSupported = controller.xiaomiIslandSupported(),
             xiaomiIslandOptimizationEnabled = controller.xiaomiIslandOptimizationEnabled(),
@@ -166,6 +174,15 @@ class InstallerSettingsViewModel(
         if (!_uiState.value.deltaUpdateSupported) return
         _uiState.update { it.copy(deltaUpdateEnabled = enabled) }
         viewModelScope.launch { controller.setDeltaUpdateEnabled(enabled) }
+    }
+    fun setMultiThreadDownloadEnabled(enabled: Boolean) {
+        if (!_uiState.value.multiThreadDownloadSupported) return
+        _uiState.update { it.copy(multiThreadDownloadEnabled = enabled) }
+        viewModelScope.launch { controller.setMultiThreadDownloadEnabled(enabled) }
+    }
+    fun setDownloadConnections(connections: Int) {
+        _uiState.update { it.copy(downloadConnections = connections) }
+        viewModelScope.launch { controller.setDownloadConnections(connections) }
     }
 
     fun setXiaomiIslandOptimizationEnabled(enabled: Boolean) {
