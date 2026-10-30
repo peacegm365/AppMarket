@@ -20,7 +20,13 @@ import com.app.market.resources.nav_search
 import com.app.market.resources.nav_settings
 import com.app.market.resources.nav_updates
 import com.app.market.resources.settings_section_download_install
+import com.app.market.resources.settings_section_download_install_summary
+import com.app.market.resources.settings_section_detail_summary
+import com.app.market.resources.settings_section_general_summary
+import com.app.market.resources.settings_section_search_summary
 import com.app.market.resources.settings_section_sources
+import com.app.market.resources.settings_section_sources_summary
+import com.app.market.resources.settings_section_updates_summary
 import com.app.market.ui.component.MainTabScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.viewmodel.UpdatesViewModel
@@ -63,38 +69,38 @@ fun SettingsTab(
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     ArrowPreference(
                         title = stringResource(Res.string.settings_section_sources),
-                        summary = "",
+                        summary = stringResource(Res.string.settings_section_sources_summary),
                         onClick = { onNavigateCategory(SettingsCategories.SOURCES) },
                     )
                     if (appManagementSupported) {
                         ArrowPreference(
                             title = stringResource(Res.string.nav_updates),
-                            summary = "",
+                            summary = stringResource(Res.string.settings_section_updates_summary),
                             onClick = { onNavigateCategory(SettingsCategories.UPDATES) },
                         )
                     }
                     if (showSearchFilters) {
                         ArrowPreference(
                             title = stringResource(Res.string.nav_search),
-                            summary = "",
+                            summary = stringResource(Res.string.settings_section_search_summary),
                             onClick = { onNavigateCategory(SettingsCategories.SEARCH) },
                         )
                     }
                     if (showDetailOptions) {
                         ArrowPreference(
                             title = stringResource(Res.string.app_detail),
-                            summary = "",
+                            summary = stringResource(Res.string.settings_section_detail_summary),
                             onClick = { onNavigateCategory(SettingsCategories.APP_DETAIL) },
                         )
                     }
                     ArrowPreference(
                         title = stringResource(Res.string.settings_section_download_install),
-                        summary = "",
+                        summary = stringResource(Res.string.settings_section_download_install_summary),
                         onClick = { onNavigateCategory(SettingsCategories.DOWNLOAD_INSTALL) },
                     )
                     ArrowPreference(
                         title = stringResource(Res.string.general),
-                        summary = "",
+                        summary = stringResource(Res.string.settings_section_general_summary),
                         onClick = { onNavigateCategory(SettingsCategories.GENERAL) },
                     )
                 }

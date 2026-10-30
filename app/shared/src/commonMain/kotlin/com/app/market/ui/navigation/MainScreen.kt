@@ -160,8 +160,8 @@ fun MainPage(
             add(MainTab.Games)
             add(MainTab.Apps)
             if (appManagementSupported) add(MainTab.Updates)
-            add(MainTab.Search)
             add(MainTab.Downloads)
+            add(MainTab.Search)
             add(MainTab.Settings)
         }.filterNot { it.barTabKey() in hiddenTabs }
     }
@@ -454,23 +454,6 @@ fun MainPage(
                         ),
                     padding.calculateBottomPadding(),
                 )
-                // 右上角悬浮入口：下载管理
-                IconButton(
-                    onClick = { navigator.push(Route.DownloadingApps) },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
-                        .padding(top = 6.dp, end = 14.dp)
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.9f)),
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.Download,
-                        contentDescription = stringResource(Res.string.downloading_apps),
-                        tint = MiuixTheme.colorScheme.onSurface,
-                    )
-                }
             }
         }
     }

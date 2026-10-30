@@ -202,28 +202,6 @@ fun SettingsCategoryScreen(
                                 checked = updatesState.showSystemUpdates,
                                 onCheckedChange = updatesViewModel::setShowSystemUpdates,
                             )
-                            if (installerState.multiThreadDownloadSupported) {
-                                val downloadConnectionOptions = listOf(2, 4, 8, 16)
-                                SwitchPreference(
-                                    title = stringResource(Res.string.download_multi_thread),
-                                    summary = stringResource(Res.string.download_multi_thread_summary),
-                                    checked = installerState.multiThreadDownloadEnabled,
-                                    onCheckedChange = installerSettingsViewModel::setMultiThreadDownloadEnabled,
-                                )
-                                if (installerState.multiThreadDownloadEnabled) {
-                                    WindowDropdownPreference(
-                                        title = stringResource(Res.string.download_connections),
-                                        summary = stringResource(Res.string.download_connections_summary),
-                                        items = downloadConnectionOptions.map { it.toString() },
-                                        selectedIndex = downloadConnectionOptions
-                                            .indexOf(installerState.downloadConnections)
-                                            .coerceAtLeast(0),
-                                        onSelectedIndexChange = {
-                                            installerSettingsViewModel.setDownloadConnections(downloadConnectionOptions[it])
-                                        },
-                                    )
-                                }
-                            }
                             if (installerState.deltaUpdateSupported && selectedUpdateSource.capabilities.supportsDeltaUpdates) {
                                 SwitchPreference(
                                     title = stringResource(Res.string.installer_delta_update),
@@ -309,6 +287,28 @@ fun SettingsCategoryScreen(
                             }
                         }
                         SettingsCategories.DOWNLOAD_INSTALL -> {
+                            if (installerState.multiThreadDownloadSupported) {
+                                val downloadConnectionOptions = listOf(2, 4, 8, 16)
+                                SwitchPreference(
+                                    title = stringResource(Res.string.download_multi_thread),
+                                    summary = stringResource(Res.string.download_multi_thread_summary),
+                                    checked = installerState.multiThreadDownloadEnabled,
+                                    onCheckedChange = installerSettingsViewModel::setMultiThreadDownloadEnabled,
+                                )
+                                if (installerState.multiThreadDownloadEnabled) {
+                                    WindowDropdownPreference(
+                                        title = stringResource(Res.string.download_connections),
+                                        summary = stringResource(Res.string.download_connections_summary),
+                                        items = downloadConnectionOptions.map { it.toString() },
+                                        selectedIndex = downloadConnectionOptions
+                                            .indexOf(installerState.downloadConnections)
+                                            .coerceAtLeast(0),
+                                        onSelectedIndexChange = {
+                                            installerSettingsViewModel.setDownloadConnections(downloadConnectionOptions[it])
+                                        },
+                                    )
+                                }
+                            }
                             ArrowPreference(
                                 title = stringResource(Res.string.downloading_apps),
                                 summary = stringResource(Res.string.downloading_apps_summary),
