@@ -327,6 +327,8 @@
     <string name="about_project">About this project</string>
     <string name="check_update">Check for updates</string>
     <string name="check_update_summary">Check whether a new version is available</string>
+    <string name="auto_check_updates">Auto check for updates</string>
+    <string name="auto_check_updates_summary">Automatically check for new versions every time AppMarket starts</string>
     <string name="check_update_current">You are already on the latest version</string>
     <string name="check_update_failed">Update check failed</string>
     <string name="update_available_title">Update available</string>
