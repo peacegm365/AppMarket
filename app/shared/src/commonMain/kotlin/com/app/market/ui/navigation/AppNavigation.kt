@@ -54,7 +54,6 @@ import com.app.market.viewmodel.InstallerSettingsViewModel
 import com.app.market.viewmodel.ManualUpdateViewModel
 import com.app.market.viewmodel.SavedPackagesViewModel
 import com.app.market.viewmodel.SearchViewModel
-import com.app.market.viewmodel.SelfUpdateViewModel
 import com.app.market.viewmodel.ThemeSettingsViewModel
 import com.app.market.viewmodel.TodayViewModel
 import com.app.market.viewmodel.UpdateHistoryViewModel
@@ -91,15 +90,14 @@ fun AppNavigation(
     val installerSettingsViewModel = koinViewModel<InstallerSettingsViewModel>()
     val todayViewModel = koinViewModel<TodayViewModel>()
     val categoryViewModel = koinViewModel<CategoryViewModel>()
-    val selfUpdateViewModel = koinViewModel<SelfUpdateViewModel>()
     val swipeBackDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
         NavSwipeDirection.RightToLeft
     } else {
         NavSwipeDirection.LeftToRight
     }
 
-    // 每次进入应用自动检查新版本，有新版时弹出更新提示
-    LaunchedEffect(Unit) { selfUpdateViewModel.check(userInitiated = false) }
+    // 每次进入应用自动检查新版本，命中后作为普通更新行出现在更新页
+    LaunchedEffect(Unit) { updatesViewModel.checkSelfUpdate(userInitiated = false) }
     LaunchedEffect(externalDetailLink, externalDetailQuery) {
         val link = externalDetailLink ?: return@LaunchedEffect
         navigator.openMarketLink(link, externalDetailQuery)
@@ -124,7 +122,6 @@ fun AppNavigation(
 
     CompositionLocalProvider(LocalNavigator provides navigator) {
         ClipboardLinkPrompt(onOpen = { navigator.openMarketLink(it) })
-        SelfUpdateDialog(viewModel = selfUpdateViewModel)
         NavDisplay(
             backStack = backStack,
             onBack = { navigator.pop() },
@@ -285,13 +282,13 @@ fun AppNavigation(
             }
             entry<Route.About>(swipeDismiss = swipeBackDirection) {
                 val uriHandler = LocalUriHandler.current
-                val aboutState by selfUpdateViewModel.uiState.collectAsStateWithLifecycle()
+                val aboutState by updatesViewModel.selfUpdateState.collectAsStateWithLifecycle()
                 AboutScreen(
                     onBack = { navigator.pop() },
                     onOpenUrl = { uriHandler.openUri(it) },
-                    onCheckUpdate = { selfUpdateViewModel.check(userInitiated = true) },
+                    onCheckUpdate = { updatesViewModel.checkSelfUpdate(userInitiated = true) },
                     autoCheckUpdates = aboutState.autoCheck,
-                    onAutoCheckUpdatesChange = selfUpdateViewModel::setAutoCheckUpdates,
+                    onAutoCheckUpdatesChange = updatesViewModel::setAutoCheckUpdates,
                 )
             }
             entry<Route.ThemeSettings>(swipeDismiss = swipeBackDirection) {
@@ -302,61 +299,7 @@ fun AppNavigation(
     }
 }
 
-/** 检查到新版本时的更新弹窗；下载与安装由 [SelfUpdateViewModel] 驱动。 */
-@Composable
-private fun SelfUpdateDialog(viewModel: SelfUpdateViewModel) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val update = state.update
-    WindowDialog(
-        show = state.dialogVisible && update != null,
-        title = update?.let { "${stringResource(Res.string.update_available_title)} ${it.tag}" }.orEmpty(),
-        onDismissRequest = viewModel::consumeDialog,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (state.downloading) {
-                // 下载中：转圈 + 实时百分比
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    InfiniteProgressIndicator(size = 24.dp)
-                    Text(
-                        text = stringResource(Res.string.update_downloading, state.progressPercent ?: 0),
-                        modifier = Modifier.weight(1f),
-                        color = MiuixTheme.colorScheme.onSurface,
-                    )
-                }
-            } else {
-                // 更新日志：纯文本可滚动，超长不截断
-                Text(
-                    text = update?.notes?.takeIf { it.isNotBlank() }
-                        ?: stringResource(Res.string.no_change_log),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 280.dp)
-                        .verticalScroll(rememberScrollState()),
-                    color = MiuixTheme.colorScheme.onSurface,
-                )
-            }
-            Row(modifier = Modifier.fillMaxWidth()) {
-                AppTextButton(
-                    modifier = Modifier.weight(1f),
-                    text = stringResource(Res.string.later),
-                    onClick = viewModel::consumeDialog,
-                )
-                Spacer(Modifier.width(16.dp))
-                AppTextButton(
-                    modifier = Modifier.weight(1f),
-                    text = stringResource(Res.string.update_now),
-                    enabled = !state.downloading,
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                    onClick = viewModel::downloadAndInstall,
-                )
-            }
-        }
-    }
-}
+/** 关于页「检查更新」入口；自更新结果以普通更新行融入更新页（不再弹窗）。 */
 internal fun ignoredDetailRoute(entry: IgnoredUpdate, activeSource: AppSource): Route.AppDetail {
     val sameSource = entry.source == activeSource
     return Route.AppDetail(
