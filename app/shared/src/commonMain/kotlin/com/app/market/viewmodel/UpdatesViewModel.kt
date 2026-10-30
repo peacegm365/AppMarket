@@ -23,6 +23,8 @@ import com.app.market.resources.check_update_failed
 import com.app.market.resources.update_available_title
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -90,7 +92,7 @@ class UpdatesViewModel(
     val searchSources: StateFlow<Set<AppSource>> = prefs.searchSources
     val todaySource: StateFlow<AppSource> = prefs.todaySource
     val categorySource: StateFlow<AppSource> = prefs.categorySource
-    val updateSource: StateFlow<AppSource> = prefs.updateSource
+    val updateSource: StateFlow<AppSource?> = prefs.updateSource
 
     // App-detail display toggles; consumed by the detail screen, surfaced here for the settings UI.
     val showAppComments: StateFlow<Boolean> = prefs.showAppComments
@@ -132,7 +134,7 @@ class UpdatesViewModel(
         viewModelScope.launch {
             val selectedSource = prefs.updateSource.value
             // The legacy cache is Xiaomi-owned. Never show it while a non-Xiaomi update source is selected.
-            val cached = if (selectedSource == AppSource.XIAOMI) {
+            val cached = if (selectedSource == AppSource.XIAOMI || selectedSource == null) {
                 sources.loadReconciledCachedUpdates()
             } else {
                 emptyList()
@@ -181,7 +183,7 @@ class UpdatesViewModel(
     fun setSearchSource(value: AppSource) = persist { prefs.setSearchSources(setOf(value)) }
     fun setCategorySource(value: AppSource) = persist { prefs.setCategorySource(value) }
     fun setTodaySource(value: AppSource) = persist { prefs.setTodaySource(value) }
-    fun setUpdateSource(value: AppSource) = persist { prefs.setUpdateSource(value) }
+    fun setUpdateSource(value: AppSource?) = persist { prefs.setUpdateSource(value) }
 
     fun startInitialCheck() {
         if (initialCheckStarted) return
@@ -199,13 +201,48 @@ class UpdatesViewModel(
             try {
                 val selectedSource = prefs.updateSource.value
                 var latestLiveUpdates: List<MarketAppInfo>? = null
-                sources.checkUpdatesFlow(selectedSource).collect { updates ->
-                    latestLiveUpdates = updates
-                    _raw.update { current ->
-                        current.copy(
-                            all = preserveKnownDeltaSizes(current.all, updates),
-                            appListPermissionRequired = false,
-                        )
+                if (selectedSource == null) {
+                    // 全部来源：并发检查，单源失败不拖垮整体，同一应用取最高版本号展示
+                    val perSourceResults = mutableMapOf<AppSource, List<MarketAppInfo>>()
+                    var succeededSources = 0
+                    coroutineScope {
+                        AppSource.entries.filter { it.capabilities.supportsUpdates }.forEach { source ->
+                            launch {
+                                try {
+                                    sources.checkUpdatesFlow(source).collect { updates ->
+                                        perSourceResults[source] = updates
+                                        val merged = mergeHighestVersion(perSourceResults.values.flatten())
+                                        latestLiveUpdates = merged
+                                        _raw.update { current ->
+                                            current.copy(
+                                                all = preserveKnownDeltaSizes(current.all, merged),
+                                                appListPermissionRequired = false,
+                                            )
+                                        }
+                                    }
+                                    succeededSources++
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: InstalledPackagesUnavailableException) {
+                                    throw e
+                                } catch (_: Throwable) {
+                                    // 单个来源检查失败（网络/协议）不阻断其他来源
+                                }
+                            }
+                        }
+                    }
+                    if (succeededSources == 0) {
+                        throw IllegalStateException("All update sources failed")
+                    }
+                } else {
+                    sources.checkUpdatesFlow(selectedSource).collect { updates ->
+                        latestLiveUpdates = updates
+                        _raw.update { current ->
+                            current.copy(
+                                all = preserveKnownDeltaSizes(current.all, updates),
+                                appListPermissionRequired = false,
+                            )
+                        }
                     }
                 }
                 val finalUpdates = latestLiveUpdates ?: _raw.value.all
@@ -219,7 +256,7 @@ class UpdatesViewModel(
                 }
                 // 空结果不覆盖缓存：市场接口偶发返回空时保住暖启动列表（已装上的行会在对账时被剔除），
                 // 避免一次静默的空响应把更新列表“洗没”且重启后依然为空
-                if (selectedSource == AppSource.XIAOMI && finalUpdates.isNotEmpty()) {
+                if ((selectedSource == AppSource.XIAOMI || selectedSource == null) && finalUpdates.isNotEmpty()) {
                     prefs.saveCachedUpdates(finalUpdates)
                 }
             } catch (_: InstalledPackagesUnavailableException) {
@@ -268,6 +305,10 @@ class UpdatesViewModel(
     fun downloadAll(apps: List<MarketAppInfo>) {
         apps.forEach(::download)
     }
+    /** 全部来源合并：同一应用取最高版本号的那条（下载元数据随胜出来源）。 */
+    private fun mergeHighestVersion(apps: List<MarketAppInfo>): List<MarketAppInfo> =
+        apps.groupBy(MarketAppInfo::packageName)
+            .mapNotNull { (_, group) -> group.maxByOrNull(MarketAppInfo::versionCode) }
 
     /** 关于页「检查更新」/启动自检：检查 AppMarket 自身新版本，命中后作为普通更新行并入更新列表。 */
     fun checkSelfUpdate(userInitiated: Boolean) {
