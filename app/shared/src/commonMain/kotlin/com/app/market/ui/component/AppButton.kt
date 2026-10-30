@@ -2,6 +2,7 @@ package com.app.market.ui.component
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.runtime.Composable
@@ -230,6 +232,7 @@ fun AppCompactButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     colors: ButtonColors = appTintedButtonColors(),
+    borderColor: Color? = null,
     minHeight: Dp = ActionButtonMinHeight,
     insideMargin: PaddingValues = ActionButtonInsideMargin,
 ) {
@@ -241,7 +244,11 @@ fun AppCompactButton(
         cornerRadius = 100.dp,
         minHeight = minHeight,
         insideMargin = insideMargin,
-        modifier = modifier,
+        modifier = if (borderColor != null) {
+            modifier.border(1.5.dp, borderColor, RoundedCornerShape(100.dp))
+        } else {
+            modifier
+        },
     )
 }
 
@@ -308,47 +315,46 @@ fun AppActionButton(
                         )
                     }
                 }
-                // 内列锚定进度按钮宽度：速度文本在其正下方居中
-                Column {
-                    DownloadProgressButton(
-                        label = when (downloadState.phase) {
-                            DownloadPhase.PAUSED -> stringResource(Res.string.download_paused)
-                            DownloadPhase.INSTALLING -> stringResource(Res.string.installing_short)
-                            DownloadPhase.AWAITING_USER_ACTION -> stringResource(Res.string.waiting_install_confirmation)
-                            else -> percent?.let { "$it%" } ?: stringResource(Res.string.downloading_short)
-                        },
-                        // 百分比逐位变化会让按钮宽度抖动；仅百分比文案定宽，其余文案保持随内容自适应
-                        fixedLabelWidth = if (downloadState.phase == DownloadPhase.DOWNLOADING && percent != null) {
-                            ProgressLabelFixedWidth
-                        } else {
-                            null
-                        },
-                        fraction = (percent ?: 0).coerceIn(0, 100) / 100f,
-                        onClick = {
-                            if (downloadState.isPaused) {
-                                onResumeDownload()
-                            } else if (downloadState.phase in CancelableDownloadPhases) {
-                                onCancel(packageName)
-                            }
-                        },
-                        minHeight = minHeight,
-                        insideMargin = insideMargin,
-                    )
-                    // 有下载进度时在进度按钮正下方显示实时速度（数据层每秒发布一次）
-                    if (downloadState.phase == DownloadPhase.DOWNLOADING && downloadState.speedBps > 0L) {
-                        Text(
-                            text = formatSpeed(downloadState.speedBps),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 2.dp),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                        )
-                    }
-                }
+                DownloadProgressButton(
+                    label = when (downloadState.phase) {
+                        DownloadPhase.PAUSED -> stringResource(Res.string.download_paused)
+                        DownloadPhase.INSTALLING -> stringResource(Res.string.installing_short)
+                        DownloadPhase.AWAITING_USER_ACTION -> stringResource(Res.string.waiting_install_confirmation)
+                        else -> percent?.let { "$it%" } ?: stringResource(Res.string.downloading_short)
+                    },
+                    // 百分比逐位变化会让按钮宽度抖动；仅百分比文案定宽，其余文案保持随内容自适应
+                    fixedLabelWidth = if (downloadState.phase == DownloadPhase.DOWNLOADING && percent != null) {
+                        ProgressLabelFixedWidth
+                    } else {
+                        null
+                    },
+                    fraction = (percent ?: 0).coerceIn(0, 100) / 100f,
+                    onClick = {
+                        if (downloadState.isPaused) {
+                            onResumeDownload()
+                        } else if (downloadState.phase in CancelableDownloadPhases) {
+                            onCancel(packageName)
+                        }
+                    },
+                    minHeight = minHeight,
+                    insideMargin = insideMargin,
+                )
+            }
+            // 速度显示在进度按钮正下方：start 34.dp 抵消左侧 X（28dp + 6dp 间距），与按钮同宽居中
+            if (downloadState.phase == DownloadPhase.DOWNLOADING && downloadState.speedBps > 0L) {
+                Text(
+                    text = formatSpeed(downloadState.speedBps),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp, start = 34.dp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
         WindowDialog(
@@ -390,13 +396,20 @@ fun AppActionButton(
     }
     val click: () -> Unit =
         if (downloadState?.isComplete == true) ({ onInstallDownloaded(packageName) }) else onAction
-    // "Open" (already installed) keeps the neutral look; install uses green, other actions primary blue.
+    // "Open" (already installed) keeps the neutral look; install/更新 use outline style
+    // (colored border + colored text, no fill): install green, update primary blue.
+    val isInstallAction = actionKind == AppActionKind.INSTALL || downloadState?.isComplete == true
     val neutral = downloadState == null && actionKind == AppActionKind.OPEN
+    val outlineColor = when {
+        isInstallAction -> AppInstallGreen
+        actionKind == AppActionKind.UPDATE -> MiuixTheme.colorScheme.primary
+        else -> null
+    }
     val colors = when {
         neutral -> ButtonDefaults.buttonColors()
-        actionKind == AppActionKind.INSTALL -> ButtonDefaults.buttonColors(
-            color = AppInstallGreen,
-            contentColor = Color.White,
+        outlineColor != null -> ButtonDefaults.buttonColors(
+            color = Color.Transparent,
+            contentColor = outlineColor,
         )
         else -> ButtonDefaults.buttonColorsPrimary()
     }
@@ -406,6 +419,7 @@ fun AppActionButton(
         enabled = enabled,
         modifier = modifier,
         colors = colors,
+        borderColor = outlineColor?.takeIf { !neutral },
         minHeight = minHeight,
         insideMargin = insideMargin,
     )
