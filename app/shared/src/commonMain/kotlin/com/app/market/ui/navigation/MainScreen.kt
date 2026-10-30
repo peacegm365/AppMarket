@@ -47,6 +47,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.domain.model.preference.HomePage
+import com.app.market.domain.model.theme.BottomBarTab
 import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.Res
@@ -106,6 +107,15 @@ import kotlin.math.abs
 // 主页签集合按平台能力裁剪：桌面端（无法扫描已装应用 / 安装）不含「更新」。
 private enum class MainTab { Today, Games, Apps, Updates, Search, Settings }
 
+private fun MainTab.barTabKey(): String? = when (this) {
+    MainTab.Today -> BottomBarTab.TODAY.key
+    MainTab.Games -> BottomBarTab.GAMES.key
+    MainTab.Apps -> BottomBarTab.APPS.key
+    MainTab.Updates -> BottomBarTab.UPDATES.key
+    MainTab.Search -> BottomBarTab.SEARCH.key
+    MainTab.Settings -> null
+}
+
 @Composable
 fun MainPage(
     navigator: Navigator,
@@ -124,7 +134,8 @@ fun MainPage(
     val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
     val updatesState by updatesViewModel.uiState.collectAsStateWithLifecycle()
     val appManagementSupported = uiPlatform.packageInstallationSupported
-    val tabs = remember(appManagementSupported) {
+    val hiddenTabs by themePreferences.hiddenTabs.collectAsStateWithLifecycle()
+    val tabs = remember(appManagementSupported, hiddenTabs) {
         buildList {
             add(MainTab.Today)
             add(MainTab.Games)
@@ -132,7 +143,7 @@ fun MainPage(
             if (appManagementSupported) add(MainTab.Updates)
             add(MainTab.Search)
             add(MainTab.Settings)
-        }
+        }.filterNot { it.barTabKey() in hiddenTabs }
     }
     val searchPage = tabs.indexOf(MainTab.Search)
     fun homeIndexOf(page: HomePage): Int =
@@ -150,7 +161,9 @@ fun MainPage(
     var notificationPermissionRequested by remember { mutableStateOf(false) }
     var searchFocusRequestId by remember { mutableIntStateOf(0) }
     val onSearchTabClick = {
-        if (selectedPage == searchPage && !mainPagerState.isNavigating) {
+        if (searchPage < 0) {
+            // 搜索标签已被隐藏：外部搜索入口退化为提示，由调用方保持当前页
+        } else if (selectedPage == searchPage && !mainPagerState.isNavigating) {
             searchFocusRequestId += 1
         } else {
             mainPagerState.animateToPage(searchPage)
@@ -168,7 +181,7 @@ fun MainPage(
 
     LaunchedEffect(pendingSearchKeyword) {
         val keyword = pendingSearchKeyword ?: return@LaunchedEffect
-        mainPagerState.animateToPage(searchPage)
+        if (searchPage >= 0) mainPagerState.animateToPage(searchPage)
         if (keyword.isNotEmpty()) searchViewModel.searchWith(keyword) else searchFocusRequestId += 1
         onPendingSearchConsumed()
     }
