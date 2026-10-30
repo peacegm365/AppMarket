@@ -12,7 +12,6 @@ import com.app.market.domain.model.preference.HomePage
 import com.app.market.domain.model.update.IgnoredUpdate
 import com.app.market.domain.model.update.SelfUpdate
 import com.app.market.domain.repository.DownloadRepository
-import com.app.market.domain.repository.InstallerPreferencesRepository
 import com.app.market.domain.repository.MarketSourceRepository
 import com.app.market.domain.repository.PackageRepository
 import com.app.market.domain.repository.SelfUpdateRepository
@@ -64,13 +63,11 @@ private data class RawUpdates(
     val selfUpdate: MarketAppInfo? = null,
 )
 
-/** 自更新检查状态（更新列表里的 AppMarket 行 + 关于页开关）。 */
+/** 自更新检查状态（更新列表里的 AppMarket 行）。 */
 @Immutable
 data class SelfUpdateUiState(
     val checking: Boolean = false,
     val update: SelfUpdate? = null,
-    /** 关于页「自动检查更新」开关状态。 */
-    val autoCheck: Boolean = true,
 )
 
 class UpdatesViewModel(
@@ -80,7 +77,6 @@ class UpdatesViewModel(
     private val packages: PackageRepository,
     private val uiPlatform: UiPlatform,
     private val selfUpdateRepository: SelfUpdateRepository,
-    private val installerPreferences: InstallerPreferencesRepository,
 ) : ViewModel() {
 
     // Seeded loading=true so Compose can request notification permission before the first live check
@@ -131,10 +127,6 @@ class UpdatesViewModel(
     private var latestSelfUpdate: SelfUpdate? = null
 
     init {
-        viewModelScope.launch {
-            val enabled = runCatching { installerPreferences.autoCheckUpdatesEnabled() }.getOrDefault(true)
-            _selfUpdateState.update { it.copy(autoCheck = enabled) }
-        }
         // Seed the last result for an instant warm launch — reconciled against the installed set so
         // out-of-band updates don't flash a stale row. Only while the live check hasn't returned yet.
         viewModelScope.launch {
@@ -278,9 +270,7 @@ class UpdatesViewModel(
     fun checkSelfUpdate(userInitiated: Boolean) {
         if (_selfUpdateState.value.checking) return
         viewModelScope.launch {
-            val autoCheck = runCatching { installerPreferences.autoCheckUpdatesEnabled() }.getOrDefault(true)
-            if (!userInitiated && !autoCheck) return@launch
-            _selfUpdateState.update { it.copy(checking = true, autoCheck = autoCheck) }
+            _selfUpdateState.update { it.copy(checking = true) }
             val latest = try {
                 selfUpdateRepository.latestRelease()
             } catch (error: CancellationException) {
@@ -301,12 +291,6 @@ class UpdatesViewModel(
                     uiPlatform.showToast(getString(Res.string.check_update_current))
             }
         }
-    }
-
-    /** 关于页「自动检查更新」开关：保存并立即生效（关闭后启动/进更新页不再自动检查，手动检查仍可用）。 */
-    fun setAutoCheckUpdates(enabled: Boolean) {
-        _selfUpdateState.update { it.copy(autoCheck = enabled) }
-        viewModelScope.launch { installerPreferences.setAutoCheckUpdatesEnabled(enabled) }
     }
 
     /** 自身新版本折算为普通更新行，随其余更新共同展示/下载/安装。 */

@@ -41,6 +41,7 @@ import com.app.market.ui.screen.IgnoredAppsScreen
 import com.app.market.ui.screen.InstallerSettingsScreen
 import com.app.market.ui.screen.ManualUpdateScreen
 import com.app.market.ui.screen.SavedPackagesScreen
+import com.app.market.ui.screen.SettingsCategoryScreen
 import com.app.market.ui.screen.ThemeSettingsScreen
 import com.app.market.ui.screen.TodayArticleScreen
 import com.app.market.ui.screen.UpdateHistoryScreen
@@ -139,6 +140,7 @@ fun AppNavigation(
                     installerSettingsViewModel = installerSettingsViewModel,
                     todayViewModel = todayViewModel,
                     categoryViewModel = categoryViewModel,
+                    downloadViewModel = koinViewModel<DownloadingAppsViewModel>(),
                     pendingSearchKeyword = pendingSearchKeyword,
                     onPendingSearchConsumed = { pendingSearchKeyword = null },
                 )
@@ -282,18 +284,31 @@ fun AppNavigation(
             }
             entry<Route.About>(swipeDismiss = swipeBackDirection) {
                 val uriHandler = LocalUriHandler.current
-                val aboutState by updatesViewModel.selfUpdateState.collectAsStateWithLifecycle()
                 AboutScreen(
                     onBack = { navigator.pop() },
                     onOpenUrl = { uriHandler.openUri(it) },
-                    onCheckUpdate = { updatesViewModel.checkSelfUpdate(userInitiated = true) },
-                    autoCheckUpdates = aboutState.autoCheck,
-                    onAutoCheckUpdatesChange = updatesViewModel::setAutoCheckUpdates,
                 )
             }
             entry<Route.ThemeSettings>(swipeDismiss = swipeBackDirection) {
                 val vm = koinViewModel<ThemeSettingsViewModel>()
                 ThemeSettingsScreen(vm, onBack = { navigator.pop() })
+            }
+            entry<Route.SettingsCategory>(swipeDismiss = swipeBackDirection) { route ->
+                SettingsCategoryScreen(
+                    category = route.category,
+                    updatesViewModel = updatesViewModel,
+                    installerSettingsViewModel = installerSettingsViewModel,
+                    onBack = { navigator.pop() },
+                    onNavigateIgnored = { navigator.push(Route.IgnoredApps) },
+                    onNavigateManualUpdate = { navigator.push(Route.ManualUpdate) },
+                    onNavigateUpdateHistory = { navigator.push(Route.UpdateHistory) },
+                    onNavigateSavedPackages = { navigator.push(Route.SavedPackages) },
+                    onNavigateDownloadingApps = { navigator.push(Route.DownloadingApps) },
+                    onNavigateInstaller = { navigator.push(Route.InstallerSettings) },
+                    onNavigateDeviceProfile = { navigator.push(Route.DeviceProfile) },
+                    onNavigateTheme = { navigator.push(Route.ThemeSettings) },
+                    onNavigateAbout = { navigator.push(Route.About) },
+                )
             }
         }
     }
