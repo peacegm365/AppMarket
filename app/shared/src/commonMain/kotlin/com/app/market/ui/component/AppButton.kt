@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -145,6 +146,7 @@ fun AppButtonText(
     text: String,
     modifier: Modifier = Modifier,
     color: Color? = null,
+    textAlign: TextAlign = TextAlign.Start,
 ) {
     val style = MiuixTheme.textStyles.body2
     val maxFontSize = style.fontSize.takeUnless { it == TextUnit.Unspecified } ?: 14.sp
@@ -153,6 +155,7 @@ fun AppButtonText(
         text = text,
         modifier = modifier,
         color = color ?: Color.Unspecified,
+        textAlign = textAlign,
         autoSize = DescendingSpAutoSize(minFontSize = minFontSize, maxFontSize = maxFontSize),
         style = style,
         maxLines = 1,
@@ -356,6 +359,8 @@ private fun DownloadProgressButton(
         AppButtonText(
             text = label,
             color = baseTextColor,
+            // 固定宽度时文字居中，避免百分比数字向左偏移
+            textAlign = if (fixedLabelWidth != null) TextAlign.Center else TextAlign.Start,
             modifier = Modifier
                 .then(fixedLabelWidth?.let { Modifier.width(it) } ?: Modifier)
                 .padding(insideMargin),
@@ -375,8 +380,9 @@ private fun DownloadProgressButton(
             AppButtonText(
                 text = label,
                 color = fillTextColor,
+                textAlign = if (fixedLabelWidth != null) TextAlign.Center else TextAlign.Start,
                 modifier = Modifier
-                    .then(fixedLabelWidth?.let { Modifier.width(it) } ?: Modifier)
+.then(fixedLabelWidth?.let { Modifier.width(it) } ?: Modifier)
                     .padding(insideMargin),
             )
 }

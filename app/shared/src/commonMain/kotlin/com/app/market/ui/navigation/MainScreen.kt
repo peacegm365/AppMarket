@@ -28,11 +28,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -151,10 +153,20 @@ fun MainPage(
 
     // Initial page reads the seeded value once (no launch jump); reactive for the Back target.
     val homePage by updatesViewModel.homePage.collectAsStateWithLifecycle()
-    val pagerState = rememberPagerState(
-        initialPage = homeIndexOf(updatesViewModel.homePage.value),
-        pageCount = { tabs.size },
-    )
+    // 底栏标签可被隐藏：tab 集合变化后旧 PagerState 的 currentPage 会越出新的页数范围，
+    // 点击导航栏时 springAnimateToPage 直接 return（表现为导航栏卡死、点击无动画）。
+    // 用 key() 在集合变化时重建 PagerState，并把页面 clamp 回新范围内（尽量保留当前页）。
+    var retainedPage by remember { mutableIntStateOf(homeIndexOf(updatesViewModel.homePage.value)) }
+    val tabsSignature = tabs.joinToString(separator = ",") { it.name }
+    val pagerState = key(tabsSignature) {
+        rememberPagerState(
+            initialPage = retainedPage.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)),
+            pageCount = { tabs.size },
+        )
+    }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { retainedPage = it }
+    }
     val mainPagerState = rememberMainPagerState(pagerState)
     val selectedPage = mainPagerState.selectedPage
     val isWideScreen = rememberIsWideScreen()

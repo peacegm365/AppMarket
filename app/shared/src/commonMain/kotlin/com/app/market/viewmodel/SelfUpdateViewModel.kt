@@ -27,7 +27,7 @@ import misc.VersionInfo
 import org.jetbrains.compose.resources.getString
 
 /** 当前构建对应的发布 tag；随每次发版同步更新。 */
-private const val CURRENT_RELEASE_TAG = "v2.3.4-mt2"
+private const val CURRENT_RELEASE_TAG = "v2.3.5"
 
 @Immutable
 data class SelfUpdateUiState(
