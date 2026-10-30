@@ -784,39 +784,49 @@ internal class AndroidDownloadDataSource(
  * 相邻进度事件差分测速：字节增量 / 时间增量，指数平滑避免跳动；
  * 超过 [IDLE_RESET_NANOS] 无进度（暂停/恢复、任务重启）时归零重新起步。
  */
+/**
+ * 滑动窗口测速：窗口内（字节总增量 / 时间总增量）求平均，天然平滑、不受毫秒级回调
+ * 间隔造成的瞬时尖峰影响；显示值每秒最多发布一次，UI 上的速度 1 秒刷新一次。
+ */
 private class SpeedMeter {
-    private var hasSample = false
-    private var lastBytes = 0L
-    private var lastAtNanos = 0L
-    private var smoothBps = 0L
+    /** (累计字节, 采样时间纳秒) 样本队列。 */
+    private val samples = ArrayDeque<Pair<Long, Long>>()
     private var lastPublishedAtNanos = 0L
     private var lastPublishedBps = 0L
 
     @Synchronized
     fun onProgress(completed: Long, nowNanos: Long): Long {
-        if (hasSample) {
-            val dt = nowNanos - lastAtNanos
-            if (dt <= 0L || dt > IDLE_RESET_NANOS) {
-                smoothBps = 0L
-            } else {
-                val delta = completed - lastBytes
-                val instant = if (delta > 0L) delta * 1_000_000_000L / dt else 0L
-                smoothBps = if (smoothBps == 0L) instant else (smoothBps * 2 + instant) / 3
+        val last = samples.lastOrNull()
+        // 样本间隔过小则丢弃，避免并发分片回调在毫秒级间隔里制造尖峰
+        if (last == null || nowNanos - last.second >= MIN_SAMPLE_INTERVAL_NANOS) {
+            samples.addLast(completed to nowNanos)
+            val cutoff = nowNanos - WINDOW_NANOS
+            while (samples.size > 2 && samples.first().second < cutoff) {
+                samples.removeFirst()
             }
         }
-        hasSample = true
-        lastBytes = completed
-        lastAtNanos = nowNanos
-        // 显示值每秒最多发布一次，UI 上的速度 1 秒刷新一次
+        val first = samples.firstOrNull()
+        val newest = samples.lastOrNull()
+        val windowBps = if (first != null && newest != null && newest != first) {
+            val dt = newest.second - first.second
+            val delta = newest.first - first.first
+            if (dt > 0L && delta > 0L) delta * 1_000_000_000L / dt else 0L
+        } else {
+            0L
+        }
+        // 显示值每秒最多发布一次
         if (nowNanos - lastPublishedAtNanos >= PUBLISH_INTERVAL_NANOS) {
             lastPublishedAtNanos = nowNanos
-            lastPublishedBps = smoothBps
+            lastPublishedBps = windowBps
         }
         return lastPublishedBps
     }
 
     private companion object {
-        const val IDLE_RESET_NANOS = 3_000_000_000L
+        /** 窗口长度 5 秒。 */
+        const val WINDOW_NANOS = 5_000_000_000L
+        /** 样本最小间隔 200 毫秒。 */
+        const val MIN_SAMPLE_INTERVAL_NANOS = 200_000_000L
         const val PUBLISH_INTERVAL_NANOS = 1_000_000_000L
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,6 +26,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,6 +40,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -296,7 +300,8 @@ fun AppActionButton(
         val downloads = koinInject<DownloadRepository>()
         var removeConfirmVisible by remember { mutableStateOf(false) }
         val percent = downloadState.progress
-        Column(modifier = modifier) {
+        Box(modifier = modifier) {
+            var progressButtonWidthPx by remember { mutableIntStateOf(0) }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -336,17 +341,19 @@ fun AppActionButton(
                             onCancel(packageName)
                         }
                     },
+                    modifier = Modifier.onSizeChanged { progressButtonWidthPx = it.width },
                     minHeight = minHeight,
                     insideMargin = insideMargin,
                 )
             }
-            // 速度显示在进度按钮正下方：start 34.dp 抵消左侧 X（28dp + 6dp 间距），与按钮同宽居中
-            if (downloadState.phase == DownloadPhase.DOWNLOADING && downloadState.speedBps > 0L) {
+            // 速度悬浮于按钮正下方：宽度锚定按钮实测宽、不占布局高度，组件高度恒定按钮不跳位
+            if (downloadState.phase == DownloadPhase.DOWNLOADING) {
                 Text(
-                    text = formatSpeed(downloadState.speedBps),
+                    text = if (downloadState.speedBps > 0L) formatSpeed(downloadState.speedBps) else "0 B/S",
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 2.dp, start = 34.dp),
+                        .align(Alignment.TopStart)
+                        .offset(x = 34.dp, y = minHeight + 2.dp)
+                        .width(with(LocalDensity.current) { progressButtonWidthPx.toDp() }),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = 11.sp,
                     lineHeight = 14.sp,

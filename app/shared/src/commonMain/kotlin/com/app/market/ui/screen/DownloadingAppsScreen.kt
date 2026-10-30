@@ -53,7 +53,6 @@ import com.app.market.ui.component.AppTextButton
 import com.app.market.ui.component.CardSegmentContainer
 import com.app.market.ui.component.MarketScaffold
 import com.app.market.ui.component.PageVerticalPadding
-import com.app.market.ui.component.formatSpeed
 import com.app.market.ui.model.AppActionKind
 import com.app.market.ui.util.appDisplayName
 import com.app.market.viewmodel.DownloadingAppsViewModel
@@ -241,11 +240,8 @@ private fun DownloadingAppRow(
 @Composable
 private fun statusText(state: DownloadState): String = when (state.phase) {
     DownloadPhase.QUEUED -> stringResource(Res.string.downloading_short)
-    DownloadPhase.DOWNLOADING -> {
-        val progress = state.progress
-        val speed = state.speedBps.takeIf { it > 0L }?.let { " · ${formatSpeed(it)}" }.orEmpty()
-        if (progress != null) "$progress%$speed" else stringResource(Res.string.downloading_short)
-    }
+    DownloadPhase.DOWNLOADING -> state.progress?.let { "$it%" }
+        ?: stringResource(Res.string.downloading_short)
     DownloadPhase.PAUSED -> state.progress
         ?.let { "${stringResource(Res.string.download_paused)} · $it%" }
         ?: stringResource(Res.string.download_paused)
