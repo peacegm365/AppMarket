@@ -167,13 +167,14 @@ private fun DownloadingAppRow(
 @Composable
 private fun statusText(state: DownloadState): String = when (state.phase) {
     DownloadPhase.QUEUED -> stringResource(Res.string.downloading_short)
-    DownloadPhase.DOWNLOADING -> state.progress?.let { "$it%" }
-        ?: stringResource(Res.string.downloading_short)
-
+    DownloadPhase.DOWNLOADING -> {
+        val progress = state.progress
+        val speed = state.speedBps.takeIf { it > 0L }?.let { " · ${formatSpeed(it)}" }.orEmpty()
+        if (progress != null) "$progress%$speed" else stringResource(Res.string.downloading_short)
+    }
     DownloadPhase.PAUSED -> state.progress
         ?.let { "${stringResource(Res.string.download_paused)} · $it%" }
         ?: stringResource(Res.string.download_paused)
-
     DownloadPhase.INSTALLING -> stringResource(Res.string.installing_short)
     DownloadPhase.AWAITING_USER_ACTION -> stringResource(Res.string.waiting_install_confirmation)
     DownloadPhase.DOWNLOADED -> if (state.isComplete) {
@@ -183,4 +184,11 @@ private fun statusText(state: DownloadState): String = when (state.phase) {
     }
 
     DownloadPhase.FAILED -> state.errorMessage.ifBlank { stringResource(Res.string.download_failed) }
+}
+
+/** 字节/秒 → "1.2 MB/s" 短文本；commonMain 无 String.format，整数截断保留一位小数。 */
+private fun formatSpeed(bytesPerSecond: Long): String = when {
+    bytesPerSecond >= 1_000_000 -> "${bytesPerSecond / 100_000 / 10.0} MB/s"
+    bytesPerSecond >= 1_000 -> "${bytesPerSecond / 100 / 10.0} KB/s"
+    else -> "$bytesPerSecond B/s"
 }

@@ -72,6 +72,8 @@ internal class AndroidDownloadDataSource(
     override val states: StateFlow<Map<String, DownloadState>> = mutableStates.asStateFlow()
     private val mutableTaskStates = MutableStateFlow<Map<DownloadTaskKey, DownloadState>>(emptyMap())
     override val taskStates: StateFlow<Map<DownloadTaskKey, DownloadState>> = mutableTaskStates.asStateFlow()
+    /** 每个下载任务的差分测速表；任务结束/长时间无进度后由 [SpeedMeter] 自行归零。 */
+    private val speedMeters = ConcurrentHashMap<DownloadTaskKey, SpeedMeter>()
 
     private val mutableInstalledPackages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     override val installedPackages: SharedFlow<String> = mutableInstalledPackages.asSharedFlow()
@@ -411,12 +413,18 @@ internal class AndroidDownloadDataSource(
                 } else {
                     null
                 }
+                val speed = speedMeters.getOrPut(original.taskKey) { SpeedMeter() }
+                    .onProgress(event.completed, System.nanoTime())
                 val current = mutableTaskStates.value[original.taskKey] ?: original.toDownloadState()
-                if (current.progress != percent || current.phase != DownloadPhase.DOWNLOADING) {
+                if (current.progress != percent ||
+                    current.phase != DownloadPhase.DOWNLOADING ||
+                    current.speedBps != speed
+                ) {
                     publishTransientState(
                         current.copy(
                             progress = percent,
                             phase = DownloadPhase.DOWNLOADING,
+                            speedBps = speed,
                         )
                     )
                 }
@@ -769,5 +777,38 @@ internal class AndroidDownloadDataSource(
         const val INSTALL_CONFIRM_INTERVAL_MS = 400L
         const val MAX_CONCURRENT_DOWNLOADS = 3
         const val STALE_INSTALL_AGE_MS = 30 * 60 * 1000L
+    }
+}
+
+/**
+ * 相邻进度事件差分测速：字节增量 / 时间增量，指数平滑避免跳动；
+ * 超过 [IDLE_RESET_NANOS] 无进度（暂停/恢复、任务重启）时归零重新起步。
+ */
+private class SpeedMeter {
+    private var hasSample = false
+    private var lastBytes = 0L
+    private var lastAtNanos = 0L
+    private var smoothBps = 0L
+
+    @Synchronized
+    fun onProgress(completed: Long, nowNanos: Long): Long {
+        if (hasSample) {
+            val dt = nowNanos - lastAtNanos
+            if (dt <= 0L || dt > IDLE_RESET_NANOS) {
+                smoothBps = 0L
+            } else {
+                val delta = completed - lastBytes
+                val instant = if (delta > 0L) delta * 1_000_000_000L / dt else 0L
+                smoothBps = if (smoothBps == 0L) instant else (smoothBps * 2 + instant) / 3
+            }
+        }
+        hasSample = true
+        lastBytes = completed
+        lastAtNanos = nowNanos
+        return smoothBps
+    }
+
+    private companion object {
+        const val IDLE_RESET_NANOS = 3_000_000_000L
     }
 }
