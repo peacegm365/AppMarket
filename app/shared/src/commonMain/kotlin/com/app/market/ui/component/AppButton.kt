@@ -249,7 +249,7 @@ fun AppCompactButton(
         minHeight = minHeight,
         insideMargin = insideMargin,
         modifier = if (borderColor != null) {
-            modifier.border(1.5.dp, borderColor, RoundedCornerShape(100.dp))
+            modifier.border(1.dp, borderColor, RoundedCornerShape(100.dp))
         } else {
             modifier
         },
@@ -341,6 +341,8 @@ fun AppActionButton(
                             onCancel(packageName)
                         }
                     },
+                    // 配色随操作类型：安装绿、更新蓝，不串色
+                    progressColor = if (actionKind == AppActionKind.INSTALL) AppInstallGreen else MiuixTheme.colorScheme.primary,
                     modifier = Modifier.onSizeChanged { progressButtonWidthPx = it.width },
                     minHeight = minHeight,
                     insideMargin = insideMargin,
@@ -426,7 +428,8 @@ fun AppActionButton(
         enabled = enabled,
         modifier = modifier,
         colors = colors,
-        borderColor = outlineColor?.takeIf { !neutral },
+        // 「打开」外圈黑色细边框；安装绿框、更新蓝框
+        borderColor = if (neutral) MiuixTheme.colorScheme.onSurface else outlineColor,
         minHeight = minHeight,
         insideMargin = insideMargin,
     )
@@ -443,15 +446,15 @@ private fun DownloadProgressButton(
     label: String,
     fraction: Float,
     fixedLabelWidth: Dp? = null,
+    progressColor: Color = MiuixTheme.colorScheme.primary,
     modifier: Modifier = Modifier,
     minHeight: Dp = ActionButtonMinHeight,
     insideMargin: PaddingValues = ActionButtonInsideMargin,
     onClick: () -> Unit,
 ) {
-    val primary = MiuixTheme.colorScheme.primary
-    val base = tintedContainerColor()
-    val baseTextColor = contrastColor(base.compositeOver(MiuixTheme.colorScheme.surface))
-    val fillTextColor = contrastColor(primary)
+    val base = progressColor.copy(alpha = if (isSystemInDarkTheme()) 0.2f else 0.08f)
+    val baseTextColor = contrastColor(base.compositeOver(MiuixTheme.colorScheme.surface), progressColor)
+    val fillTextColor = contrastColor(progressColor)
     val animatedFraction = animateFloatAsState(
         targetValue = fraction.coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = 300),
@@ -470,7 +473,7 @@ private fun DownloadProgressButton(
             Modifier.matchParentSize().drawBehind {
                 val filledWidth = size.width * animatedFraction.value
                 if (filledWidth > 0f) drawRect(
-                    color = primary,
+                    color = progressColor,
                     size = Size(filledWidth, size.height)
                 )
             },
@@ -520,7 +523,7 @@ fun formatSpeed(bytesPerSecond: Long): String = when {
     else -> "$bytesPerSecond B/S"
 }
 
-/** Black or white, whichever contrasts the given background luminance. */
+/** Black or white, whichever contrasts the given background luminance; light bg uses [lightForeground]. */
 @Composable
-private fun contrastColor(background: Color): Color =
-    if (background.luminance() > 0.5f) MiuixTheme.colorScheme.primary else Color.White
+private fun contrastColor(background: Color, lightForeground: Color = MiuixTheme.colorScheme.primary): Color =
+    if (background.luminance() > 0.5f) lightForeground else Color.White
