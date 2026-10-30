@@ -38,7 +38,7 @@ import misc.VersionInfo
 import org.jetbrains.compose.resources.getString
 
 /** 当前构建对应的发布 tag；随每次发版同步更新。 */
-private const val CURRENT_RELEASE_TAG = "v2.3.7"
+private const val CURRENT_RELEASE_TAG = "v2.3.8"
 
 /** 自更新行的虚拟 appId（自更新不来自任何市场源）。 */
 internal const val SELF_UPDATE_APP_ID = -1L
