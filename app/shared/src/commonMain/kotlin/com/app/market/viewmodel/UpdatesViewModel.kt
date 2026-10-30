@@ -217,8 +217,11 @@ class UpdatesViewModel(
                         all = finalUpdates,
                     )
                 }
-                // The persisted cache predates source-aware rows and is Xiaomi-only.
-                if (selectedSource == AppSource.XIAOMI) prefs.saveCachedUpdates(finalUpdates)
+                // 空结果不覆盖缓存：市场接口偶发返回空时保住暖启动列表（已装上的行会在对账时被剔除），
+                // 避免一次静默的空响应把更新列表“洗没”且重启后依然为空
+                if (selectedSource == AppSource.XIAOMI && finalUpdates.isNotEmpty()) {
+                    prefs.saveCachedUpdates(finalUpdates)
+                }
             } catch (_: InstalledPackagesUnavailableException) {
                 _raw.update { it.copy(loading = false, checkFailed = false, appListPermissionRequired = true) }
             } catch (e: CancellationException) {
