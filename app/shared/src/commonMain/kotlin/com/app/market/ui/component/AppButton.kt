@@ -4,19 +4,31 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
@@ -34,7 +46,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.app.market.domain.model.download.DownloadPhase
 import com.app.market.domain.model.download.DownloadState
+import com.app.market.domain.repository.DownloadRepository
 import com.app.market.resources.Res
+import com.app.market.resources.cancel
+import com.app.market.resources.cancel_download_message
+import com.app.market.resources.cancel_download_title
+import com.app.market.resources.confirm
 import com.app.market.resources.download_paused
 import com.app.market.resources.downloading_short
 import com.app.market.resources.install
@@ -42,13 +59,19 @@ import com.app.market.resources.installing_short
 import com.app.market.resources.waiting_install_confirmation
 import com.app.market.ui.model.AppActionKind
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonColors
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButtonColors
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 // App-wide replacement for miuix Button/TextButton: same API surface, but labels render at
 // body2 (14.sp) instead of the stock 17.sp button style, shrinking down to 8.sp before
@@ -263,32 +286,100 @@ fun AppActionButton(
     val activePhase = downloadState?.phase in ActiveDownloadPhases
     // Active transfer or install: the button itself becomes the progress indicator.
     if (downloadState != null && activePhase) {
+        val downloads = koinInject<DownloadRepository>()
+        var removeConfirmVisible by remember { mutableStateOf(false) }
         val percent = downloadState.progress
-        DownloadProgressButton(
-            label = when (downloadState.phase) {
-                DownloadPhase.PAUSED -> stringResource(Res.string.download_paused)
-                DownloadPhase.INSTALLING -> stringResource(Res.string.installing_short)
-                DownloadPhase.AWAITING_USER_ACTION -> stringResource(Res.string.waiting_install_confirmation)
-                else -> percent?.let { "$it%" } ?: stringResource(Res.string.downloading_short)
-            },
-            // 百分比逐位变化会让按钮宽度抖动；仅百分比文案定宽，其余文案保持随内容自适应
-            fixedLabelWidth = if (downloadState.phase == DownloadPhase.DOWNLOADING && percent != null) {
-                ProgressLabelFixedWidth
-            } else {
-                null
-            },
-            fraction = (percent ?: 0).coerceIn(0, 100) / 100f,
-            onClick = {
-                if (downloadState.isPaused) {
-                    onResumeDownload()
-                } else if (downloadState.phase in CancelableDownloadPhases) {
-                    onCancel(packageName)
+        Column(modifier = modifier) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                // 进度控件左侧：取消（移除任务）入口，需二次确认
+                if (downloadState.phase in CancelableDownloadPhases) {
+                    IconButton(
+                        onClick = { removeConfirmVisible = true },
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(tintedContainerColor()),
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Close,
+                            contentDescription = stringResource(Res.string.cancel_download_title),
+                            tint = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
-            },
-            modifier = modifier,
-            minHeight = minHeight,
-            insideMargin = insideMargin,
-        )
+                DownloadProgressButton(
+                    label = when (downloadState.phase) {
+                        DownloadPhase.PAUSED -> stringResource(Res.string.download_paused)
+                        DownloadPhase.INSTALLING -> stringResource(Res.string.installing_short)
+                        DownloadPhase.AWAITING_USER_ACTION -> stringResource(Res.string.waiting_install_confirmation)
+                        else -> percent?.let { "$it%" } ?: stringResource(Res.string.downloading_short)
+                    },
+                    // 百分比逐位变化会让按钮宽度抖动；仅百分比文案定宽，其余文案保持随内容自适应
+                    fixedLabelWidth = if (downloadState.phase == DownloadPhase.DOWNLOADING && percent != null) {
+                        ProgressLabelFixedWidth
+                    } else {
+                        null
+                    },
+                    fraction = (percent ?: 0).coerceIn(0, 100) / 100f,
+                    onClick = {
+                        if (downloadState.isPaused) {
+                            onResumeDownload()
+                        } else if (downloadState.phase in CancelableDownloadPhases) {
+                            onCancel(packageName)
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    minHeight = minHeight,
+                    insideMargin = insideMargin,
+                )
+            }
+            // 有下载进度的控件下方显示实时速度（数据层每秒发布一次）
+            if (downloadState.phase == DownloadPhase.DOWNLOADING && downloadState.speedBps > 0L) {
+                Text(
+                    text = formatSpeed(downloadState.speedBps),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        WindowDialog(
+            show = removeConfirmVisible,
+            title = stringResource(Res.string.cancel_download_title),
+            onDismissRequest = { removeConfirmVisible = false },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = stringResource(Res.string.cancel_download_message),
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    AppTextButton(
+                        modifier = Modifier.weight(1f),
+                        text = stringResource(Res.string.cancel),
+                        onClick = { removeConfirmVisible = false },
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    AppTextButton(
+                        modifier = Modifier.weight(1f),
+                        text = stringResource(Res.string.confirm),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        onClick = {
+                            removeConfirmVisible = false
+                            downloads.clear(packageName)
+                        },
+                    )
+                }
+            }
+        }
         return
     }
 
@@ -389,6 +480,13 @@ private fun DownloadProgressButton(
     }
 }
 private val ProgressLabelFixedWidth = 64.dp
+
+/** 字节/秒 → "1.2 MB/S" 短文本；commonMain 无 String.format，整数截断保留一位小数。 */
+fun formatSpeed(bytesPerSecond: Long): String = when {
+    bytesPerSecond >= 1_000_000 -> "${bytesPerSecond / 100_000 / 10.0} MB/S"
+    bytesPerSecond >= 1_000 -> "${bytesPerSecond / 100 / 10.0} KB/S"
+    else -> "$bytesPerSecond B/S"
+}
 
 /** Black or white, whichever contrasts the given background luminance. */
 @Composable

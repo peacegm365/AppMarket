@@ -1,11 +1,13 @@
 package com.app.market.ui.screen
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,6 +17,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -25,6 +29,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.download.DownloadPhase
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.resources.Res
+import com.app.market.resources.cancel_all
+import com.app.market.resources.cancel_all_message
+import com.app.market.resources.cancel
+import com.app.market.resources.cancel_download_title
+import com.app.market.resources.confirm
 import com.app.market.resources.download
 import com.app.market.resources.download_failed
 import com.app.market.resources.download_finished
@@ -34,20 +43,27 @@ import com.app.market.resources.downloading_apps
 import com.app.market.resources.downloading_apps_empty
 import com.app.market.resources.downloading_short
 import com.app.market.resources.installing_short
+import com.app.market.resources.pause_all
+import com.app.market.resources.start_all
 import com.app.market.resources.waiting_install_confirmation
 import com.app.market.ui.component.AppActionButton
+import com.app.market.ui.component.AppCompactButton
 import com.app.market.ui.component.AppIcon
+import com.app.market.ui.component.AppTextButton
 import com.app.market.ui.component.CardSegmentContainer
 import com.app.market.ui.component.MarketScaffold
 import com.app.market.ui.component.PageVerticalPadding
+import com.app.market.ui.component.formatSpeed
 import com.app.market.ui.model.AppActionKind
 import com.app.market.ui.util.appDisplayName
 import com.app.market.viewmodel.DownloadingAppsViewModel
 import org.jetbrains.compose.resources.stringResource
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 fun DownloadingAppsScreen(
@@ -58,7 +74,7 @@ fun DownloadingAppsScreen(
     val states by viewModel.downloadStates.collectAsStateWithLifecycle()
     val entries = remember(states) { states.values.sortedBy(DownloadState::displayName) }
     val downloadText = stringResource(Res.string.download)
-
+    var bulkCancelConfirmVisible by remember { mutableStateOf(false) }
     MarketScaffold(
         title = stringResource(Res.string.downloading_apps),
         onBack = onBack,
@@ -89,6 +105,35 @@ fun DownloadingAppsScreen(
                     }
                 }
             } else {
+                // 批量操作条：吸顶显示
+                stickyHeader(key = "bulk-actions") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MiuixTheme.colorScheme.surface)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AppCompactButton(
+                            text = stringResource(Res.string.pause_all),
+                            onClick = viewModel::pauseAll,
+                            modifier = Modifier.weight(1f),
+                            minHeight = 32.dp,
+                        )
+                        AppCompactButton(
+                            text = stringResource(Res.string.start_all),
+                            onClick = viewModel::resumeAll,
+                            modifier = Modifier.weight(1f),
+                            minHeight = 32.dp,
+                        )
+                        AppCompactButton(
+                            text = stringResource(Res.string.cancel_all),
+                            onClick = { bulkCancelConfirmVisible = true },
+                            modifier = Modifier.weight(1f),
+                            minHeight = 32.dp,
+                        )
+                    }
+                }
                 itemsIndexed(entries, key = { _, state -> state.packageName }) { index, state ->
                     CardSegmentContainer(
                         isFirst = index == 0,
@@ -107,9 +152,38 @@ fun DownloadingAppsScreen(
                 }
             }
         }
-    }
 }
 
+    WindowDialog(
+        show = bulkCancelConfirmVisible,
+        title = stringResource(Res.string.cancel_all),
+        onDismissRequest = { bulkCancelConfirmVisible = false },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = stringResource(Res.string.cancel_all_message),
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                AppTextButton(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(Res.string.cancel),
+                    onClick = { bulkCancelConfirmVisible = false },
+                )
+                Spacer(Modifier.width(16.dp))
+                AppTextButton(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(Res.string.confirm),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    onClick = {
+                        bulkCancelConfirmVisible = false
+                        viewModel.removeAll()
+                    },
+                )
+            }
+        }
+    }
+}
 @Composable
 private fun DownloadingAppRow(
     state: DownloadState,
@@ -159,7 +233,7 @@ private fun DownloadingAppRow(
             onCancel = onCancel,
             minHeight = 34.dp,
             insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-            modifier = Modifier.width(70.dp),
+            modifier = Modifier.width(104.dp),
         )
     }
 }
@@ -184,11 +258,4 @@ private fun statusText(state: DownloadState): String = when (state.phase) {
     }
 
     DownloadPhase.FAILED -> state.errorMessage.ifBlank { stringResource(Res.string.download_failed) }
-}
-
-/** 字节/秒 → "1.2 MB/s" 短文本；commonMain 无 String.format，整数截断保留一位小数。 */
-private fun formatSpeed(bytesPerSecond: Long): String = when {
-    bytesPerSecond >= 1_000_000 -> "${bytesPerSecond / 100_000 / 10.0} MB/s"
-    bytesPerSecond >= 1_000 -> "${bytesPerSecond / 100 / 10.0} KB/s"
-    else -> "$bytesPerSecond B/s"
 }

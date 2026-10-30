@@ -789,6 +789,8 @@ private class SpeedMeter {
     private var lastBytes = 0L
     private var lastAtNanos = 0L
     private var smoothBps = 0L
+    private var lastPublishedAtNanos = 0L
+    private var lastPublishedBps = 0L
 
     @Synchronized
     fun onProgress(completed: Long, nowNanos: Long): Long {
@@ -805,10 +807,16 @@ private class SpeedMeter {
         hasSample = true
         lastBytes = completed
         lastAtNanos = nowNanos
-        return smoothBps
+        // 显示值每秒最多发布一次，UI 上的速度 1 秒刷新一次
+        if (nowNanos - lastPublishedAtNanos >= PUBLISH_INTERVAL_NANOS) {
+            lastPublishedAtNanos = nowNanos
+            lastPublishedBps = smoothBps
+        }
+        return lastPublishedBps
     }
 
     private companion object {
         const val IDLE_RESET_NANOS = 3_000_000_000L
+        const val PUBLISH_INTERVAL_NANOS = 1_000_000_000L
     }
 }
