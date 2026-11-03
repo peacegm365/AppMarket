@@ -300,23 +300,42 @@ fun AppActionButton(
         val downloads = koinInject<DownloadRepository>()
         var removeConfirmVisible by remember { mutableStateOf(false) }
         val percent = downloadState.progress
+        // 安装/等待确认阶段没有进度可展示：隐藏左侧取消入口，按钮退回与「下载中」同宽的普通按钮
+        val installing = downloadState.phase == DownloadPhase.INSTALLING ||
+                downloadState.phase == DownloadPhase.AWAITING_USER_ACTION
+        if (installing) {
+            AppCompactButton(
+                text = when (downloadState.phase) {
+                    DownloadPhase.INSTALLING -> stringResource(Res.string.installing_short)
+                    else -> stringResource(Res.string.waiting_install_confirmation)
+                },
+                onClick = {},
+                enabled = false,
+                modifier = modifier,
+                minHeight = minHeight,
+                insideMargin = insideMargin,
+            )
+            return
+        }
         Box(modifier = modifier) {
             var progressButtonWidthPx by remember { mutableIntStateOf(0) }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                // 紧凑：取消入口与进度条贴近
+                horizontalArrangement = Arrangement.spacedBy(ActionCancelGap),
             ) {
-                // 进度控件左侧：取消（移除任务）入口，需二次确认；无背景、深色图标
+                // 进度控件左侧：取消（移除任务）入口，需二次确认；无背景、图标小而灰，靠拢进度条
                 if (downloadState.phase in CancelableDownloadPhases) {
                     IconButton(
                         onClick = { removeConfirmVisible = true },
-                        modifier = Modifier.size(28.dp),
+                        // 触控范围保持 28dp，仅视觉尺寸缩小
+                        modifier = Modifier.size(ActionCancelTouchSize),
                     ) {
                         Icon(
                             imageVector = MiuixIcons.Close,
                             contentDescription = stringResource(Res.string.cancel_download_title),
-                            tint = MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp),
+                            tint = AppCancelGray,
+                            modifier = Modifier.size(ActionCancelIconSize),
                         )
                     }
                 }
@@ -350,11 +369,16 @@ fun AppActionButton(
             }
             // 速度悬浮于按钮正下方：宽度锚定按钮实测宽、不占布局高度，组件高度恒定按钮不跳位
             if (downloadState.phase == DownloadPhase.DOWNLOADING) {
+                val speedOffset = if (downloadState.phase in CancelableDownloadPhases) {
+                    ActionCancelTouchSize + ActionCancelGap
+                } else {
+                    0.dp
+                }
                 Text(
                     text = if (downloadState.speedBps > 0L) formatSpeed(downloadState.speedBps) else "0 B/S",
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .offset(x = 34.dp, y = minHeight + 2.dp)
+                        .offset(x = speedOffset, y = minHeight + 2.dp)
                         .width(with(LocalDensity.current) { progressButtonWidthPx.toDp() }),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = 11.sp,
@@ -512,6 +536,11 @@ private fun DownloadProgressButton(
     }
 }
 private val ProgressLabelFixedWidth = 64.dp
+/** 取消（✕）入口：视觉尺寸与颜色收紧，触控范围保持不变。 */
+private val ActionCancelIconSize = 14.dp
+private val ActionCancelTouchSize = 28.dp
+private val ActionCancelGap = 2.dp
+private val AppCancelGray = Color(0xFF9E9E9E)
 /** 「安装」按钮的实心绿（更新等其余操作保持主色蓝）。 */
 private val AppInstallGreen = Color(0xFF22C55E)
 /** 「打开」按钮的灰色描边。 */
