@@ -300,23 +300,10 @@ fun AppActionButton(
         val downloads = koinInject<DownloadRepository>()
         var removeConfirmVisible by remember { mutableStateOf(false) }
         val percent = downloadState.progress
-        // 安装/等待确认阶段没有进度可展示：隐藏左侧取消入口，按钮退回与「下载中」同宽的普通按钮
+        // 安装/等待确认没有进度可展示：隐藏左侧取消入口，但仍走同一个进度按钮，
+        // 这样宽度来源与「下载中」完全一致（否则会因 Button 的 minWidth 更宽）
         val installing = downloadState.phase == DownloadPhase.INSTALLING ||
                 downloadState.phase == DownloadPhase.AWAITING_USER_ACTION
-        if (installing) {
-            AppCompactButton(
-                text = when (downloadState.phase) {
-                    DownloadPhase.INSTALLING -> stringResource(Res.string.installing_short)
-                    else -> stringResource(Res.string.waiting_install_confirmation)
-                },
-                onClick = {},
-                enabled = false,
-                modifier = modifier,
-                minHeight = minHeight,
-                insideMargin = insideMargin,
-            )
-            return
-        }
         Box(modifier = modifier) {
             var progressButtonWidthPx by remember { mutableIntStateOf(0) }
             Row(
@@ -325,7 +312,7 @@ fun AppActionButton(
                 horizontalArrangement = Arrangement.spacedBy(ActionCancelGap),
             ) {
                 // 进度控件左侧：取消（移除任务）入口，需二次确认；无背景、图标小而灰，靠拢进度条
-                if (downloadState.phase in CancelableDownloadPhases) {
+                if (!installing && downloadState.phase in CancelableDownloadPhases) {
                     IconButton(
                         onClick = { removeConfirmVisible = true },
                         // 触控范围保持 28dp，仅视觉尺寸缩小
@@ -352,9 +339,12 @@ fun AppActionButton(
                     } else {
                         null
                     },
-                    fraction = (percent ?: 0).coerceIn(0, 100) / 100f,
+                    // 安装态无进度可推进：按完成态渲染，填充色不随进度变化
+                    fraction = if (installing) 1f else (percent ?: 0).coerceIn(0, 100) / 100f,
                     onClick = {
-                        if (downloadState.isPaused) {
+                        if (installing) {
+                            // 安装中无操作：进度条不可点击
+                        } else if (downloadState.isPaused) {
                             onResumeDownload()
                         } else if (downloadState.phase in CancelableDownloadPhases) {
                             onCancel(packageName)
