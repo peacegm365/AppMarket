@@ -369,4 +369,5 @@
     <string name="image_saved">Saved to Pictures/AppMarket</string>
     <string name="image_save_failed">Could not save the image</string>
     <string name="image_save_unsupported">Saving images is only available on Android</string>
+    <string name="source_coolapk">Coolapk</string>
 </resources>

@@ -370,4 +370,5 @@
     <string name="image_saved">已保存到 Pictures/AppMarket</string>
     <string name="image_save_failed">保存图片失败</string>
     <string name="image_save_unsupported">保存图片仅在 Android 上可用</string>
+    <string name="source_coolapk">酷安</string>
 </resources>

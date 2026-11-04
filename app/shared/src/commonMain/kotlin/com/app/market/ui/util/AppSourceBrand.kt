@@ -16,6 +16,7 @@ fun appSourceBrandColor(source: AppSource): Color = when (source) {
     AppSource.HONOR -> Color(0xFF0A84FF) // 荣耀蓝
     AppSource.HUAWEI -> Color(0xFFC7000B) // 华为红
     AppSource.TAPTAP -> Color(0xFF28A8FF) // TapTap 蓝
+    AppSource.COOLAPK -> Color(0xFF1AAD19) // 酷安绿
 }
 
 /** AppMarket 自更新卡片的水印名：不带来源，直接写品牌名。 */
