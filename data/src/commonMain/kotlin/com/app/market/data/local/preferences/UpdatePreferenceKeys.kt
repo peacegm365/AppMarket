@@ -35,4 +35,6 @@ object UpdatePreferenceKeys {
     val PermanentIgnores = StringPreferenceKey(NS, "permanent_ignores")
     val OnceIgnores = StringPreferenceKey(NS, "once_ignores")
     val CachedUpdates = StringPreferenceKey(NS, "cached_updates")
+    /** 单来源检查更新超时（秒），空/非法值回退默认值。 */
+    val CheckTimeoutSeconds = StringPreferenceKey(NS, "check_timeout_seconds")
 }

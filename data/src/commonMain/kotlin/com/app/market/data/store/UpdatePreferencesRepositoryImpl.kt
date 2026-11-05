@@ -10,6 +10,7 @@ import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.domain.model.preference.HomePage
 import com.app.market.domain.model.update.IgnoredUpdate
 import com.app.market.domain.repository.UpdatePreferencesRepository
+import com.app.market.domain.repository.DEFAULT_CHECK_TIMEOUT_SECONDS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -77,6 +78,8 @@ internal class UpdatePreferencesRepositoryImpl(
     override val updateSource: StateFlow<AppSource?> = _updateSource.asStateFlow()
     private val _showUpdateSource = MutableStateFlow(UpdatePreferenceKeys.ShowUpdateSource.default)
     override val showUpdateSource: StateFlow<Boolean> = _showUpdateSource.asStateFlow()
+    private val _checkTimeoutSeconds = MutableStateFlow(DEFAULT_CHECK_TIMEOUT_SECONDS)
+    override val checkTimeoutSeconds: StateFlow<Int> = _checkTimeoutSeconds.asStateFlow()
     private val _permanentIgnores = MutableStateFlow<List<IgnoredUpdate>>(emptyList())
     override val permanentIgnores: StateFlow<List<IgnoredUpdate>> = _permanentIgnores.asStateFlow()
     private val _onceIgnores = MutableStateFlow<List<IgnoredUpdate>>(emptyList())
@@ -131,6 +134,10 @@ internal class UpdatePreferencesRepositoryImpl(
             },
             observe("showUpdateSource", preferences.observe(UpdatePreferenceKeys.ShowUpdateSource)) {
                 _showUpdateSource.value = it
+            },
+            observe("checkTimeoutSeconds", preferences.observe(UpdatePreferenceKeys.CheckTimeoutSeconds)) {
+                // 空/非法/<=0 一律回退默认值，避免设置坏值把检查卡死
+                _checkTimeoutSeconds.value = it?.toIntOrNull()?.takeIf { sec -> sec > 0 } ?: DEFAULT_CHECK_TIMEOUT_SECONDS
             },
             observe("permanentIgnores", preferences.observe(UpdatePreferenceKeys.PermanentIgnores)) {
                 _permanentIgnores.value = parseIgnored(it)
@@ -279,6 +286,12 @@ internal class UpdatePreferencesRepositoryImpl(
         preferences.put(UpdatePreferenceKeys.UpdateSource, value?.token ?: "all")
     override suspend fun setShowUpdateSource(value: Boolean) =
         preferences.put(UpdatePreferenceKeys.ShowUpdateSource, value)
+
+    override suspend fun setCheckTimeoutSeconds(value: Int) =
+        preferences.put(
+            UpdatePreferenceKeys.CheckTimeoutSeconds,
+            (value.takeIf { it > 0 } ?: DEFAULT_CHECK_TIMEOUT_SECONDS).toString(),
+        )
 
     override fun isIgnored(app: MarketAppInfo): Boolean {
         if (_permanentIgnores.value.any { it.packageName == app.packageName }) return true

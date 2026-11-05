@@ -34,6 +34,8 @@ interface UpdatePreferencesRepository {
     val updateSource: StateFlow<AppSource?>
     /** 更新来源为「全部」时在更新卡片上显示应用来源。 */
     val showUpdateSource: StateFlow<Boolean>
+    /** 单来源检查更新超时（秒）；卡死的源超过该时长即跳过。 */
+    val checkTimeoutSeconds: StateFlow<Int>
     val permanentIgnores: StateFlow<List<IgnoredUpdate>>
     val onceIgnores: StateFlow<List<IgnoredUpdate>>
     suspend fun setShowSystemUpdates(value: Boolean)
@@ -58,6 +60,7 @@ interface UpdatePreferencesRepository {
     suspend fun setGameCategorySource(value: AppSource)
     suspend fun setUpdateSource(value: AppSource?)
     suspend fun setShowUpdateSource(value: Boolean)
+    suspend fun setCheckTimeoutSeconds(value: Int)
     fun isIgnored(app: MarketAppInfo): Boolean
     suspend fun ignoreOnce(app: MarketAppInfo)
     suspend fun ignorePermanently(app: MarketAppInfo)
@@ -69,3 +72,6 @@ interface UpdatePreferencesRepository {
     suspend fun loadCachedUpdates(): List<MarketAppInfo>
     suspend fun saveCachedUpdates(updates: List<MarketAppInfo>)
 }
+
+/** 单来源检查更新默认超时（秒）。 */
+const val DEFAULT_CHECK_TIMEOUT_SECONDS: Int = 20

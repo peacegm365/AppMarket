@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import com.app.market.resources.update_source_skipped
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -139,6 +140,17 @@ fun UpdatesTab(
     val uiPlatform = koinInject<UiPlatform>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val downloadStates = viewModel.downloadStates.collectAsStateWithLifecycle()
+    val skippedSources by viewModel.skippedSources.collectAsStateWithLifecycle()
+    // 有来源超时被跳过：弹一次提示后立即复位，避免重组时重复弹
+    val skippedTemplate = stringResource(Res.string.update_source_skipped)
+    val skippedNames = skippedSources.map { appSourceLabel(it) }.joinToString("、")
+    LaunchedEffect(skippedSources) {
+        if (skippedSources.isEmpty()) return@LaunchedEffect
+        // 占位符 %1$s 里的 $ 在 Kotlin 字符串中是模板起点，用常量拼接规避
+        val placeholder = "%1" + "$" + "s"
+        uiPlatform.showToast(skippedTemplate.replace(placeholder, skippedNames))
+        viewModel.clearSkippedSources()
+    }
     val listState = rememberLazyListState()
 
     MainTabScaffold(

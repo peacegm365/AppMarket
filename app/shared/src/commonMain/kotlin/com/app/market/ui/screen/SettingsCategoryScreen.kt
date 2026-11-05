@@ -19,6 +19,9 @@ import com.app.market.domain.repository.ReleaseTokenRepository
 import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.Res
+import com.app.market.resources.check_timeout
+import com.app.market.resources.check_timeout_summary
+import com.app.market.resources.check_timeout_value
 import com.app.market.resources.about
 import com.app.market.resources.about_summary
 import com.app.market.resources.app_detail
@@ -288,6 +291,22 @@ fun SettingsCategoryScreen(
                             )
                         }
                         SettingsCategories.UPDATES -> {
+                            // 更新检查超时：卡死的来源超过该时长即跳过并提示
+                            val timeoutOptions = listOf(5, 10, 15, 20, 30, 45, 60)
+                            val currentTimeout by updatesViewModel.checkTimeoutSeconds.collectAsStateWithLifecycle()
+                            WindowDropdownPreference(
+                                title = stringResource(Res.string.check_timeout),
+                                summary = stringResource(Res.string.check_timeout_summary),
+                                items = timeoutOptions.map {
+                                    stringResource(Res.string.check_timeout_value, it)
+                                },
+                                selectedIndex = timeoutOptions.indexOf(currentTimeout).coerceAtLeast(
+                                    timeoutOptions.indexOfFirst { it >= currentTimeout }.coerceAtLeast(0)
+                                ),
+                                onSelectedIndexChange = { index ->
+                                    updatesViewModel.setCheckTimeoutSeconds(timeoutOptions[index])
+                                },
+                            )
                             SwitchPreference(
                                 title = stringResource(Res.string.show_system_apps),
                                 summary = stringResource(Res.string.show_system_apps_summary),

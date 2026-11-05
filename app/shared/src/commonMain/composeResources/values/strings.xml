@@ -56,6 +56,9 @@
     <string name="available_updates">Available updates</string>
     <string name="num_updates_pending">%1$d updates pending</string>
     <string name="update_all">Update all</string>
+    <string name="check_timeout">Update check timeout</string>
+    <string name="check_timeout_summary">Skip a source that does not respond in time and report which ones were skipped</string>
+    <string name="check_timeout_value">%1$d s</string>
     <string name="show_system_apps">Show system app</string>
     <string name="show_system_apps_summary">Include system app updates in the list</string>
     <string name="no_updates">All apps are up to date</string>
@@ -372,6 +375,7 @@
     <string name="about_license_intro_composemedia">Media player component integration</string>
     <string name="about_license_intro_installerx">UI design language &amp; animation reference</string>
     <string name="about_license_intro_appharbor">Sibling fork, source settings reference</string>
+    <string name="update_source_skipped">%1$s timed out and was skipped</string>
     <string name="check_update">Check for updates</string>
     <string name="check_update_summary">Check whether a new version is available</string>
     <string name="auto_check_updates">Auto check for updates</string>
