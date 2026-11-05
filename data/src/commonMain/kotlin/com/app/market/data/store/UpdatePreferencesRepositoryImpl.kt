@@ -65,6 +65,8 @@ internal class UpdatePreferencesRepositoryImpl(
     override val searchSources: StateFlow<Set<AppSource>> = _searchSources.asStateFlow()
     private val _todaySource = MutableStateFlow(AppSource.DefaultTodaySource)
     override val todaySource: StateFlow<AppSource> = _todaySource.asStateFlow()
+    private val _commentSource = MutableStateFlow(AppSource.DefaultCommentSource)
+    override val commentSource: StateFlow<AppSource?> = _commentSource.asStateFlow()
     private val _categorySource = MutableStateFlow(AppSource.DefaultCategorySource)
     override val categorySource: StateFlow<AppSource> = _categorySource.asStateFlow()
     private val _appCategorySource = MutableStateFlow(AppSource.DefaultAppCategorySource)
@@ -105,6 +107,14 @@ internal class UpdatePreferencesRepositoryImpl(
             },
             observe("todaySource", preferences.observe(UpdatePreferenceKeys.TodaySource)) {
                 _todaySource.value = AppSource.fromToken(it).todayOrDefault()
+            },
+            observe("commentSource", preferences.observe(UpdatePreferenceKeys.CommentSource)) {
+                // "follow" 是「跟随应用来源」的显式哨兵值，区分「未设置」与「选了跟随」
+                _commentSource.value = if (it.isNullOrBlank() || it == "follow") {
+                    AppSource.DefaultCommentSource
+                } else {
+                    AppSource.fromToken(it)
+                }
             },
             observe("categorySource", preferences.observe(UpdatePreferenceKeys.CategorySource)) {
                 _categorySource.value = AppSource.fromToken(it).categoryOrDefault()
@@ -252,6 +262,9 @@ internal class UpdatePreferencesRepositoryImpl(
 
     override suspend fun setTodaySource(value: AppSource) =
         preferences.put(UpdatePreferenceKeys.TodaySource, value.todayOrDefault().token)
+
+    override suspend fun setCommentSource(value: AppSource?) =
+        preferences.put(UpdatePreferenceKeys.CommentSource, value?.token ?: "follow")
 
     override suspend fun setCategorySource(value: AppSource) =
         preferences.put(UpdatePreferenceKeys.CategorySource, value.categoryOrDefault().token)

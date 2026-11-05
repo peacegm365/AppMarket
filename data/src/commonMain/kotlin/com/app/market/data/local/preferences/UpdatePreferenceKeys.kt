@@ -23,6 +23,7 @@ object UpdatePreferenceKeys {
     val LegacyAppSources = StringPreferenceKey(NS, "app_sources")
 
     val TodaySource = StringPreferenceKey(NS, "today_source")
+    val CommentSource = StringPreferenceKey(NS, "comment_source")
     /** 应用页来源（旧键 `category_source`，用于兼容已有安装）。 */
     val CategorySource = StringPreferenceKey(NS, "category_source")
     /** 应用页来源；与游戏页解耦后各存一份。 */

@@ -22,6 +22,8 @@ interface UpdatePreferencesRepository {
     val stripAppNameSubtitle: StateFlow<Boolean>
     val homePage: StateFlow<HomePage>
     val searchSources: StateFlow<Set<AppSource>>
+    /** 评论来源；null 表示「跟随应用来源」（应用来源不支持评论时回退小米）。 */
+    val commentSource: StateFlow<AppSource?>
     val todaySource: StateFlow<AppSource>
     val categorySource: StateFlow<AppSource>
     /** 应用页内容来源；与 [gameCategorySource] 解耦，各页独立设置。 */
@@ -49,6 +51,7 @@ interface UpdatePreferencesRepository {
     suspend fun setStripAppNameSubtitle(value: Boolean)
     suspend fun setHomePage(value: HomePage)
     suspend fun setSearchSources(value: Set<AppSource>)
+    suspend fun setCommentSource(value: AppSource?)
     suspend fun setTodaySource(value: AppSource)
     suspend fun setCategorySource(value: AppSource)
     suspend fun setAppCategorySource(value: AppSource)

@@ -45,6 +45,9 @@ data class UpdatesUiState(
     val loading: Boolean = false,
     val checkFailed: Boolean = false,
     val appListPermissionRequired: Boolean = false,
+    /** 更新检查进度：已完成来源数 / 需检查来源数。total 为 0 表示无进度可报。 */
+    val checkDone: Int = 0,
+    val checkTotal: Int = 0,
     val showSystemUpdates: Boolean = true,
     val removeSearchAds: Boolean = false,
     val filterQuickGames: Boolean = false,
@@ -57,6 +60,10 @@ private data class RawUpdates(
     val loading: Boolean = false,
     val checkFailed: Boolean = false,
     val appListPermissionRequired: Boolean = false,
+    /** 已完成来源数（含失败的来源：跑完就算一个）。 */
+    val checkDone: Int = 0,
+    /** 待检查来源总数；单源检查时为 1，「全部」时为支持更新的来源数。 */
+    val checkTotal: Int = 0,
     val all: List<MarketAppInfo> = emptyList(),
     /** 自身新版本（AppMarket 自更新），作为普通更新行并入列表。 */
     val selfUpdate: MarketAppInfo? = null,
@@ -88,6 +95,7 @@ class UpdatesViewModel(
     val homePage: StateFlow<HomePage> = prefs.homePage
     val searchSources: StateFlow<Set<AppSource>> = prefs.searchSources
     val todaySource: StateFlow<AppSource> = prefs.todaySource
+    val commentSource: StateFlow<AppSource?> = prefs.commentSource
     val categorySource: StateFlow<AppSource> = prefs.categorySource
     val appCategorySource: StateFlow<AppSource> = prefs.appCategorySource
     val gameCategorySource: StateFlow<AppSource> = prefs.gameCategorySource
@@ -184,6 +192,7 @@ class UpdatesViewModel(
     fun setAppCategorySource(value: AppSource) = persist { prefs.setAppCategorySource(value) }
     fun setGameCategorySource(value: AppSource) = persist { prefs.setGameCategorySource(value) }
     fun setTodaySource(value: AppSource) = persist { prefs.setTodaySource(value) }
+    fun setCommentSource(value: AppSource?) = persist { prefs.setCommentSource(value) }
     fun setUpdateSource(value: AppSource?) = persist { prefs.setUpdateSource(value) }
     /** 更新页卡片来源角标（更新来源为「全部」时显示）。 */
     val showUpdateSource: StateFlow<Boolean> = prefs.showUpdateSource
@@ -199,7 +208,13 @@ class UpdatesViewModel(
     private fun runCheck() {
         checkJob?.cancel()
         _raw.update {
-            it.copy(loading = true, checkFailed = false, appListPermissionRequired = false)
+            it.copy(
+                loading = true,
+                checkFailed = false,
+                appListPermissionRequired = false,
+                checkDone = 0,
+                checkTotal = 0,
+            )
         }
         checkJob = viewModelScope.launch {
             try {
@@ -207,10 +222,12 @@ class UpdatesViewModel(
                 var latestLiveUpdates: List<MarketAppInfo>? = null
                 if (selectedSource == null) {
                     // 全部来源：并发检查，单源失败不拖垮整体，同一应用取最高版本号展示
+                    val pendingSources = AppSource.UpdateSourceOptions
+                    _raw.update { it.copy(checkTotal = pendingSources.size, checkDone = 0) }
                     val perSourceResults = mutableMapOf<AppSource, List<MarketAppInfo>>()
                     var succeededSources = 0
                     coroutineScope {
-                        AppSource.entries.filter { it.capabilities.supportsUpdates }.forEach { source ->
+                        pendingSources.forEach { source ->
                             launch {
                                 try {
                                     sources.checkUpdatesFlow(source).collect { updates ->
@@ -231,6 +248,11 @@ class UpdatesViewModel(
                                     throw e
                                 } catch (_: Throwable) {
                                     // 单个来源检查失败（网络/协议）不阻断其他来源
+                                } finally {
+                                    // 该来源跑完（成功或失败）即推进进度条
+                                    _raw.update { current ->
+                                        current.copy(checkDone = (current.checkDone + 1).coerceAtMost(current.checkTotal))
+                                    }
                                 }
                             }
                         }
@@ -239,13 +261,20 @@ class UpdatesViewModel(
                         throw IllegalStateException("All update sources failed")
                     }
                 } else {
-                    sources.checkUpdatesFlow(selectedSource).collect { updates ->
-                        latestLiveUpdates = updates
+                    _raw.update { it.copy(checkTotal = 1, checkDone = 0) }
+                    try {
+                        sources.checkUpdatesFlow(selectedSource).collect { updates ->
+                            latestLiveUpdates = updates
+                            _raw.update { current ->
+                                current.copy(
+                                    all = preserveKnownDeltaSizes(current.all, updates),
+                                    appListPermissionRequired = false,
+                                )
+                            }
+                        }
+                    } finally {
                         _raw.update { current ->
-                            current.copy(
-                                all = preserveKnownDeltaSizes(current.all, updates),
-                                appListPermissionRequired = false,
-                            )
+                            current.copy(checkDone = (current.checkDone + 1).coerceAtMost(current.checkTotal))
                         }
                     }
                 }
@@ -435,6 +464,8 @@ class UpdatesViewModel(
             loading = raw.loading,
             checkFailed = raw.checkFailed,
             appListPermissionRequired = raw.appListPermissionRequired,
+            checkDone = raw.checkDone,
+            checkTotal = raw.checkTotal,
             showSystemUpdates = showSystem,
             removeSearchAds = removeAds,
             filterQuickGames = filterGames,
