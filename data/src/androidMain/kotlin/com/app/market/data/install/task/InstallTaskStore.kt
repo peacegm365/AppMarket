@@ -134,6 +134,9 @@ internal class InstallTaskStore(
         put("saveToDownloads", saveToDownloads)
         sourceSavedPackageId?.let { put("sourceSavedPackageId", it) }
         marketSource?.let { put("marketSource", it.token) }
+        put("changeLog", changeLog)
+        put("apkSize", apkSize)
+        put("installedVersionName", installedVersionName)
         put("artifacts", JSONArray().also { array -> artifacts.forEach { array.put(it.toJson()) } })
     }
 
@@ -158,6 +161,9 @@ internal class InstallTaskStore(
             saveToDownloads = optBoolean("saveToDownloads", true),
             sourceSavedPackageId = optString("sourceSavedPackageId").takeIf { it.isNotBlank() },
             marketSource = AppSource.fromToken(optString("marketSource")),
+            changeLog = optString("changeLog"),
+            apkSize = optLong("apkSize"),
+            installedVersionName = optString("installedVersionName"),
         )
     }
 

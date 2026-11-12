@@ -232,6 +232,7 @@ private val ActiveDownloadPhases = setOf(
 private val CancelableDownloadPhases = setOf(
     DownloadPhase.QUEUED,
     DownloadPhase.DOWNLOADING,
+    DownloadPhase.PAUSED,
     DownloadPhase.AWAITING_USER_ACTION,
 )
 
@@ -341,7 +342,7 @@ fun AppActionButton(
                     }
                     DownloadProgressButton(
                         label = when (downloadState.phase) {
-                            DownloadPhase.PAUSED -> stringResource(Res.string.download_paused)
+                            DownloadPhase.PAUSED -> "继续"
                             DownloadPhase.INSTALLING -> stringResource(Res.string.installing_short)
                             DownloadPhase.AWAITING_USER_ACTION -> stringResource(Res.string.waiting_install_confirmation)
                             else -> percent?.let { "$it%" } ?: stringResource(Res.string.downloading_short)

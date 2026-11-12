@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.withStyle
 import com.app.market.ui.util.toPlainStoreText
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -599,11 +600,17 @@ private fun UpdateItemRow(
                 insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
             )
         }
-        Box(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .animateContentSize(),
+        ) {
             SelectionContainer(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = if (expanded) changeLog else collapsedChangeLog,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 44.dp),
                     maxLines = if (expanded) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Clip,
                     color = MiuixTheme.colorScheme.onSurfaceSecondary,

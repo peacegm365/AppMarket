@@ -743,6 +743,9 @@ internal class AndroidDownloadDataSource(
         versionName = request.versionName,
         versionCode = request.versionCode,
         source = request.marketSource,
+        changeLog = request.changeLog,
+        apkSize = request.apkSize,
+        installedVersionName = request.installedVersionName,
     )
 
     private fun DownloadMeta.toInstallRequest(
@@ -765,6 +768,9 @@ internal class AndroidDownloadDataSource(
             versionCode = versionCode,
             icon = icon,
             marketSource = source,
+            changeLog = changeLog,
+            apkSize = size,
+            installedVersionName = installedVersionName,
             artifacts = resolvedParts.mapIndexed { index, part ->
                 val fullSource = InstallSource.Remote(part.url, requestHeaders)
                 val patch = part.patch

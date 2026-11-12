@@ -16,6 +16,9 @@ data class DownloadState(
     val versionName: String = "",
     val versionCode: Long = 0L,
     val source: AppSource? = null,
+    val changeLog: String = "",
+    val apkSize: Long = 0L,
+    val installedVersionName: String = "",
 ) {
     val isComplete: Boolean get() = phase == DownloadPhase.DOWNLOADED && savedPackageId != null
     val isPaused: Boolean get() = phase == DownloadPhase.PAUSED

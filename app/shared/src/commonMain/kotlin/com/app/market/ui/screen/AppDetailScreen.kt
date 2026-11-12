@@ -1524,8 +1524,7 @@ private fun DetailMoreMenu(
                 val optionSize =
                     1 +
                             (if (canOpenOtherAppStore) 1 else 0) +
-                            (if (canRedownload) 1 else 0) +
-                            (if (canCancelDownload) 1 else 0)
+                            (if (canRedownload) 1 else 0)
                 var optionIndex = 0
                 DropdownImpl(
                     text = stringResource(Res.string.share),
@@ -1558,18 +1557,6 @@ private fun DetailMoreMenu(
                         onSelectedIndexChange = {
                             showMenu = false
                             onRedownload()
-                        },
-                    )
-                }
-                if (canCancelDownload) {
-                    DropdownImpl(
-                        text = stringResource(Res.string.cancel_download),
-                        optionSize = optionSize,
-                        isSelected = false,
-                        index = optionIndex,
-                        onSelectedIndexChange = {
-                            showMenu = false
-                            onClearDownload()
                         },
                     )
                 }
