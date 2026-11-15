@@ -2,6 +2,7 @@ package com.app.market.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.app.market.domain.repository.UpdatePreferencesRepository
 import com.app.market.domain.model.market.AppSource
 import com.app.market.domain.model.profile.MarketProfile
 import com.app.market.domain.model.profile.MarketProfileFields
@@ -22,7 +23,73 @@ import kotlinx.coroutines.launch
 
 class DeviceProfileViewModel(
     private val store: ProfileRepository,
+    private val updatePrefs: UpdatePreferencesRepository,
+    private val googleRepo: com.app.market.domain.repository.GooglePlayRepository,
 ) : ViewModel() {
+
+    /** Google 身份 ID（gsfId）：显示/手动修改/云端获取。 */
+    val googleGsfId = androidx.compose.runtime.mutableStateOf("")
+    /** 云端获取进行中（期间禁止重复点击）。 */
+    val googleGsfIdLoading = androidx.compose.runtime.mutableStateOf(false)
+    /** 云端获取失败的可见原因（空=没失败）。 */
+    val googleGsfIdError = androidx.compose.runtime.mutableStateOf("")
+    init {
+        refreshGoogleGsfId()
+    }
+    fun refreshGoogleGsfId() {
+        val current = googleRepo.currentGsfId().orEmpty()
+        if (current.isBlank()) {
+            // 没有 ID 就自动获取（复用手动入口，带 loading）
+            resetGoogleIdentity()
+        } else {
+            googleGsfId.value = current
+        }
+    }
+    fun setGoogleGsfId(id: String) {
+        googleRepo.setGsfId(id)
+        refreshGoogleGsfId()
+    }
+
+    /** 重新获取 Google 身份：换一个 gsfId（结果集不理想时用）。 */
+    fun resetGoogleIdentity() {
+        if (googleGsfIdLoading.value) return
+        googleGsfIdLoading.value = true
+        viewModelScope.launch {
+            googleGsfIdError.value = ""
+            try {
+                googleRepo.resetGoogleIdentity()
+                refreshGoogleGsfId()
+                if (googleGsfId.value.isBlank()) {
+                    googleGsfIdError.value = "云端没有返回设备 ID，请检查代理是否可用后重试"
+                }
+            } catch (e: Throwable) {
+                // 鉴权分发器（auroraoss）走网络：代理没开/被墙时连接会直接失败，
+                // 之前异常直接抛出 → 界面只看到一直空着，用户完全不知道发生了什么
+                val raw = e.message.orEmpty()
+                googleGsfIdError.value = when {
+                    raw.contains("127.0.0.1") || raw.contains("Failed to connect", true) ||
+                        raw.contains("refused", true) ->
+                        "无法连接本机代理（$raw）：请到「设置 → 代理」确认内核已启动"
+                    raw.contains("鉴权", true) || raw.contains("auth", true) ->
+                        "Google 鉴权服务不可用：$raw"
+                    else -> "获取失败：${raw.ifBlank { e::class.simpleName ?: "未知错误" }}"
+                }
+            } finally {
+                googleGsfIdLoading.value = false
+            }
+        }
+    }
+
+    /** Google Play 设备信息来源：false=预置信息（Pixel 9a 指纹），true=从设备获取（本机 Build）。 */
+    val googleDeviceSource = updatePrefs.googleDeviceSource
+    /** Google Play 商店地区：`auto` 跟随出口 IP，其余为两位国家码。 */
+    val googleRegion = updatePrefs.googleRegion
+    fun setGoogleRegion(value: String) {
+        viewModelScope.launch { updatePrefs.setGoogleRegion(value) }
+    }
+    fun setGoogleDeviceSource(value: Boolean) {
+        viewModelScope.launch { updatePrefs.setGoogleDeviceSource(value) }
+    }
 
     private val _profiles = MutableStateFlow<Map<AppSource, MarketProfile>>(emptyMap())
     val profiles: StateFlow<Map<AppSource, MarketProfile>> = _profiles.asStateFlow()

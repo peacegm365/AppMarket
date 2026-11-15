@@ -4,7 +4,28 @@ package com.app.market.data.remote.google
  * Google Play 匿名会话的设备指纹（Pixel 9a，与 Aurora 分发器接受的 36 键配置一致）。
  * 分发器按这份配置签发 token，fdfe 请求的 User-Agent / X-PS-RH 也从这里取值。
  */
-internal val GoogleDeviceProperties: Map<String, String> = mapOf(
+/**
+ * Platform-injected real device fields. Android overrides with android.os.Build when
+ * the user picks "from device" in device profile settings.
+ */
+var GoogleDevicePropertiesOverrides: Map<String, String> = emptyMap()
+
+/** 商店地区：`auto` 跟随出口 IP；其余为 ISO-3166 两位国家码（由设置写入）。 */
+var GoogleRegion: String = "auto"
+
+/** 设备指纹是否改用本机 Build（设置里的「从设备获取」开关）。 */
+var GoogleDeviceSourceFromSystem: Boolean = false
+
+/**
+ * 本机指纹被 Play 判定为不可用（搜索空结果 / 详情取不到）时置 true，
+ * 之后同进程内一律回退预置 Pixel 9a 指纹，避免开关一开就整个源瘫掉。
+ */
+var GoogleDevicePropsPresetFallback: Boolean = false
+
+/** 地区配置每变一次 +1；会话层据此判断旧 token 是否还有效。 */
+var GoogleRegionGeneration: Int = 0
+
+internal val GoogleDevicePropertiesDefaults: Map<String, String> = mapOf(
     "HasHardKeyboard" to "false",
     "Build.HARDWARE" to "tegu",
     "Build.BRAND" to "google",
@@ -42,3 +63,25 @@ internal val GoogleDeviceProperties: Map<String, String> = mapOf(
     "Build.BOOTLOADER" to "tegu-16.0-13238451",
     "Build.MANUFACTURER" to "Google",
 )
+
+/** 本机 Build 字段（桌面端为空）。 */
+internal expect fun localDeviceBuildProperties(): Map<String, String>
+
+internal val GoogleDeviceProperties: Map<String, String>
+    get() {
+        val useSystem = GoogleDeviceSourceFromSystem && !GoogleDevicePropsPresetFallback
+        // 关键字段缺失（非 ASCII 机型名、拿不到 Build）时不用本机指纹，
+        // 否则 Play 会把它当成未知设备，搜索/详情全空。
+        val fromSystem = if (useSystem) validatedDeviceBuildProperties(localDeviceBuildProperties()) else emptyMap()
+        return GoogleDevicePropertiesDefaults + fromSystem + GoogleDevicePropertiesOverrides
+    }
+
+/** 只保留 ASCII 且关键字段齐全的本机指纹；不满足就丢空表（继续用预置指纹）。 */
+private fun validatedDeviceBuildProperties(raw: Map<String, String>): Map<String, String> {
+    if (raw.isEmpty()) return emptyMap()
+    val ascii = raw.filterValues { value -> value.all { it.code in 0x20..0x7E } }
+    val required = listOf("Build.BRAND", "Build.MODEL", "Build.DEVICE", "Build.PRODUCT", "Build.FINGERPRINT")
+    if (required.any { ascii[it].isNullOrBlank() }) return emptyMap()
+    if (!ascii.getValue("Build.FINGERPRINT").contains('/')) return emptyMap()
+    return ascii
+}

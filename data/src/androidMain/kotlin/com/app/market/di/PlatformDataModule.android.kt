@@ -19,6 +19,7 @@ import com.app.market.data.install.backend.InstallerBackendSelector
 import com.app.market.data.install.backend.PrivilegedPackageInstallerFactory
 import com.app.market.data.install.backend.RootInstallerBackend
 import com.app.market.data.install.backend.ShizukuInstallerBackend
+import com.app.market.data.install.backend.DhizukuInstallerBackend
 import com.app.market.data.install.backend.StandardInstallerBackend
 import com.app.market.data.install.backend.root.RootBinderBridge
 import com.app.market.data.install.network.ArtifactSourceReader
@@ -72,9 +73,20 @@ internal actual val platformDataModule: Module = module {
     single<FdroidIndexCache> { JvmFdroidIndexCache(File(get<Context>().cacheDir, "fdroid"), get(), get()) }
 
     single { createAndroidHttpClient(get()) }
+    // Google Play 会话持久化：固定 gsfId（设备身份）跨冷启动复用，结果集才稳定
+    single {
+        val ctx: android.content.Context = get()
+        val file = java.io.File(ctx.filesDir, "google_play_session.json")
+        com.app.market.data.remote.google.GooglePlayApi(
+            client = get(),
+            json = get(),
+            restoreSession = { runCatching { file.readText() }.getOrNull()?.takeIf { it.isNotBlank() } },
+            persistSession = { body -> runCatching { file.writeText(body) } },
+        )
+    }
     // 内置 Clash 内核：延迟取 client，避免与全局 client 形成依赖环
     single<com.app.market.domain.repository.ClashCoreController> {
-        com.app.market.data.clash.AndroidClashCoreController(get(), { get() })
+        com.app.market.data.clash.AndroidAnyTlsProxyController(get(), { get() })
     }
     singleOf(::PreferencesDataSourceImpl) { bind<PreferencesDataSource>() }
     singleOf(::AndroidThemePlatformPreferences) { bind<ThemePlatformPreferences>() }
@@ -104,6 +116,7 @@ internal actual val platformDataModule: Module = module {
     singleOf(::StandardInstallerBackend)
     singleOf(::RootInstallerBackend)
     singleOf(::ShizukuInstallerBackend)
+    singleOf(::DhizukuInstallerBackend)
     singleOf(::InstallerBackendSelector)
     singleOf(::ThirdPartyInstallEngine)
     singleOf(::AndroidInstallRepositoryImpl) { bind<InstallRepository>() }

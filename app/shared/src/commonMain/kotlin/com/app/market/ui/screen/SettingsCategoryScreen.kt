@@ -124,7 +124,8 @@ import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
+import com.app.market.ui.component.AppPreferenceRow
+import com.app.market.ui.component.AppSpinnerPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -148,6 +149,7 @@ fun SettingsCategoryScreen(
     onNavigateIgnored: () -> Unit,
     onNavigateManualUpdate: () -> Unit,
     onNavigateUpdateHistory: () -> Unit,
+    onNavigateInstallHistory: () -> Unit,
     onNavigateSavedPackages: () -> Unit,
     onNavigateDownloadingApps: () -> Unit,
     onNavigateInstaller: () -> Unit,
@@ -155,6 +157,7 @@ fun SettingsCategoryScreen(
     onNavigateTheme: () -> Unit,
     onNavigateAbout: () -> Unit,
     onNavigateProxy: () -> Unit,
+    onNavigateMisc: () -> Unit,
 ) {
     val uiPlatform = koinInject<UiPlatform>()
     val releaseToken = koinInject<ReleaseTokenRepository>()
@@ -167,24 +170,25 @@ fun SettingsCategoryScreen(
     val installerState by installerSettingsViewModel.uiState.collectAsStateWithLifecycle()
     val homePage by updatesViewModel.homePage.collectAsStateWithLifecycle()
     val searchSources by updatesViewModel.searchSources.collectAsStateWithLifecycle()
+    val exactSearch by updatesViewModel.exactSearch.collectAsStateWithLifecycle()
     val categorySource by updatesViewModel.categorySource.collectAsStateWithLifecycle()
     val appCategorySource by updatesViewModel.appCategorySource.collectAsStateWithLifecycle()
-    val gameCategorySource by updatesViewModel.gameCategorySource.collectAsStateWithLifecycle()
     val todaySource by updatesViewModel.todaySource.collectAsStateWithLifecycle()
     val showAppComments by updatesViewModel.showAppComments.collectAsStateWithLifecycle()
     val showSameDeveloper by updatesViewModel.showSameDeveloper.collectAsStateWithLifecycle()
     val showPromotions by updatesViewModel.showPromotions.collectAsStateWithLifecycle()
-    val stripAppNameSubtitle by updatesViewModel.stripAppNameSubtitle.collectAsStateWithLifecycle()
-    val detectClipboardLinks by updatesViewModel.detectClipboardLinks.collectAsStateWithLifecycle()
-    val exactSearch by updatesViewModel.exactSearch.collectAsStateWithLifecycle()
-    val logEnabled by updatesViewModel.logEnabled.collectAsStateWithLifecycle()
+    // 名称精简/剪贴板识别/精确搜索/日志 四个开关已挪到「杂项」二级页
     val selectedSource = AppSource.entries.firstOrNull { it in searchSources } ?: AppSource.Default.first()
     val selectedUpdateSource by updatesViewModel.updateSource.collectAsStateWithLifecycle()
     val showUpdateSource by updatesViewModel.showUpdateSource.collectAsStateWithLifecycle()
     // 「全部」= 任一支持更新的来源命中增量能力即展示对应开关
     val updateSourceSupportsDelta = selectedUpdateSource?.capabilities?.supportsDeltaUpdates
         ?: AppSource.entries.any { it.capabilities.supportsUpdates && it.capabilities.supportsDeltaUpdates }
-    val searchCapabilities = selectedSource.capabilities
+    // 能力取「全部选中源」的并集：开关不因当前首个源不支持而消失
+    val searchCapabilities = searchSources
+        .map { it.capabilities }
+        .reduceOrNull { a, b -> a.merge(b) }
+        ?: selectedSource.capabilities
 
     val title = when (category) {
         SettingsCategories.SOURCES -> stringResource(Res.string.settings_section_sources)
@@ -211,7 +215,9 @@ fun SettingsCategoryScreen(
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     when (category) {
                         SettingsCategories.SOURCES -> {
-                            val updateSourceOptions = AppSource.UpdateSourceOptions
+                            // GitHub / GitLab 只是附加来源，不进来源设置
+                            val updateSourceOptions =
+                                AppSource.UpdateSourceOptions.filterNot { it in AppSource.ExtraSources }
                             // 评论来源：提供评论接口的来源，可选「跟随应用来源」（null）
                             val commentSourceOptions = AppSource.CommentSources
                             // 下拉首项固定为「跟随应用来源」；索引用可变状态，点选即时反馈
@@ -224,10 +230,12 @@ fun SettingsCategoryScreen(
                                     else (commentSourceOptions.indexOf(currentCommentSource) + 1).coerceAtLeast(0)
                                 )
                             }
-                            val todaySourceOptions = AppSource.entries.filter { it.capabilities.supportsTodayFeed }
+                            val todaySourceOptions = AppSource.entries
+                                .filter { it.capabilities.supportsTodayFeed && it !in AppSource.ExtraSources }
                             val categorySourceOptions = AppSource.CategorySourceOptions
-                            val searchSourceOptions = AppSource.SearchSourceOptions
-                            WindowDropdownPreference(
+                            val searchSourceOptions =
+                                AppSource.SearchSourceOptions.filterNot { it in AppSource.ExtraSources }
+                            AppSpinnerPreference(
                                 title = stringResource(Res.string.today_source),
                                 summary = stringResource(Res.string.today_source_summary),
                                 items = todaySourceOptions.map { appSourceLabel(it) },
@@ -237,7 +245,7 @@ fun SettingsCategoryScreen(
                             if (appManagementSupported) {
                                 val updateSourceItems = listOf(stringResource(Res.string.update_source_all)) +
                                     updateSourceOptions.map { appSourceLabel(it) }
-                                WindowDropdownPreference(
+                                AppSpinnerPreference(
                                     title = stringResource(Res.string.update_source),
                                     summary = stringResource(Res.string.update_source_summary),
                                     items = updateSourceItems,
@@ -260,46 +268,25 @@ fun SettingsCategoryScreen(
                                     val priorityOrder = updateSourcePriority.filter { it in updateSourceOptions } +
                                         updateSourceOptions.filterNot { it in updateSourcePriority }
                                     var priorityPickerVisible by remember { mutableStateOf(false) }
-                                    // 与「更新来源」下拉逐像素对齐：miuix 把弹窗锚定在行「内容盒」
-                                    // （16dp insideMargin 内收后的区域），故外层留白 + 行 insideMargin 清零，
-                                    // 保证锚点与原生下拉一致
-                                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                                        Box {
-                                            // 用 BasicComponent 而不是 ArrowPreference：ArrowPreference 的右箭头
-                                            // 写死在组件里，与本页其它下拉行的「↕ 上下双箭头」不一致。
-                                            // 值/箭头的字号、颜色、内缩逐字段照抄 WindowDropdownPreference
-                                            BasicComponent(
-                                                insideMargin = PaddingValues(0.dp),
-                                                title = stringResource(Res.string.update_source_priority),
-                                                summary = stringResource(Res.string.update_source_priority_summary),
-                                                endActions = {
-                                                    Text(
-                                                        text = priorityOrder.firstOrNull()?.let { appSourceLabel(it) }.orEmpty(),
-                                                        modifier = Modifier
-                                                            .padding(end = 8.dp)
-                                                            .align(Alignment.CenterVertically)
-                                                            .weight(1f, fill = false),
-                                                        fontSize = MiuixTheme.textStyles.body2.fontSize,
-                                                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                                        textAlign = TextAlign.End,
-                                                    )
-                                                    DropdownArrowEndAction(
-                                                        actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                                    )
-                                                },
-                                                onClick = { priorityPickerVisible = true },
-                                            )
-                                            UpdateSourcePriorityPicker(
-                                                show = priorityPickerVisible,
-                                                order = priorityOrder,
-                                                onCommit = updatesViewModel::setUpdateSourcePriority,
-                                                onDismissRequest = { priorityPickerVisible = false },
-                                            )
-                                        }
-                                    }
+                                    var priorityRowBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+                                    // 与其他下拉设置行共用同一组件（AppPreferenceRow）：排版逐像素一致
+                                    AppPreferenceRow(
+                                        title = stringResource(Res.string.update_source_priority),
+                                        summary = stringResource(Res.string.update_source_priority_summary),
+                                        value = priorityOrder.firstOrNull()?.let { appSourceLabel(it) }.orEmpty(),
+                                        onRowClick = { priorityPickerVisible = true },
+                                        onBoundsChanged = { priorityRowBounds = it },
+                                    )
+                                    UpdateSourcePriorityPicker(
+                                        show = priorityPickerVisible,
+                                        order = priorityOrder,
+                                        anchorBounds = priorityRowBounds,
+                                        onCommit = updatesViewModel::setUpdateSourcePriority,
+                                        onDismissRequest = { priorityPickerVisible = false },
+                                    )
                                 }
                             }
-                            WindowDropdownPreference(
+                            AppSpinnerPreference(
                                 title = stringResource(Res.string.search_source),
                                 summary = stringResource(Res.string.search_source_summary),
                                 items = searchSourceOptions.map { appSourceLabel(it) },
@@ -308,7 +295,7 @@ fun SettingsCategoryScreen(
                                     updatesViewModel.setSearchSource(searchSourceOptions[it])
                                 },
                             )
-                            WindowDropdownPreference(
+                            AppSpinnerPreference(
                                 title = stringResource(Res.string.comment_source),
                                 summary = stringResource(Res.string.comment_source_summary),
                                 items = commentSourceItems,
@@ -320,22 +307,14 @@ fun SettingsCategoryScreen(
                                     )
                                 },
                             )
-                            WindowDropdownPreference(
-                                title = stringResource(Res.string.app_category_source),
-                                summary = stringResource(Res.string.app_category_source_summary),
+                            // 应用来源与游戏来源已合并：一个设置在两个榜单页同时生效
+                            AppSpinnerPreference(
+                                title = stringResource(Res.string.category_source),
+                                summary = stringResource(Res.string.category_source_summary),
                                 items = categorySourceOptions.map { appSourceLabel(it) },
                                 selectedIndex = categorySourceOptions.indexOf(appCategorySource).coerceAtLeast(0),
                                 onSelectedIndexChange = {
                                     updatesViewModel.setAppCategorySource(categorySourceOptions[it])
-                                },
-                            )
-                            WindowDropdownPreference(
-                                title = stringResource(Res.string.game_category_source),
-                                summary = stringResource(Res.string.game_category_source_summary),
-                                items = categorySourceOptions.map { appSourceLabel(it) },
-                                selectedIndex = categorySourceOptions.indexOf(gameCategorySource).coerceAtLeast(0),
-                                onSelectedIndexChange = {
-                                    updatesViewModel.setGameCategorySource(categorySourceOptions[it])
                                 },
                             )
                         }
@@ -343,7 +322,7 @@ fun SettingsCategoryScreen(
                             // 更新检查超时：卡死的来源超过该时长即跳过并提示
                             val timeoutOptions = listOf(5, 10, 15, 20, 30, 45, 60)
                             val currentTimeout by updatesViewModel.checkTimeoutSeconds.collectAsStateWithLifecycle()
-                            WindowDropdownPreference(
+                            AppSpinnerPreference(
                                 title = stringResource(Res.string.check_timeout),
                                 summary = stringResource(Res.string.check_timeout_summary),
                                 items = timeoutOptions.map {
@@ -390,30 +369,31 @@ fun SettingsCategoryScreen(
                             )
                         }
                         SettingsCategories.SEARCH -> {
-                            if (searchCapabilities.supportsSearchAdsFilter) {
-                                SwitchPreference(
-                                    title = stringResource(Res.string.remove_search_ads),
-                                    summary = stringResource(Res.string.remove_search_ads_summary),
-                                    checked = updatesState.removeSearchAds,
-                                    onCheckedChange = updatesViewModel::setRemoveSearchAds,
-                                )
-                            }
-                            if (searchCapabilities.supportsQuickAppFilter) {
-                                SwitchPreference(
-                                    title = stringResource(Res.string.filter_quick_games),
-                                    summary = stringResource(Res.string.filter_quick_games_summary),
-                                    checked = updatesState.filterQuickGames,
-                                    onCheckedChange = updatesViewModel::setFilterQuickGames,
-                                )
-                            }
-                            if (searchCapabilities.supportsReservationFilter) {
-                                SwitchPreference(
-                                    title = stringResource(Res.string.filter_reservation_apps),
-                                    summary = stringResource(Res.string.filter_reservation_apps_summary),
-                                    checked = updatesState.filterReservationApps,
-                                    onCheckedChange = updatesViewModel::setFilterReservationApps,
-                                )
-                            }
+                            SwitchPreference(
+                                title = "精确搜索",
+                                summary = "只保留标题或包名命中的结果，去掉商店推荐的无关项",
+                                checked = exactSearch,
+                                onCheckedChange = updatesViewModel::setExactSearch,
+                            )
+                            // 搜索过滤开关全部常显（不随当前来源的能力时隐时现）；对不支持的来源设置自然不生效
+                            SwitchPreference(
+                                title = stringResource(Res.string.remove_search_ads),
+                                summary = stringResource(Res.string.remove_search_ads_summary),
+                                checked = updatesState.removeSearchAds,
+                                onCheckedChange = updatesViewModel::setRemoveSearchAds,
+                            )
+                            SwitchPreference(
+                                title = stringResource(Res.string.filter_quick_games),
+                                summary = stringResource(Res.string.filter_quick_games_summary),
+                                checked = updatesState.filterQuickGames,
+                                onCheckedChange = updatesViewModel::setFilterQuickGames,
+                            )
+                            SwitchPreference(
+                                title = stringResource(Res.string.filter_reservation_apps),
+                                summary = stringResource(Res.string.filter_reservation_apps_summary),
+                                checked = updatesState.filterReservationApps,
+                                onCheckedChange = updatesViewModel::setFilterReservationApps,
+                            )
                         }
                         SettingsCategories.APP_DETAIL -> {
                             if (searchCapabilities.supportsPromotions) {
@@ -443,7 +423,7 @@ fun SettingsCategoryScreen(
                         }
                         SettingsCategories.DOWNLOAD_INSTALL -> {
                             val concurrentDownloadOptions = listOf(1, 2, 3, 4, 6, 8)
-                            WindowDropdownPreference(
+                            AppSpinnerPreference(
                                 title = stringResource(Res.string.concurrent_downloads),
                                 summary = stringResource(Res.string.concurrent_downloads_summary),
                                 items = concurrentDownloadOptions.map { it.toString() },
@@ -465,7 +445,7 @@ fun SettingsCategoryScreen(
                                     onCheckedChange = installerSettingsViewModel::setMultiThreadDownloadEnabled,
                                 )
                                 if (installerState.multiThreadDownloadEnabled) {
-                                    WindowDropdownPreference(
+                                    AppSpinnerPreference(
                                         title = stringResource(Res.string.download_connections),
                                         summary = stringResource(Res.string.download_connections_summary),
                                         items = downloadConnectionOptions.map { it.toString() },
@@ -474,6 +454,39 @@ fun SettingsCategoryScreen(
                                             .coerceAtLeast(0),
                                         onSelectedIndexChange = {
                                             installerSettingsViewModel.setDownloadConnections(downloadConnectionOptions[it])
+                                        },
+                                    )
+                                    // 以下三项对应 AB Download Manager 的 dynamicPartCreationMode / minPartSize / PART_MAX_TRIES
+                                    SwitchPreference(
+                                        title = "动态分段",
+                                        summary = "分片下完后把最大的剩余分片对半劈开，交给空闲连接继续下载",
+                                        checked = installerState.dynamicPartCreationEnabled,
+                                        onCheckedChange = installerSettingsViewModel::setDynamicPartCreationEnabled,
+                                    )
+                                    val minPartSizeOptions = listOf(256L, 512L, 1024L, 2048L).map { it * 1024 }
+                                    AppSpinnerPreference(
+                                        title = "最小分片大小",
+                                        summary = "剩余量小于该值就不再继续劈分",
+                                        items = minPartSizeOptions.map {
+                                            if (it >= 1024L * 1024) "${it / (1024L * 1024)}MB" else "${it / 1024}KB"
+                                        },
+                                        selectedIndex = minPartSizeOptions
+                                            .indexOf(installerState.minPartSizeBytes)
+                                            .coerceAtLeast(0),
+                                        onSelectedIndexChange = {
+                                            installerSettingsViewModel.setMinPartSizeBytes(minPartSizeOptions[it])
+                                        },
+                                    )
+                                    val partRetryOptions = listOf(3, 5, 10, 20)
+                                    AppSpinnerPreference(
+                                        title = "分片重试次数",
+                                        summary = "单个分片下载失败后的最大重试次数",
+                                        items = partRetryOptions.map { it.toString() },
+                                        selectedIndex = partRetryOptions
+                                            .indexOf(installerState.partMaxRetries)
+                                            .coerceAtLeast(0),
+                                        onSelectedIndexChange = {
+                                            installerSettingsViewModel.setPartMaxRetries(partRetryOptions[it])
                                         },
                                     )
                                 }
@@ -500,6 +513,11 @@ fun SettingsCategoryScreen(
                                     )
                                 }
                             }
+                            ArrowPreference(
+                                title = "安装历史",
+                                summary = "记录每次安装的结果，失败原因也能回看",
+                                onClick = onNavigateInstallHistory,
+                            )
                         }
                         else -> {
                             // 通用：名称精简/剪贴板识别/设备信息/主题/关于
@@ -523,40 +541,17 @@ fun SettingsCategoryScreen(
                                 summary = stringResource(Res.string.proxy_setting_summary),
                                 onClick = onNavigateProxy,
                             )
-                            SwitchPreference(
-                                title = stringResource(Res.string.strip_name_subtitle),
-                                summary = stringResource(Res.string.strip_name_subtitle_summary),
-                                checked = stripAppNameSubtitle,
-                                onCheckedChange = updatesViewModel::setStripAppNameSubtitle,
-                            )
-                            SwitchPreference(
-                                title = stringResource(Res.string.clipboard_link_detect),
-                                summary = stringResource(Res.string.clipboard_link_detect_summary),
-                                checked = detectClipboardLinks,
-                                onCheckedChange = updatesViewModel::setDetectClipboardLinks,
-                            )
-                            SwitchPreference(
-                                title = "精确搜索",
-                                summary = "只保留标题或包名命中的结果，去掉商店推荐的无关项",
-                                checked = exactSearch,
-                                onCheckedChange = updatesViewModel::setExactSearch,
-                            )
-                            SwitchPreference(
-                                title = "日志",
-                                summary = "关闭后不再生成日志，也不在 Download 目录创建文件",
-                                checked = logEnabled,
-                                onCheckedChange = updatesViewModel::setLogEnabled,
+                            ArrowPreference(
+                                title = "杂项",
+                                summary = "名称精简、剪贴板识别、日志",
+                                onClick = onNavigateMisc,
                             )
                             ArrowPreference(
                                 title = stringResource(Res.string.device_profile),
                                 summary = stringResource(Res.string.device_profile_summary),
                                 onClick = onNavigateDeviceProfile,
                             )
-                            ArrowPreference(
-                                title = stringResource(Res.string.theme),
-                                summary = stringResource(Res.string.theme_summary),
-                                onClick = onNavigateTheme,
-                            )
+                            // 「主题」入口已在设置主页，这里不再重复
                             ArrowPreference(
                                 title = stringResource(Res.string.about),
                                 summary = stringResource(Res.string.about_summary),
