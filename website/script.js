@@ -151,11 +151,8 @@
   }
 
   function renderChangelog(releases) {
-    var list = document.querySelector('.timeline');
+    var list = document.getElementById('changelog-timeline') || document.querySelector('.timeline');
     if (!list) return;
-    var existingDev = null;
-    var first = list.querySelector('li');
-    if (first && first.querySelector('.tl-dot.dev')) existingDev = first.cloneNode(true);
 
     var upcoming = releases.filter(function (r) { return r && r.upcoming_release; }).sort(byNewest);
     var stable = releases.filter(function (r) {
@@ -167,8 +164,6 @@
       frag.appendChild(buildEntry(
         String(upcoming[0].tag_name || '').replace(/^v/, ''), '开发中',
         mdGroups(upcoming[0].description), true, false));
-    } else if (existingDev) {
-      frag.appendChild(existingDev);
     }
     stable.forEach(function (r, index) {
       frag.appendChild(buildEntry(
@@ -208,7 +203,7 @@
       var m = /\((\d+)\)/.exec(apk.name || '');
       if (m) code = ' (' + m[1] + ')';
     }
-    var meta = document.querySelector('.download-meta');
+    var meta = document.querySelector('[data-download-meta]') || document.querySelector('.download-meta');
     if (meta) {
       meta.textContent = '版本 ' + tag + code + ' · arm64-v8a / armeabi-v7a';
     }
@@ -216,19 +211,32 @@
     if (btn && apk && apk.url) btn.setAttribute('href', apk.url);
   }
 
-  if (window.fetch && document.querySelector('.timeline')) {
+  var changelogStatus = document.querySelector('[data-changelog-status]');
+
+  function showChangelogError() {
+    if (changelogStatus) {
+      changelogStatus.className = 'changelog-status error';
+      changelogStatus.textContent =
+        '读取 GitLab 发布记录失败（网络不可用，或 GitLab 接口被限流）。可刷新重试，或点下方链接直接查看。';
+    }
+    var meta = document.querySelector('[data-download-meta]');
+    if (meta) meta.textContent = '版本信息见 GitLab 发布页';
+  }
+
+  if (window.fetch) {
     fetch(GITLAB_RELEASES_API, { headers: { Accept: 'application/json' } })
       .then(function (resp) {
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         return resp.json();
       })
       .then(function (data) {
-        if (!Array.isArray(data) || !data.length) return;
+        if (!Array.isArray(data) || !data.length) throw new Error('empty');
         renderChangelog(data);
         renderDownload(data);
+        if (changelogStatus) changelogStatus.style.display = 'none';
       })
-      .catch(function () {
-        /* 拉不到就保留静态内容（构建时烘焙的那份） */
-      });
+      .catch(showChangelogError);
+  } else {
+    showChangelogError();
   }
 })();

@@ -429,6 +429,11 @@ html[data-theme="light"] .icon-moon { display: none; }
 .inline-link { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .inline-link:hover { color: var(--accent-2); }
 .changelog-more { margin-top: 14px; padding-left: 22px; font-size: .88rem; }
+.changelog-status { padding-left: 22px; font-size: .88rem; color: var(--text-faint); }
+.changelog-status.error { color: #df3f55; }
+html[data-theme="dark"] .changelog-status.error { color: #ff6f7d; }
+.timeline:empty { padding: 0; }
+.timeline:empty::before { display: none; }
 /* 更新日志：默认只显示「开发中 + 当前版本」，其余折叠 */
 .timeline > li.tl-extra { display: none; }
 .timeline.expanded > li.tl-extra { display: block; animation: tl-in .42s var(--ease) both; }

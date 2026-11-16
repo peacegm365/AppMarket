@@ -231,191 +231,19 @@
         <a class="btn btn-primary btn-lg" href="https://gitlab.com/FengGuan/AppMarket/-/releases/permalink/latest" target="_blank" rel="noopener" id="download-apk">下载最新 APK</a>
         <a class="btn btn-ghost" href="#changelog">查看更新日志</a>
       </div>
-      <p class="download-meta">版本 2.4.5 (233) · arm64-v8a / armeabi-v7a · 约 4 MB</p>
+      <p class="download-meta" data-download-meta>正在读取最新版本…</p>
       <p class="download-meta">GitLab 项目地址：<a class="meta-link" href="https://gitlab.com/FengGuan/AppMarket" target="_blank" rel="noopener">gitlab.com/FengGuan/AppMarket</a></p>
     </div>
   </section>
-  <!-- ============ 更新日志 ============ -->
+  <!-- ============ 更新日志（内容全部从 GitLab API 实时获取） ============ -->
   <section id="changelog" class="section">
     <div class="section-head">
       <h2>更新日志</h2>
     </div>
-    <ol class="timeline">
-      <li class="reveal">
-        <div class="tl-dot dev"></div>
-        <div class="tl-body">
-          <div class="tl-head"><span class="tl-ver">2.4.6</span><span class="tl-date dev">开发中</span></div>
-          <ul>
-            <li>1. 更新页面、忽略的更新，新增长按多选</li>
-            <li>2. 补齐Google Play的设备信息</li>
-            <li>3. 老版本悬浮底栏回归，可以在主题中切换</li>
-            <li>4. 可以自定义页面右上角功能区</li>
-            <li>5. 优化了部分UI动效</li>
-            <li>6. 安装方式新增系统安装权限</li>
-            <li>7. 可自定义安装来源</li>
-            <li>8. 可以设置安装后自动进行Dex2oat优化</li>
-            <li>9. 更新设置中可以开启是否接受测试版</li>
-          </ul>
-        </div>
-      </li>
-      <li class="reveal">
-        <div class="tl-dot"></div>
-        <div class="tl-body">
-          <div class="tl-head"><span class="tl-ver">2.4.5</span><span class="tl-date">2026-11-15</span></div>
-          <div class="tl-group">
-            <span class="tl-tag">UI 相关</span>
-            <ul>
-              <li>UI 组件库更新为 OS4 版本</li>
-              <li>更新页面 UI 布局优化</li>
-              <li>设置 - 主题新增来源显示选项</li>
-              <li>自更新日志增加 .MD 格式支持</li>
-              <li>应用 / 游戏合并为榜单</li>
-              <li>LSPosed 模块搜索索引重构为官方样式</li>
-              <li>LSPosed 模块详情重构为官方样式</li>
-              <li>LSPosed 模块详情新增 .MD 支持</li>
-              <li>LSPosed 模块更新使用本地图标显示</li>
-            </ul>
-          </div>
-          <div class="tl-group">
-            <span class="tl-tag">修复</span>
-            <ul>
-              <li>修复榜单图标分辨率过低</li>
-              <li>修复榜单软件大小显示错误</li>
-              <li>修复 Google Play 更新源不显示大小</li>
-              <li>修复更新下载异常</li>
-              <li>修复多线程下载小文件负优化</li>
-              <li>修复今日 - 好游快爆显示无图文</li>
-              <li>修复安装完成之后仍然显示安装</li>
-            </ul>
-          </div>
-          <div class="tl-group">
-            <span class="tl-tag">其他</span>
-            <ul>
-              <li>更新页面允许下拉刷新</li>
-              <li>设置 - 下载与安装新增历史</li>
-              <li>设置 - 下载与安装 - 安装方式添加 Dhizuku</li>
-              <li>设置 - 通用 - 代理的实现方式修改为纯 Kotlin AnyTLS 客户端</li>
-              <li>安装包大小缩小：25.55MB → 3.89MB</li>
-              <li>榜单新增 Google Play 来源</li>
-              <li>优化 Google Play 来源稳定性</li>
-              <li>增快 Google Play 搜索速度</li>
-              <li>优化 Google Play 搜索逻辑</li>
-              <li>Google Play 搜索转用网页端抓取</li>
-            </ul>
-          </div>
-          <p class="tl-note"><strong>Google Play 来源须知</strong></p>
-          <p class="tl-note">谷歌根据你的 IP 选择地区，你搜索不到的应用就是在你的地区未上架。</p>
-        </div>
-      </li>
-      <li class="tl-extra">
-        <div class="tl-dot"></div>
-        <div class="tl-body">
-          <div class="tl-head"><span class="tl-ver">2.4.4</span><span class="tl-date">2026-11-13</span></div>
-          <ul>
-            <li>修复Google Play搜索</li>
-            <li>优化下载逻辑</li>
-            <li>优化下载进度条</li>
-            <li>优化部分UI样式</li>
-            <li>重绘Google Play品牌卡片</li>
-            <li>修复log日志功能</li>
-            <li>修复安装包下载不删除导致占空间的问题Download/AppMarket/</li>
-            <li>修复搜索设置页消失的bug</li>
-            <li>修复LSPosed模块更新获取失败</li>
-            <li>优化LSPosed模块详细页面</li>
-          </ul>
-        </div>
-      </li>
-      <li class="tl-extra">
-        <div class="tl-dot"></div>
-        <div class="tl-body">
-          <div class="tl-head"><span class="tl-ver">2.4.3</span><span class="tl-date">2026-11-11</span></div>
-          <ul>
-            <li>新增谷歌/Google Play来源</li>
-            <li>新增代理设置，支持Clash订阅链接</li>
-            <li>(仅代理来源网络数据，不会向系统申请VPN权限)</li>
-            <li>移除设置中部分无用功能</li>
-            <li>新增更新来源优先级</li>
-            <li>新增更新日志展开动画</li>
-            <li>优化部分UI动效</li>
-            <li>修复应用汇获取不到更新</li>
-            <li>重构下载页面</li>
-            <li>设置-通用新增精确搜索、日志开关</li>
-            <li>Github账号从来源设置移动到通用中</li>
-            <li>其他一些优化用户体验的杂项</li>
-          </ul>
-        </div>
-      </li>
-      <li class="tl-extra">
-        <div class="tl-dot"></div>
-        <div class="tl-body">
-          <div class="tl-head"><span class="tl-ver">2.4.2</span><span class="tl-date">2026-11-05</span></div>
-          <ul>
-            <li>修复一些bug，优化一些UI</li>
-            <li>设置-更新新增更新检查超时</li>
-          </ul>
-        </div>
-      </li>
-      <li class="tl-extra">
-        <div class="tl-dot"></div>
-        <div class="tl-body">
-          <div class="tl-head"><span class="tl-ver">2.4.1</span><span class="tl-date">2026-11-04</span></div>
-          <ul>
-            <li>优化部分 UI</li>
-            <li>新增部分来源，来源数据来自于 github.com/BeiChen-CN/AppHarbor</li>
-            <li>新增今日来源：好游快爆</li>
-            <li>今日页加快捷切换下拉</li>
-            <li>评论来源可选择「跟随应用来源」</li>
-            <li>主题新增「启动页」页面</li>
-          </ul>
-        </div>
-      </li>
-      <li class="tl-extra">
-        <div class="tl-dot"></div>
-        <div class="tl-body">
-          <div class="tl-head"><span class="tl-ver">2.4.0</span><span class="tl-date">2026-11-03</span></div>
-          <ul>
-            <li>新增来源识别功能</li>
-            <li>搜索、应用、游戏来源快捷切换</li>
-            <li>应用、游戏来源解耦</li>
-            <li>应用商店自更新卡片显示品牌名与渐变底色</li>
-            <li>底栏应用图标优化</li>
-            <li>下载页按下载顺序排序</li>
-            <li>下载与安装新增「同时下载任务数量」</li>
-            <li>优化取消按钮样式</li>
-          </ul>
-        </div>
-      </li>
-      <li class="tl-extra">
-        <div class="tl-dot"></div>
-        <div class="tl-body">
-          <div class="tl-head"><span class="tl-ver">2.3.8</span><span class="tl-date">2026-10-30</span></div>
-          <ul>
-            <li>更新来源支持「全部」：一次检查所有市场，显示最高版本</li>
-            <li>修复低版本被误报为更新的问题</li>
-            <li>修复 AppMarket 自更新在更新页不显示图标</li>
-            <li>修复安装完成后下载页残留任务</li>
-            <li>修复偶尔检测不到更新的问题</li>
-            <li>下载页按钮颜色区分：更新蓝色、安装绿色</li>
-          </ul>
-        </div>
-      </li>
-      <li class="tl-extra">
-        <div class="tl-dot"></div>
-        <div class="tl-body">
-          <div class="tl-head"><span class="tl-ver">2.3.7</span><span class="tl-date">2026-10-30</span></div>
-          <ul>
-            <li>自更新融入更新页：AppMarket 新版本作为普通更新行与其余应用共同更新</li>
-            <li>修复自更新下载后版本校验失败（Downloaded version mismatch）的问题</li>
-            <li>关于页移除检查更新入口，更新检查随更新页自动进行</li>
-            <li>设置改为二级菜单</li>
-            <li>下载页加入底栏（可在设置-主题独立显隐），移除右上角下载悬浮入口</li>
-            <li>多线程下载与连接数设置移入「下载与安装」</li>
-          </ul>
-        </div>
-      </li>
-    </ol>
+    <ol class="timeline" id="changelog-timeline"></ol>
+    <p class="changelog-status" data-changelog-status>正在读取 GitLab 发布记录…</p>
     <button class="tl-toggle" type="button" aria-expanded="false" aria-controls="changelog"
-            data-open-label="展开更多版本（7）" data-close-label="收起更多版本">展开更多版本（7）</button>
+        data-open-label="展开更多版本" data-close-label="收起更多版本" style="display: none">展开更多版本</button>
     <p class="changelog-more"><a class="inline-link" href="https://gitlab.com/FengGuan/AppMarket/-/releases" target="_blank" rel="noopener">在 GitLab 查看全部发布记录 →</a></p>
   </section>
 
@@ -443,6 +271,6 @@
   </div>
 </footer>
 
-<script src="script.js?v=2"></script>
+<script src="script.js?v=3"></script>
 </body>
 </html>
