@@ -71,33 +71,57 @@
     tlToggle.addEventListener('click', function () {
       var willExpand = !timeline.classList.contains('expanded');
       var startH = timeline.offsetHeight;
-
-      /* 过渡期间关掉平滑滚动，否则滚动锚定补偿会让画面“慢慢爬上去” */
-      root.classList.add('no-smooth');
-
-      timeline.classList.toggle('expanded', willExpand);
-      tlToggle.textContent = willExpand ? tlToggle.dataset.closeLabel : tlToggle.dataset.openLabel;
-      tlToggle.setAttribute('aria-expanded', willExpand ? 'true' : 'false');
-
-      var endH = timeline.offsetHeight;
+      var extras = timeline.querySelectorAll('li.tl-extra');
       var finished = false;
 
       function finish() {
         if (finished) return;
         finished = true;
-        timeline.classList.remove('is-animating');
+        timeline.classList.remove('is-animating', 'is-collapsing', 'is-expanding');
         timeline.style.height = '';
         root.classList.remove('no-smooth');
         revealInViewport();
       }
 
+      /* 过渡期间关掉平滑滚动，否则滚动锚定补偿会让画面“慢慢爬上去” */
+      root.classList.add('no-smooth');
+
+      if (willExpand) {
+        timeline.classList.add('is-expanding');
+        timeline.classList.toggle('expanded', true);
+      } else {
+        /* 收起：额外条目继续显示并同步淡出，目标高度直接减掉它们的高度，
+           这样淡出与高度收缩在同一帧开始、同一时长结束，谁都不等谁 */
+        var hiddenH = 0;
+        for (var i = 0; i < extras.length; i++) hiddenH += extras[i].offsetHeight;
+        timeline.classList.add('is-collapsing');
+        timeline.classList.remove('expanded');
+        timeline.style.height = startH + 'px';
+        timeline.classList.add('is-animating');
+        void timeline.offsetHeight;
+        timeline.style.height = Math.max(startH - hiddenH, 0) + 'px';
+        tlToggle.textContent = tlToggle.dataset.openLabel;
+        tlToggle.setAttribute('aria-expanded', 'false');
+      }
+
+      var endH = willExpand
+        ? (function () {
+            timeline.style.height = '';
+            var h = timeline.offsetHeight;
+            return h;
+          })()
+        : timeline.offsetHeight;
+
       if (!startH || startH === endH) { finish(); return; }
 
-      /* 用显式高度做过渡：文字和容器同步收缩，点击即动，不留空白 */
-      timeline.style.height = startH + 'px';
-      timeline.classList.add('is-animating');
-      void timeline.offsetHeight; /* 强制回流，让起始高度先生效 */
-      timeline.style.height = endH + 'px';
+      if (willExpand) {
+        timeline.style.height = startH + 'px';
+        timeline.classList.add('is-animating');
+        void timeline.offsetHeight;
+        timeline.style.height = endH + 'px';
+        tlToggle.textContent = tlToggle.dataset.closeLabel;
+        tlToggle.setAttribute('aria-expanded', 'true');
+      }
 
       timeline.addEventListener('transitionend', function onEnd(ev) {
         if (ev.propertyName !== 'height') return;
