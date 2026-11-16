@@ -39,6 +39,8 @@ html[data-theme="light"] {
 * { box-sizing: border-box; }
 
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+/* 展开/收起更新日志期间关闭平滑滚动，避免滚动锚定补偿“慢慢爬” */
+html.no-smooth { scroll-behavior: auto; }
 
 body {
   margin: 0;
@@ -436,10 +438,12 @@ html[data-theme="dark"] .changelog-status.error { color: #ff6f7d; }
 .timeline:empty::before { display: none; }
 /* 更新日志：默认只显示「开发中 + 当前版本」，其余折叠 */
 .timeline > li.tl-extra { display: none; }
-.timeline.expanded > li.tl-extra { display: block; animation: tl-in .42s var(--ease) both; }
-@keyframes tl-in {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: none; }
+.timeline.expanded > li.tl-extra { display: block; }
+/* 展开/收起时用显式高度过渡，容器与文字同步收放，不留空白 */
+.timeline { overflow-anchor: none; }
+.timeline.is-animating {
+  overflow: hidden;
+  transition: height .24s var(--ease);
 }
 .tl-toggle {
   margin: 4px 0 0 22px;
@@ -512,6 +516,8 @@ html[data-theme="dark"] .changelog-status.error { color: #ff6f7d; }
   transform: none;
   transition: opacity .6s var(--ease), transform .6s var(--ease);
 }
+/* 折叠更新日志后视口内元素直接点亮，不再先留白再淡入 */
+.reveal.no-anim { transition: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .reveal { opacity: 1; transform: none; }
