@@ -61,4 +61,174 @@
       tlToggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
     });
   }
+
+  /* ---------- 更新日志 / 版本信息：访问时实时从 GitLab API 拉取 ---------- */
+  var GITLAB_RELEASES_API =
+    'https://gitlab.com/api/v4/projects/88215952/releases?per_page=30';
+  var MAX_VERSIONS = 8;
+  var ALWAYS_VISIBLE = 1;
+
+  /** 把 Release 说明的 Markdown 拆成 {groups:[{title,items}], notes:[]}。 */
+  function mdGroups(text) {
+    var groups = [];
+    var notes = [];
+    var cur = null;
+    var lines = String(text || '').split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) continue;
+      if (line.indexOf('####') === 0) continue;
+      if (line.indexOf('###') === 0) {
+        var title = line.slice(3).trim();
+        cur = { title: /^更新日志[:：]?$/.test(title) ? '' : title, items: [] };
+        groups.push(cur);
+      } else if (line.indexOf('##') === 0) {
+        continue;
+      } else if (line.indexOf('- ') === 0 || line.indexOf('* ') === 0) {
+        if (!cur) { cur = { title: '', items: [] }; groups.push(cur); }
+        cur.items.push(line.slice(2).trim());
+      } else if (/^(?:\d+[.、)]|\(\d+\))\s*\S/.test(line)) {
+        if (!cur) { cur = { title: '', items: [] }; groups.push(cur); }
+        cur.items.push(line);
+      } else if (line.charAt(0) === '>') {
+        var note = line.replace(/^>+/, '').trim();
+        if (note) notes.push(note);
+      } else {
+        notes.push(line);
+      }
+    }
+    return { groups: groups.filter(function (g) { return g.items.length; }), notes: notes };
+  }
+
+  /** 去掉 Markdown 行内标记，用纯文本呈现（textContent 渲染，天然防注入）。 */
+  function plain(text) {
+    return String(text === undefined || text === null ? '' : text)
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/`([^`]+)`/g, '$1');
+  }
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function buildBody(parsed) {
+    var frag = document.createDocumentFragment();
+    parsed.groups.forEach(function (g) {
+      var ul = el('ul');
+      g.items.forEach(function (t) { ul.appendChild(el('li', null, plain(t))); });
+      if (g.title) {
+        var holder = el('div', 'tl-group');
+        holder.appendChild(el('span', 'tl-tag', g.title));
+        holder.appendChild(ul);
+        frag.appendChild(holder);
+      } else {
+        frag.appendChild(ul);
+      }
+    });
+    parsed.notes.forEach(function (n) { frag.appendChild(el('p', 'tl-note', plain(n))); });
+    return frag;
+  }
+
+  function buildEntry(ver, dateText, parsed, isDev, extra) {
+    var li = el('li', extra ? 'tl-extra' : 'reveal visible');
+    li.appendChild(el('div', 'tl-dot' + (isDev ? ' dev' : '')));
+    var body = el('div', 'tl-body');
+    var head = el('div', 'tl-head');
+    head.appendChild(el('span', 'tl-ver', ver));
+    head.appendChild(el('span', 'tl-date' + (isDev ? ' dev' : ''), dateText));
+    body.appendChild(head);
+    var content = buildBody(parsed);
+    if (content.childNodes.length) body.appendChild(content);
+    li.appendChild(body);
+    return li;
+  }
+
+  function byNewest(a, b) {
+    return String(b.released_at || '').localeCompare(String(a.released_at || ''));
+  }
+
+  function renderChangelog(releases) {
+    var list = document.querySelector('.timeline');
+    if (!list) return;
+    var existingDev = null;
+    var first = list.querySelector('li');
+    if (first && first.querySelector('.tl-dot.dev')) existingDev = first.cloneNode(true);
+
+    var upcoming = releases.filter(function (r) { return r && r.upcoming_release; }).sort(byNewest);
+    var stable = releases.filter(function (r) {
+      return r && !r.upcoming_release && r.tag_name;
+    }).sort(byNewest).slice(0, MAX_VERSIONS);
+
+    var frag = document.createDocumentFragment();
+    if (upcoming.length) {
+      frag.appendChild(buildEntry(
+        String(upcoming[0].tag_name || '').replace(/^v/, ''), '开发中',
+        mdGroups(upcoming[0].description), true, false));
+    } else if (existingDev) {
+      frag.appendChild(existingDev);
+    }
+    stable.forEach(function (r, index) {
+      frag.appendChild(buildEntry(
+        String(r.tag_name || '').replace(/^v/, ''),
+        String(r.released_at || r.created_at || '').slice(0, 10),
+        mdGroups(r.description), false, index >= ALWAYS_VISIBLE));
+    });
+
+    while (list.firstChild) list.removeChild(list.firstChild);
+    list.classList.remove('expanded');
+    list.appendChild(frag);
+
+    var toggle = document.querySelector('.tl-toggle');
+    var extra = Math.max(stable.length - ALWAYS_VISIBLE, 0);
+    if (toggle) {
+      toggle.dataset.openLabel = '展开更多版本（' + extra + '）';
+      toggle.textContent = toggle.dataset.openLabel;
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.style.display = extra > 0 ? '' : 'none';
+    }
+  }
+
+  function renderDownload(releases) {
+    var stable = releases.filter(function (r) {
+      return r && !r.upcoming_release && r.tag_name;
+    }).sort(byNewest);
+    if (!stable.length) return;
+    var release = stable[0];
+    var tag = String(release.tag_name).replace(/^v/, '');
+    var apk = null;
+    var links = (release.assets && release.assets.links) || [];
+    for (var i = 0; i < links.length; i++) {
+      if (/\.apk$/i.test(links[i].url || '')) { apk = links[i]; break; }
+    }
+    var code = '';
+    if (apk) {
+      var m = /\((\d+)\)/.exec(apk.name || '');
+      if (m) code = ' (' + m[1] + ')';
+    }
+    var meta = document.querySelector('.download-meta');
+    if (meta) {
+      meta.textContent = '版本 ' + tag + code + ' · arm64-v8a / armeabi-v7a';
+    }
+    var btn = document.getElementById('download-apk');
+    if (btn && apk && apk.url) btn.setAttribute('href', apk.url);
+  }
+
+  if (window.fetch && document.querySelector('.timeline')) {
+    fetch(GITLAB_RELEASES_API, { headers: { Accept: 'application/json' } })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return resp.json();
+      })
+      .then(function (data) {
+        if (!Array.isArray(data) || !data.length) return;
+        renderChangelog(data);
+        renderDownload(data);
+      })
+      .catch(function () {
+        /* 拉不到就保留静态内容（构建时烘焙的那份） */
+      });
+  }
 })();
