@@ -54,11 +54,57 @@
   /* ---------- 更新日志：默认只显示开发中 + 当前版本，其余折叠 ---------- */
   var timeline = document.querySelector('.timeline');
   var tlToggle = document.querySelector('.tl-toggle');
+
+  /* 折叠/展开后立刻点亮视口内的内容，避免下方先留白再淡入 */
+  function revealInViewport() {
+    var rest = document.querySelectorAll('.reveal:not(.visible)');
+    var vh = window.innerHeight || 0;
+    for (var i = 0; i < rest.length; i++) {
+      var rect = rest[i].getBoundingClientRect();
+      if (rect.top < vh && rect.bottom > 0) {
+        rest[i].classList.add('no-anim', 'visible');
+      }
+    }
+  }
+
   if (timeline && tlToggle) {
     tlToggle.addEventListener('click', function () {
-      var expanded = timeline.classList.toggle('expanded');
-      tlToggle.textContent = expanded ? tlToggle.dataset.closeLabel : tlToggle.dataset.openLabel;
-      tlToggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      var willExpand = !timeline.classList.contains('expanded');
+      var startH = timeline.offsetHeight;
+
+      /* 过渡期间关掉平滑滚动，否则滚动锚定补偿会让画面“慢慢爬上去” */
+      root.classList.add('no-smooth');
+
+      timeline.classList.toggle('expanded', willExpand);
+      tlToggle.textContent = willExpand ? tlToggle.dataset.closeLabel : tlToggle.dataset.openLabel;
+      tlToggle.setAttribute('aria-expanded', willExpand ? 'true' : 'false');
+
+      var endH = timeline.offsetHeight;
+      var finished = false;
+
+      function finish() {
+        if (finished) return;
+        finished = true;
+        timeline.classList.remove('is-animating');
+        timeline.style.height = '';
+        root.classList.remove('no-smooth');
+        revealInViewport();
+      }
+
+      if (!startH || startH === endH) { finish(); return; }
+
+      /* 用显式高度做过渡：文字和容器同步收缩，点击即动，不留空白 */
+      timeline.style.height = startH + 'px';
+      timeline.classList.add('is-animating');
+      void timeline.offsetHeight; /* 强制回流，让起始高度先生效 */
+      timeline.style.height = endH + 'px';
+
+      timeline.addEventListener('transitionend', function onEnd(ev) {
+        if (ev.propertyName !== 'height') return;
+        timeline.removeEventListener('transitionend', onEnd);
+        finish();
+      });
+      setTimeout(finish, 320);
     });
   }
 
