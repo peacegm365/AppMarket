@@ -150,6 +150,10 @@ class UpdatesViewModel(
     private var checkJob: kotlinx.coroutines.Job? = null
     /** 磁盘缓存加载任务：进前台时要先等它把缓存铺好，再决定是否联网。 */
     private var cacheLoadJob: kotlinx.coroutines.Job? = null
+    /** 进前台处理中（防抖：冷启动会被 ON_START 触发两次）。 */
+    private var foregroundHandling = false
+    /** 进前台的异步任务（等缓存 → 决定是否联网），切后台要一起取消。 */
+    private var foregroundJob: kotlinx.coroutines.Job? = null
     /** 本轮尚未检查完的来源（切后台被打断时保留，回前台只补这些）。 */
     private val remainingCheckSources = linkedSetOf<AppSource>()
     /** 本轮是否已完整跑完（跑完后回前台不再重查）。 */
@@ -319,16 +323,24 @@ class UpdatesViewModel(
      * 2. 缓存就绪后再决定要不要联网：本轮没跑完只补没检查过的来源，跑完了就不重查。
      */
     fun onEnterForeground() {
+        // MainScreen 里 addObserver 会立刻补发一次 ON_START，加上首次注册的手动补触发，
+        // 冷启动时这里会被调两次；不加防抖就会把刚发起的检查再取消重来一遍。
+        if (foregroundHandling) return
+        foregroundHandling = true
         startInitialCheck()
-        viewModelScope.launch {
+        foregroundJob = viewModelScope.launch {
             // 等缓存先落到列表上，避免下面的联网检查把空列表当成「无缓存」而显示进度圈
             cacheLoadJob?.join()
-            when {
-                // 本轮没跑完：只补没检查过的来源
-                remainingCheckSources.isNotEmpty() -> runCheck(remainingCheckSources.toList())
-                // 已经完整跑过一轮：回来不重查
-                checkRoundCompleted -> Unit
-                else -> refresh()
+            try {
+                when {
+                    // 本轮没跑完：只补没检查过的来源
+                    remainingCheckSources.isNotEmpty() -> runCheck(remainingCheckSources.toList())
+                    // 已经完整跑过一轮：回来不重查
+                    checkRoundCompleted -> Unit
+                    else -> refresh()
+                }
+            } finally {
+                foregroundHandling = false
             }
         }
     }
@@ -341,6 +353,10 @@ class UpdatesViewModel(
      * 既不会误报超时，也不会留下半截进度。
      */
     fun suspendCheck() {
+        // 还没走到「决定是否联网」的那一步就先切后台：直接干掉它，别在后台偷偷发起检查
+        foregroundJob?.cancel()
+        foregroundJob = null
+        foregroundHandling = false
         checkJob?.cancel()
         checkJob = null
         _skippedSources.value = emptyList()
@@ -359,11 +375,25 @@ class UpdatesViewModel(
         if (initialCheckStarted) return
         initialCheckStarted = true
         cacheLoadJob = viewModelScope.launch {
-            val cached = runCatchingCancellable { sources.loadReconciledCachedUpdates() }.getOrDefault(emptyList())
+            // 第一步：先把磁盘缓存原样铺到列表上（纯 JSON 解析，毫秒级），保证打开更新页第一眼就是列表，
+            // 而不是居中的检查进度圈。
+            val raw = runCatchingCancellable { sources.loadRawCachedUpdates() }.getOrDefault(emptyList())
+            val orderedRaw = orderByPriority(raw)
+            if (orderedRaw.isNotEmpty()) {
+                _raw.update { current ->
+                    if (current.all.isNotEmpty()) current
+                    else current.copy(loading = false, checkFailed = false, all = orderedRaw)
+                }
+            }
+            // 第二步：再与本地已安装版本对账（要扫描包列表，慢一些），移除已追平/已卸载的条目。
+            val reconciled = runCatchingCancellable { sources.loadReconciledCachedUpdates() }
+                .getOrDefault(raw)
+            if (reconciled.isEmpty() && orderedRaw.isNotEmpty()) return@launch
+            val orderedReconciled = orderByPriority(reconciled)
             _raw.update { current ->
-                // 已经拿到本次会话的结果（例如用户手动刷新过）就不要被缓存盖掉
-                if (current.all.isNotEmpty()) current
-                else current.copy(loading = false, checkFailed = false, all = orderByPriority(cached))
+                // 只有在列表还没被本轮检查结果改写时才用对账结果覆盖
+                if (current.all != orderedRaw && current.all.isNotEmpty()) current
+                else current.copy(loading = false, checkFailed = false, all = orderedReconciled)
             }
         }
     }

@@ -225,6 +225,9 @@ internal class MarketSourceRepositoryImpl(
         return meta.copy(source = source, installedVersionName = app.installedVersionName)
     }
 
+    override suspend fun loadRawCachedUpdates(): List<MarketAppInfo> =
+        market.loadRawCachedUpdates()
+
     override suspend fun loadReconciledCachedUpdates(): List<MarketAppInfo> =
         market.loadReconciledCachedUpdates()
 

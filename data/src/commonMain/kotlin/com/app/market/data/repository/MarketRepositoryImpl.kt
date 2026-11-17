@@ -134,6 +134,10 @@ internal class MarketRepositoryImpl(
             )
         }.flowOn(Dispatchers.Default)
 
+    override suspend fun loadRawCachedUpdates(): List<MarketAppInfo> = withContext(Dispatchers.Default) {
+        updatePrefs.loadCachedUpdates()
+    }
+
     override suspend fun loadReconciledCachedUpdates(): List<MarketAppInfo> = withContext(Dispatchers.Default) {
         val cached = updatePrefs.loadCachedUpdates()
         if (cached.isEmpty()) return@withContext cached

@@ -80,6 +80,8 @@ interface MarketSourceRepository {
 
     suspend fun downloadUpdateMeta(source: AppSource, app: MarketAppInfo): DownloadMeta
 
+    /** 直接读未对账的缓存（首屏秒开用）。默认回退到对账版本，测试实现无需覆盖。 */
+    suspend fun loadRawCachedUpdates(): List<MarketAppInfo> = loadReconciledCachedUpdates()
     suspend fun loadReconciledCachedUpdates(): List<MarketAppInfo>
 
     fun checkUpdatesFlow(source: AppSource): Flow<List<MarketAppInfo>>
