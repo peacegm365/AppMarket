@@ -38,6 +38,12 @@ interface MarketSourceRepository {
     suspend fun docText(url: String): String? = null
     suspend fun search(source: AppSource, keyword: String, page: Int = 0): SearchPage
 
+    /**
+     * 增量搜索：每解析出一个结果就立刻产出一次（目前只有 GitHub 仓库源支持）。
+     * 返回 null 表示该来源不支持增量，调用方回退到 [search]。
+     */
+    fun searchIncremental(source: AppSource, keyword: String, page: Int = 0): kotlinx.coroutines.flow.Flow<SearchPage>? = null
+
     suspend fun categoryApps(
         source: AppSource,
         category: AppCategory,

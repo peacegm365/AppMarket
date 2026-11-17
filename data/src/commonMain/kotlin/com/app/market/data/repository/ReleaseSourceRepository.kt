@@ -24,6 +24,9 @@ import com.app.market.domain.model.update.ManualUpdateStatus
 import com.app.market.domain.repository.InstalledPackagesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -60,6 +63,42 @@ internal class ReleaseSourceRepository(
             throw MarketException("搜到的 ${refs.size} 个仓库都没有正式版 APK Release，换个关键词试试")
         }
         return SearchPage(resolved.map { it.detail.app }, hasMore)
+    }
+
+    /**
+     * 增量搜索：先拿仓库列表（一次请求），再逐个解析 APK 信息，**每解析出一个就产出一次**，
+     * 不用等所有仓库都解析完才上屏（GitHub 上每个仓库都要读一次 releases，慢的会拖很久）。
+     */
+    fun searchIncremental(source: AppSource, keyword: String, page: Int): Flow<SearchPage> = channelFlow {
+        if (keyword.isBlank()) {
+            send(SearchPage(emptyList(), false))
+            return@channelFlow
+        }
+        val (hits, hasMore) = api.search(source, keyword, page)
+        if (hits.isEmpty()) {
+            send(SearchPage(emptyList(), false))
+            return@channelFlow
+        }
+        val accumulated = mutableListOf<MarketAppInfo>()
+        val lock = Mutex()
+        hits.chunked(4).forEach { batch ->
+            coroutineScope {
+                val jobs = batch.map { hit ->
+                    async {
+                        runCatching { resolve(hit.ref, hit = hit) }.getOrNull()?.detail?.app
+                    }
+                }
+                jobs.forEach { job ->
+                    val app = job.await() ?: return@forEach
+                    val snapshot = lock.withLock {
+                        accumulated.add(app)
+                        accumulated.toList()
+                    }
+                    send(SearchPage(snapshot, hasMore))
+                }
+            }
+        }
+        if (lock.withLock { accumulated.isEmpty() }) send(SearchPage(emptyList(), false))
     }
 
     suspend fun appDetail(source: AppSource, appId: Long, packageName: String): AppDetail {

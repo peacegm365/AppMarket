@@ -83,6 +83,13 @@ internal class MarketSourceRepositoryImpl(
         AppSource.LSPOSED -> lsposed.search(keyword, page)
     }
 
+    override fun searchIncremental(
+        source: AppSource,
+        keyword: String,
+        page: Int,
+    ): kotlinx.coroutines.flow.Flow<SearchPage>? =
+        if (source == AppSource.GITHUB) releaseSource.searchIncremental(source, keyword, page) else null
+
     override suspend fun lsposedIcon(packageName: String): String? = lsposed.readmeIcon(packageName)
 
     override suspend fun installedIcon(packageName: String): String? =

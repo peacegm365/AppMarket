@@ -378,22 +378,24 @@ private const val CollapsedChangeLogMaxLines = 1
 private fun GitHubRepoRow(
     app: MarketAppInfo,
     modifier: Modifier = Modifier,
+    actionKind: AppActionKind,
     downloadState: DownloadState?,
     onOpenDetail: () -> Unit,
     onAction: () -> Unit,
+    onResumeDownload: () -> Unit,
+    onInstallDownloaded: (String) -> Unit,
     onCancel: (String) -> Unit,
 ) {
     val repoPath = remember(app.openLink) {
         app.openLink.substringAfter("github.com/").ifBlank { app.packageName }
     }
     val stars = remember(app.downloadCount) { formatRepoStars(app.downloadCount) }
-    val downloading = downloadState != null
     Card(
         modifier = modifier.fillMaxWidth(),
         onClick = onOpenDetail,
         onLongPress = null,
         showIndication = true,
-        insideMargin = PaddingValues(all = 14.dp),
+        insideMargin = PaddingValues(all = 13.dp),
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -453,18 +455,19 @@ private fun GitHubRepoRow(
                     }
                 }
             }
-            Text(
-                text = if (downloading) "取消" else "下载",
-                style = MiuixTheme.textStyles.body2,
-                fontWeight = FontWeight.Medium,
-                color = MiuixTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MiuixTheme.colorScheme.primaryContainer)
-                    .clickable(interactionSource = null, indication = null) {
-                        if (downloading) onCancel(app.packageName) else onAction()
-                    }
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            // 直接用统一的下载/安装按钮控件（与其它来源完全一致）
+            AppActionButton(
+                packageName = app.packageName,
+                actionText = "下载",
+                actionKind = actionKind,
+                downloadState = downloadState,
+                enabled = actionKind == AppActionKind.OPEN || !app.isDownloadBlocked(),
+                onAction = onAction,
+                onResumeDownload = onResumeDownload,
+                onInstallDownloaded = onInstallDownloaded,
+                onCancel = onCancel,
+                minHeight = 34.dp,
+                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
             )
         }
     }
@@ -590,9 +593,12 @@ fun AppRow(
         GitHubRepoRow(
             app = app,
             modifier = modifier,
+            actionKind = actionKind,
             downloadState = downloadState,
             onOpenDetail = onOpenDetail,
             onAction = onAction,
+            onResumeDownload = onResumeDownload,
+            onInstallDownloaded = onInstallDownloaded,
             onCancel = onCancel,
         )
         return
