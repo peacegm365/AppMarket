@@ -174,15 +174,38 @@ internal class ReleaseApi(
             configure()
         }
         if (response.status.value == 404) return null
-        if (response.status.value == 401) {
-            throw MarketException(
-                if (token.isNotBlank()) "GitHub 令牌已失效，请在设置中重新登录"
-                else "GitHub 拒绝了匿名请求，请在设置中登录 GitHub",
-            )
-        }
-        if (response.status.value == 429 || response.status.value == 403 && response.headers["X-RateLimit-Remaining"] == "0") {
-            val hint = if (token.isNotBlank()) "当前令牌额度已用尽，请稍后重试" else "请在设置中登录 GitHub 以提升额度"
-            throw MarketException("来源 API 请求次数已达上限，$hint")
+        // 403/429 的原因有三种，必须区分开，否则用户只会看到笼统的「额度用尽」：
+        // 1) 真限流（body 里带 "rate limit"，可能是 core 也可能是 search 的独立配额）
+        // 2) fine-grained 令牌没给 public 仓库读权限（body 里是 "Resource not accessible ..."）
+        // 3) 其它拒绝（组织限制、仓库被禁等）
+        if (response.status.value == 401 || response.status.value == 403 || response.status.value == 429) {
+            val body = runCatching { response.bodyAsText() }.getOrDefault("")
+            val message = runCatching { json.parseToJsonElement(body).fdjString("message") }.getOrDefault("")
+            val remaining = response.headers["X-RateLimit-Remaining"]
+            val limit = response.headers["X-RateLimit-Limit"]
+            val resource = response.headers["X-RateLimit-Resource"] ?: "-"
+            val used = response.headers["X-RateLimit-Used"] ?: "-"
+            if (response.status.value == 401) {
+                throw MarketException(
+                    if (token.isNotBlank()) "GitHub 令牌已失效，请在设置中重新登录"
+                    else "GitHub 拒绝了匿名请求，请在设置中登录 GitHub",
+                )
+            }
+            if (message.contains("rate limit", ignoreCase = true)) {
+                val hint = if (token.isNotBlank()) {
+                    "该令牌在 $resource 上的配额已用尽"
+                } else {
+                    "请在设置中登录 GitHub 以提升额度（匿名仅 60 次/小时）"
+                }
+                throw MarketException("来源 API 请求次数已达上限（$resource 已用 $used/$limit），$hint")
+            }
+            if (message.contains("not accessible", ignoreCase = true) ||
+                message.contains("Resource not accessible", ignoreCase = true)
+            ) {
+                throw MarketException("GitHub 令牌权限不足：请使用 classic token 并勾选 public_repo（当前令牌访问不了该仓库）")
+            }
+            if (message.isNotBlank()) throw MarketException("来源请求被拒绝：$message")
+            throw MarketException("来源请求失败：HTTP ${response.status.value}")
         }
         if (response.status.value !in 200..299) throw MarketException("来源请求失败：HTTP ${response.status.value}")
         return json.parseToJsonElement(response.bodyAsText())
