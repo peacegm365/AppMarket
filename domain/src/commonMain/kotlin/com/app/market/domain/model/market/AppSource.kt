@@ -273,8 +273,8 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
 
     /**
      * 附加来源：GitHub / GitLab 这类只提供 Release 包的仓库源。
-     * 实测在手机上基本搜不到可用结果（GitHub 搜索相关度 + 10 次/分钟限流 + 仓库多半没有 APK Release），
-     * 因此不放进「搜索来源」「更新来源」下拉，只在直接贴 owner/repo 时走精确查询。
+     * 只提供 Release 包的仓库源：搜索/更新来源下拉照常可见，
+     * 但今日流不提供内容（不能出现在今日来源里）。
      */
     val ExtraSources: Set<AppSource> = setOf(GITHUB, GITLAB)
 
@@ -290,11 +290,11 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
     fun effectiveCommentSource(preferred: AppSource?, app: AppSource): AppSource =
         preferred ?: if (app.capabilities.supportsComments) app else XIAOMI
 
-    /** 搜索来源下拉的可选项：排除 GitHub / GitLab 这两个 Release 仓库源。 */
-    val SearchSourceOptions: List<AppSource> = entries.filterNot { it in ExtraSources }
-    /** 更新来源下拉的可选项，同样排除 GitHub / GitLab。 */
+    /** 搜索来源下拉的可选项：全量来源（含 GitHub / GitLab 这两个 Release 仓库源）。 */
+    val SearchSourceOptions: List<AppSource> = entries
+    /** 更新来源下拉的可选项：所有声明了 supportsUpdates 的来源。 */
     val UpdateSourceOptions: List<AppSource> =
-        entries.filter { it.capabilities.supportsUpdates && it !in ExtraSources }
+        entries.filter { it.capabilities.supportsUpdates }
         /** 更新来源默认值；须为声明了 [SourceCapabilities.supportsUpdates] 的源。 */
         val DefaultUpdateSource: AppSource = XIAOMI
 
