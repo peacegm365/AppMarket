@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -323,6 +324,7 @@ private fun UpdatesCardList(
         contentPadding = listPadding,
     ) {
         item(key = "summary") {
+            var cardLeftX by remember { mutableStateOf(0f) }
             // 与刚进更新页弹出的检测进度条同一口径：已拉取到的更新来源 / 更新来源总数
             val batchProgress = if (checkTotal > 0) checkDone.toFloat() / checkTotal else 0f
             // 进度色块：检测期间蓝色铺底，满了回到白卡
@@ -332,7 +334,9 @@ private fun UpdatesCardList(
                     .padding(bottom = 20.dp)
                     .fillMaxWidth(),
             ) {
-BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+BoxWithConstraints(
+                    modifier = Modifier.fillMaxWidth().onGloballyPositioned { cardLeftX = it.localToWindow(Offset.Zero).x },
+                ) {
                     // 进度块只从左侧铺到 batchProgress 位置：这个宽度就是「蓝色已经盖到哪里」
                     val barWidth = maxWidth * batchProgress.coerceIn(0f, 1f)
                     if (filling) {
@@ -360,19 +364,10 @@ BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     val onFillColor = Color.White
                     val normalColor = MiuixTheme.colorScheme.onSurface
                     val normalSubColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    // 左侧文字的左沿 = Row 的 16dp 内距；这里换算成「蓝块盖到文字里多远」的 px
                     val density = LocalDensity.current
-                    val fillEndPx = with(density) {
-                        (barWidth - 16.dp).coerceAtLeast(0.dp).toPx()
-                    }
-                    // 右侧「全部更新 / 总大小」那列的左沿：量出来之后同样交给 ToneText 逐像素换色
-                    var rightColWidthPx by remember { mutableStateOf(0) }
-                    val rightStartDp = with(density) {
-                        (maxWidth.toPx() - 16.dp.toPx() - rightColWidthPx).coerceAtLeast(0f).toDp()
-                    }
-                    val rightFillEndPx = with(density) {
-                        (barWidth - rightStartDp).coerceAtLeast(0.dp).toPx()
-                    }
+                    // 蓝块右缘在窗口坐标系里的 x：每段文字自己量出自己的 x，两者相减就是
+                    // 「这段文字被蓝块盖住了多少像素」——不依赖 16dp 内距或列宽推算。
+                    val barEndX = cardLeftX + with(density) { barWidth.toPx() }
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -393,7 +388,7 @@ BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                                         text = titleText,
                                         baseColor = normalColor,
                                         fillColor = onFillColor,
-                                        fillEndPx = fillEndPx,
+                                        barEndX = barEndX,
                                         active = checking,
                                         style = MiuixTheme.textStyles.body1.copy(
                                             fontSize = 22.sp,
@@ -406,7 +401,7 @@ BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                                             text = stringResource(Res.string.update_check_progress, checkDone, checkTotal),
                                             baseColor = normalSubColor,
                                             fillColor = onFillColor,
-                                            fillEndPx = fillEndPx,
+                                            barEndX = barEndX,
                                             active = checking,
                                             style = MiuixTheme.textStyles.body2.copy(lineHeight = 16.sp),
                                         )
@@ -414,10 +409,7 @@ BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                                 }
                             }
                         }
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.onSizeChanged { rightColWidthPx = it.width },
-                        ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             AppButton(
                                 text = stringResource(Res.string.update_all),
                                 onClick = { viewModel.downloadAll(updates) },
@@ -432,7 +424,7 @@ BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                                     text = formatSize(totalUpdateSize),
                                     baseColor = normalSubColor,
                                     fillColor = onFillColor,
-                                    fillEndPx = rightFillEndPx,
+                                    barEndX = barEndX,
                                     active = checking,
                                     style = MiuixTheme.textStyles.body2.copy(lineHeight = 14.sp),
                                     modifier = Modifier.padding(top = 6.dp),
@@ -1029,12 +1021,11 @@ private fun AppListPermissionRequiredState(
 }
 
 /**
- * 逐像素反色文字：只在 [active]（检查中）时把字色换成水平硬边界渐变——
- * 蓝块盖住的部分画 [fillColor]（白），其余部分画 [baseColor]（常规字色）。
- * 非检查中直接用 [baseColor]，不参与任何反色。
+ * 逐像素反色文字：自己量出自己在窗口里的 x，与 [barEndX]（蓝块右缘的窗口 x）相减，
+ * 得到「被蓝块盖住多少像素」，再用像素级的硬边界渐变刷字色：
+ * 盖住的地方白，其余地方常规色。不依赖任何布局推算，所以不会错位。
  *
- * 用 BasicText 而不是 miuix 的 Text：miuix Text 的 color 参数会覆盖 style 里的 brush，
- * 导致整行变成默认色（看起来像“反出同色”或直接看不见）。
+ * 用 BasicText 而不是 miuix 的 Text：后者会用 color 参数覆盖 style 里的 brush。
  */
 @OptIn(ExperimentalTextApi::class)
 @Composable
@@ -1042,30 +1033,38 @@ private fun ToneText(
     text: String,
     baseColor: Color,
     fillColor: Color,
-    fillEndPx: Float,
+    barEndX: Float,
     active: Boolean,
     style: TextStyle,
     modifier: Modifier = Modifier,
 ) {
+    var selfX by remember { mutableStateOf(0f) }
     var textWidthPx by remember { mutableStateOf(0f) }
-    val fraction = if (textWidthPx > 0f && active) (fillEndPx / textWidthPx).coerceIn(0f, 1f) else 0f
+    val fillPx = (barEndX - selfX)
+    val withBrush = active && textWidthPx > 0f && fillPx > 0f && fillPx < textWidthPx
     val styled = when {
-        fraction <= 0f -> style.copy(color = baseColor)
-        fraction >= 1f -> style.copy(color = fillColor)
-        else -> style.copy(
+        !active || fillPx <= 0f -> style.copy(color = baseColor)
+        fillPx >= textWidthPx -> style.copy(color = fillColor)
+        withBrush -> style.copy(
             brush = Brush.horizontalGradient(
-                0f to fillColor,
-                fraction to fillColor,
-                fraction to baseColor,
-                1f to baseColor,
+                *arrayOf(
+                    0f to fillColor,
+                    (fillPx / textWidthPx).coerceIn(0f, 1f) to fillColor,
+                    (fillPx / textWidthPx).coerceIn(0f, 1f) to baseColor,
+                    1f to baseColor,
+                ),
+                // 显式给像素端点，避免渐变在比文字更宽的空间里插值而出现灰色过渡
+                startX = 0f,
+                endX = textWidthPx,
             ),
         )
+        else -> style.copy(color = baseColor)
     }
     BasicText(
         text = text,
         style = styled,
         maxLines = 1,
-        modifier = modifier,
+        modifier = modifier.onGloballyPositioned { selfX = it.localToWindow(Offset.Zero).x },
         onTextLayout = { textWidthPx = it.size.width.toFloat() },
     )
 }
