@@ -533,7 +533,6 @@ fun MainPage(
                                     icon = tab.icon,
                                     label = stringResource(tab.labelRes),
                                     contentDescription = stringResource(tab.labelRes),
-                                    badge = navigationBadge(tab, updatesState.updates.size),
                                 )
                             },
                             selectedIndex = mainPagerState.selectedPage,
