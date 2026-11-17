@@ -308,6 +308,31 @@ class UpdatesViewModel(
     }
 
     /**
+     * 应用进入前台（冷启动、从后台切回）：强制联网拉一次更新。
+     * 先把上次结果摆出来避免闪空，随即发起真正的检查。
+     */
+    fun onEnterForeground() {
+        startInitialCheck()
+        refresh()
+    }
+
+    /**
+     * 应用退到后台：直接取消本轮检查。
+     *
+     * 后台时协程/计时会被系统冻结，返回前台才恢复，withTimeoutOrNull 会把这段冻结时间
+     * 算进超时，结果就是“一回到应用就弹某某来源超时”。取消掉本轮、回前台重新拉，
+     * 既不会误报超时，也不会留下半截进度。
+     */
+    fun cancelCheck() {
+        checkJob?.cancel()
+        checkJob = null
+        _skippedSources.value = emptyList()
+        _raw.update {
+            it.copy(loading = false, checkDone = 0, checkTotal = 0)
+        }
+    }
+
+    /**
      * 进入应用的初始化：只把上次的检查结果摆出来，不发起任何网络请求。
      *
      * 之前这里直接 runCheck() + checkSelfUpdate()，于是每次界面重建（切换页面、退出重进、

@@ -38,6 +38,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -61,6 +62,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -215,6 +219,23 @@ fun MainPage(
             if (topRightFunctions.values.any { it == "search" }) add(BottomBarTab.SEARCH.key)
             if (topRightFunctions.values.any { it == "download" }) add(BottomBarTab.DOWNLOADS.key)
         }
+    }
+    // 前后台：进前台强制拉一次更新；退后台取消本轮，避免回来就报“某某来源超时”。
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> updatesViewModel.onEnterForeground()
+                Lifecycle.Event.ON_STOP -> updatesViewModel.cancelCheck()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        // 首次注册时若已经在前台（冷启动即 STARTED），不会收到 ON_START，这里补一次
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            updatesViewModel.onEnterForeground()
+        }
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val updatesState by updatesViewModel.uiState.collectAsStateWithLifecycle()
     val multiSelectMode by updatesViewModel.multiSelect.collectAsStateWithLifecycle()
