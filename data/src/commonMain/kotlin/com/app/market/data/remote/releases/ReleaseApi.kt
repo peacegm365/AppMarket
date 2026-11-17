@@ -28,6 +28,7 @@ internal data class ReleaseAsset(val name: String, val url: String, val size: Lo
 internal data class RepositoryRelease(
     val ref: ReleaseRepositoryRef, val description: String, val notes: String,
     val icon: String, val assets: List<ReleaseAsset>,
+    val stars: Long = 0L, val updatedAt: String = "",
 )
 
 /** 一条搜索命中：仓库引用 + 搜索接口已给出的简介与图标，用于省掉额外的 /repos 请求。 */
@@ -35,6 +36,10 @@ internal data class ReleaseSearchHit(
     val ref: ReleaseRepositoryRef,
     val description: String = "",
     val icon: String = "",
+    /** 仓库星标数（列表卡显示用）。 */
+    val stars: Long = 0L,
+    /** ISO8601 最后推送时间（列表卡显示用）。 */
+    val updatedAt: String = "",
 )
 
 internal class ReleaseApi(
@@ -101,6 +106,8 @@ internal class ReleaseApi(
                 } else {
                     entry.fdjString("avatar_url")
                 },
+                stars = entry.fdjLong("stargazers_count"),
+                updatedAt = entry.fdjString("pushed_at"),
             )
         }
         val hasMore = if (source == AppSource.GITHUB) (page + 1) * PAGE_SIZE < root.fdjLong("total_count")
@@ -133,6 +140,8 @@ internal class ReleaseApi(
                 description = metadata.fdjString("description"),
                 icon = if (ref.source == AppSource.GITHUB) metadata.fdjObject("owner").fdjString("avatar_url")
                 else metadata.fdjString("avatar_url"),
+                stars = metadata.fdjLong("stargazers_count"),
+                updatedAt = metadata.fdjString("pushed_at"),
             )
         } ?: return null
         var page = 1
@@ -160,6 +169,8 @@ internal class ReleaseApi(
             ref = ref, description = summary.description,
             notes = release.fdjString(if (ref.source == AppSource.GITHUB) "body" else "description"),
             icon = summary.icon,
+            stars = summary.stars,
+            updatedAt = summary.updatedAt,
             assets = if (ref.source == AppSource.GITHUB) githubAssets(release) else gitlabAssets(release),
         )
     }

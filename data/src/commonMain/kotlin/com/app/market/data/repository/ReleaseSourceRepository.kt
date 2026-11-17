@@ -134,6 +134,10 @@ internal class ReleaseSourceRepository(
                 versionName = identity.versionName, versionCode = identity.versionCode,
                 icon = release.icon, apkSize = identity.size.takeIf { it > 0 } ?: asset.size,
                 ratingScore = 0.0, changeLog = release.notes, openLink = ref.link, source = ref.source,
+                // 列表按 GitHub 仓库卡展示：简介 + 星标数 + 最后推送日期
+                summaryText = release.description,
+                downloadCount = release.stars,
+                releaseTimeText = release.updatedAt.take(10),
             )
             val detail = AppDetail(
                 app = app, brief = release.description, introduction = release.description,
