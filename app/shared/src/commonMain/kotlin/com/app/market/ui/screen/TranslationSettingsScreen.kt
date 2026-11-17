@@ -20,11 +20,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.translation.TranslationProvider
 import com.app.market.domain.repository.TranslationRepository
 import com.app.market.ui.component.AppSpinnerPreference
+import com.app.market.ui.component.AppTextButton
 import com.app.market.ui.component.MarketScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -39,10 +41,16 @@ fun TranslationSettingsScreen(onBack: () -> Unit) {
     val aiBaseUrl by translations.aiBaseUrl.collectAsStateWithLifecycle()
     val aiApiKey by translations.aiApiKey.collectAsStateWithLifecycle()
     val aiModel by translations.aiModel.collectAsStateWithLifecycle()
+    val aiPrompt by translations.aiPrompt.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var baseUrlDraft by remember(aiBaseUrl) { mutableStateOf(aiBaseUrl) }
     var apiKeyDraft by remember(aiApiKey) { mutableStateOf(aiApiKey) }
     var modelDraft by remember(aiModel) { mutableStateOf(aiModel) }
+    var promptDraft by remember(aiPrompt) { mutableStateOf(aiPrompt) }
+    var models by remember { mutableStateOf<List<String>>(emptyList()) }
+    var testResult by remember { mutableStateOf("") }
+    var testFailed by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
 
     MarketScaffold(title = "翻译", onBack = onBack) { innerPadding, backdropModifier, scrollBehavior ->
         LazyColumn(
@@ -101,15 +109,95 @@ fun TranslationSettingsScreen(onBack: () -> Unit) {
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            TextField(
-                                value = modelDraft,
-                                onValueChange = {
-                                    modelDraft = it
-                                    scope.launch { translations.setAiModel(it) }
-                                },
-                                label = "模型（留空用 gpt-4o-mini）",
-                                singleLine = true,
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            ) {
+                                TextField(
+                                    value = modelDraft,
+                                    onValueChange = {
+                                        modelDraft = it
+                                        scope.launch { translations.setAiModel(it) }
+                                    },
+                                    label = "模型 ID（留空用 gpt-4o-mini）",
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                AppTextButton(
+                                    text = if (busy) "拉取中" else "拉取模型",
+                                    enabled = !busy,
+                                    onClick = {
+                                        busy = true
+                                        testResult = ""
+                                        scope.launch {
+                                            runCatching { translations.fetchModels() }
+                                                .onSuccess { models = it }
+                                                .onFailure {
+                                                    testFailed = true
+                                                    testResult = it.message ?: "拉取失败"
+                                                }
+                                            busy = false
+                                        }
+                                    },
+                                )
+                            }
+                            if (models.isNotEmpty()) {
+                                AppSpinnerPreference(
+                                    items = models,
+                                    selectedIndex = models.indexOf(modelDraft).coerceAtLeast(0),
+                                    title = "选择模型",
+                                    showValue = true,
+                                    onSelectedIndexChange = { index ->
+                                        val picked = models.getOrNull(index) ?: return@AppSpinnerPreference
+                                        modelDraft = picked
+                                        scope.launch { translations.setAiModel(picked) }
+                                    },
+                                )
+                            }
+                            TextField(
+                                value = promptDraft,
+                                onValueChange = {
+                                    promptDraft = it
+                                    scope.launch { translations.setAiPrompt(it) }
+                                },
+                                label = "翻译提示词（留空用默认，可自定义语气/术语）",
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            }
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AppTextButton(
+                            text = if (busy) "测试中…" else "测试连接",
+                            enabled = !busy,
+                            onClick = {
+                                busy = true
+                                testResult = ""
+                                testFailed = false
+                                scope.launch {
+                                    runCatching { translations.testConnection() }
+                                        .onSuccess { testResult = "可用：" + it.take(60) }
+                                        .onFailure {
+                                            testFailed = true
+                                            testResult = it.message ?: "测试失败"
+                                        }
+                                    busy = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (testResult.isNotBlank()) {
+                            Text(
+                                text = testResult,
+                                style = MiuixTheme.textStyles.body2,
+                                color = if (testFailed) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
                             )
                         }
                     }

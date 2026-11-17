@@ -50,7 +50,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -296,33 +298,53 @@ fun AppDetailScreen(
     // ---- 详情翻译：右上角按钮 → 弹层展示译文（不破坏原有渲染结构） ----
     val translations = koinInject<TranslationRepository>()
     val translationScope = rememberCoroutineScope()
-    var translationVisible by rememberSaveable { mutableStateOf(false) }
-    var translationLoading by remember { mutableStateOf(false) }
-    var translationText by remember { mutableStateOf("") }
-    var translationError by remember { mutableStateOf("") }
+    var translation by remember { mutableStateOf(DetailTranslationState()) }
+    var detailTab by rememberSaveable(appId) { mutableIntStateOf(0) }
+    val translationActive = translation.active
     val moduleReleases by viewModel.moduleReleases.collectAsStateWithLifecycle()
-    val runTranslation: () -> Unit = {
-        val detail = current
-        translationVisible = true
-        translationLoading = false
-        translationText = ""
-        translationError = ""
-        if (detail == null) {
-            translationError = "还没有可翻译的内容"
+    // 浏览器插件式整页翻译：按当前页签把正文换成译文，再点一次恢复原文
+    val toggleTranslation: () -> Unit = {
+        if (translation.active) {
+            translation = DetailTranslationState()
         } else {
-            translationLoading = true
-            translationScope.launch {
-                runCatching {
-                    translations.translate(detailTranslationSource(detail, moduleReleases))
+            val detail = current
+            if (detail == null) {
+                translation = DetailTranslationState(error = "还没有可翻译的内容")
+            } else {
+                translation = DetailTranslationState(active = true, loading = true)
+                translationScope.launch {
+                    runCatching {
+                        if (detailTab == 1) {
+                            val latestSrc = htmlToPlainText(detail.changeLog)
+                            if (latestSrc.isNotBlank()) {
+                                translation = translation.copy(latest = translations.translate(latestSrc))
+                            }
+                            val logs = linkedMapOf<String, String>()
+                            moduleReleases.take(6).forEach { release ->
+                                val src = htmlToPlainText(release.changeLog)
+                                if (src.isNotBlank()) {
+                                    logs[release.tagName.ifBlank { release.name }] = translations.translate(src)
+                                    translation = translation.copy(logs = logs.toMap())
+                                }
+                            }
+                        } else {
+                            val src = if (detail.introductionHtml.isNotBlank()) {
+                                htmlToPlainText(detail.introductionHtml)
+                            } else {
+                                listOf(detail.brief, detail.introduction, detail.changeLog)
+                                    .map { htmlToPlainText(it) }
+                                    .filter { it.isNotBlank() }
+                                    .joinToString("\n\n")
+                            }
+                            if (src.isNotBlank()) {
+                                translation = translation.copy(readme = translations.translate(src))
+                            }
+                        }
+                    }.onFailure { error ->
+                        translation = translation.copy(error = error.message ?: "翻译失败")
+                    }
+                    translation = translation.copy(loading = false)
                 }
-                    .onSuccess {
-                        translationText = it
-                        translationLoading = false
-                    }
-                    .onFailure { error ->
-                        translationError = error.message ?: "翻译失败"
-                        translationLoading = false
-                    }
             }
         }
     }
@@ -332,15 +354,27 @@ fun AppDetailScreen(
                 .padding(start = 8.dp)
                 .size(32.dp)
                 .clip(RoundedCornerShape(100.dp))
-                .clickable { runTranslation() },
+                .clickable { toggleTranslation() },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = TranslateIconVector,
-                contentDescription = "翻译",
-                tint = MiuixTheme.colorScheme.onSurface,
-                modifier = Modifier.size(17.dp),
-            )
+            if (translation.loading) {
+                Text(
+                    text = "…",
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.primary,
+                )
+            } else {
+                Icon(
+                    imageVector = TranslateIconVector,
+                    contentDescription = if (translationActive) "显示原文" else "翻译",
+                    tint = if (translationActive) {
+                        MiuixTheme.colorScheme.primary
+                    } else {
+                        MiuixTheme.colorScheme.onSurface
+                    },
+                    modifier = Modifier.size(17.dp),
+                )
+            }
         }
     }
     val savedText = stringResource(Res.string.image_saved)
@@ -417,41 +451,10 @@ fun AppDetailScreen(
 
     SelectionContainer(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize()) {
-            WindowDialog(
-                show = translationVisible,
-                title = "翻译",
-                onDismissRequest = { translationVisible = false },
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    when {
-                        translationLoading -> Text(
-                            text = "翻译中…",
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceSecondary,
-                        )
-                        translationError.isNotBlank() -> Text(
-                            text = translationError,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.error,
-                        )
-                        else -> Text(
-                            text = translationText,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-            }
             CollapsibleMarketScaffold(
                 title = collapsedTitle,
                 onBack = onBack,
-                alwaysShowActions = current?.app?.source in AppSource.RepositorySources,
+                alwaysShowActions = true,
                 actions = {
                     // LSPosed 模块：顶部不再放大图标/打开按钮，安装与更新都放在「版本」页签里
                     if (current != null && actionKind != null && current.app.source !in AppSource.RepositorySources) {
@@ -596,7 +599,20 @@ fun AppDetailScreen(
                         }
 
                         DetailPhase.Content -> current?.let { detail ->
+                            CompositionLocalProvider(
+                                LocalTranslatedReadme provides translation.readme
+                                    .takeIf { translation.active && it.isNotBlank() },
+                                LocalTranslatedLatest provides translation.latest
+                                    .takeIf { translation.active && it.isNotBlank() },
+                                LocalTranslatedLogs provides if (translation.active) {
+                                    translation.logs
+                                } else {
+                                    emptyMap()
+                                },
+                            ) {
                             AppDetailContent(
+                                lspTab = detailTab,
+                                onSelectLspTab = { detailTab = it },
                                 current = detail,
                                 downloadStates = downloadStates,
                                 showComments = showComments,
@@ -621,6 +637,7 @@ fun AppDetailScreen(
                                     if (bounds == null) videoCardBounds.remove(url) else videoCardBounds[url] = bounds
                                 },
                             )
+                            }
                         }
                     }
                 }
@@ -650,8 +667,25 @@ fun AppDetailScreen(
 
 private enum class DetailPhase { Loading, Error, Content }
 
+/** 整页翻译状态：按页签分别保存译文（README / 最新版正文 / 历史版本正文）。 */
+private data class DetailTranslationState(
+    val active: Boolean = false,
+    val loading: Boolean = false,
+    val readme: String = "",
+    val latest: String = "",
+    val logs: Map<String, String> = emptyMap(),
+    val error: String = "",
+)
+
+/** 译文下发给正文渲染点（不改子组件签名）。 */
+internal val LocalTranslatedReadme = compositionLocalOf<String?> { null }
+internal val LocalTranslatedLatest = compositionLocalOf<String?> { null }
+internal val LocalTranslatedLogs = compositionLocalOf<Map<String, String>> { emptyMap() }
+
 @Composable
 private fun AppDetailContent(
+    lspTab: Int,
+    onSelectLspTab: (Int) -> Unit,
     current: AppDetail,
     downloadStates: State<Map<String, DownloadState>>,
     showComments: Boolean,
@@ -701,8 +735,7 @@ private fun AppDetailContent(
     val introduction = current.introduction.ifBlank { current.brief }
     val stripNameSubtitle = LocalStripAppNameSubtitle.current
     val uriHandler = LocalUriHandler.current
-    // LSPosed 模块详情：自述文件 / 版本 / 信息 三个页签
-    var lspTab by rememberSaveable(current.app.appId) { mutableIntStateOf(0) }
+    // LSPosed 模块详情：自述文件 / 版本 / 信息 三个页签（下标由上层持有，翻译按钮要用）
     var readmeDocUrl by rememberSaveable(current.app.appId) { mutableStateOf<String?>(null) }
     val onOpenReadmeLink: (String) -> Unit = remember(current.app.openLink) {
         { link ->
@@ -774,7 +807,7 @@ private fun AppDetailContent(
                     } else {
                         listOf("自述文件", "版本", "信息")
                     },
-                    onSelect = { lspTab = it },
+                    onSelect = onSelectLspTab,
                 )
             }
         }
@@ -1362,7 +1395,15 @@ private fun PreviewAndIntroductionSection(
                 if (showFullIntroduction) {
                     // LSPosed 模块：README 本来就是 Markdown（仓库给的是渲染好的 HTML），
                     // 按标题/列表/代码块的结构渲染，而不是拍平成一大段纯文本。
-                    if (introductionHtml.isNotBlank()) {
+                    val translatedReadme = LocalTranslatedReadme.current
+                    if (translatedReadme != null) {
+                        Text(
+                            text = translatedReadme,
+                            style = MiuixTheme.textStyles.body2.copy(lineHeight = 22.sp),
+                            color = MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 28.dp),
+                        )
+                    } else if (introductionHtml.isNotBlank()) {
                         com.app.market.ui.component.ModuleReadmeText(
                             html = introductionHtml,
                             modifier = Modifier.padding(horizontal = 28.dp),
@@ -2607,7 +2648,7 @@ private fun LsposedModuleVersions(
         cornerRadius = 16.dp,
         insideMargin = PaddingValues(16.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "v" + app.versionName.ifBlank { "--" }.removePrefix("v"),
@@ -2641,7 +2682,9 @@ private fun LsposedModuleVersions(
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
-            if (current.changeLog.isNotBlank()) {
+            val translatedLatest = LocalTranslatedLatest.current
+            val changeLogText = translatedLatest ?: current.changeLog
+            if (changeLogText.isNotBlank()) {
                 Text(
                     text = "What's Changed",
                     style = MiuixTheme.textStyles.title3,
@@ -2650,7 +2693,7 @@ private fun LsposedModuleVersions(
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 Text(
-                    text = current.changeLog,
+                    text = changeLogText,
                     style = MiuixTheme.textStyles.body2.copy(lineHeight = 22.sp),
                     color = MiuixTheme.colorScheme.onSurface,
                 )
@@ -2750,7 +2793,7 @@ private fun LsposedReleaseHistory(viewModel: AppDetailViewModel, showBadges: Boo
                     cornerRadius = 16.dp,
                     insideMargin = PaddingValues(16.dp),
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "v" + release.name.ifBlank { release.tagName }.removePrefix("v"),
@@ -2784,9 +2827,11 @@ private fun LsposedReleaseHistory(viewModel: AppDetailViewModel, showBadges: Boo
                                 )
                             }
                         }
-                        if (release.changeLog.isNotBlank()) {
+                        val releaseLog = LocalTranslatedLogs.current[release.tagName.ifBlank { release.name }]
+                            ?: release.changeLog
+                        if (releaseLog.isNotBlank()) {
                             Text(
-                                text = release.changeLog,
+                                text = releaseLog,
                                 style = MiuixTheme.textStyles.body2.copy(lineHeight = 20.sp),
                                 color = MiuixTheme.colorScheme.onSurface,
                             )

@@ -3,6 +3,7 @@ package com.app.market.ui.component
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
@@ -29,6 +30,8 @@ val TranslateIconVector: ImageVector by lazy {
     paths.forEach { data ->
         builder.addPath(
             pathData = addPathNodes(data),
+            // 图标字形是「外框 + 内部镂空」：必须 evenOdd，否则两半会互相填满变成纯黑方块
+            pathFillType = PathFillType.EvenOdd,
             fill = SolidColor(Color.Black),
         )
     }

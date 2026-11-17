@@ -10,6 +10,8 @@ import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.isSuccess
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
@@ -49,6 +51,12 @@ internal class TranslationRepositoryImpl(
     override val aiApiKey: StateFlow<String> = _aiApiKey.asStateFlow()
     private val _aiModel = MutableStateFlow("")
     override val aiModel: StateFlow<String> = _aiModel.asStateFlow()
+    private val _aiPrompt = MutableStateFlow("")
+    override val aiPrompt: StateFlow<String> = _aiPrompt.asStateFlow()
+
+    /** 微软 edge 鉴权 token 有效期 10 分钟，缓存起来少打一次接口。 */
+    private var msToken: String = ""
+    private var msTokenAt: Long = 0L
 
     init {
         scope.launch {
@@ -62,6 +70,9 @@ internal class TranslationRepositoryImpl(
         }
         scope.launch {
             runCatching { preferences.observe(TranslationPreferenceKeys.AiModel).collect { _aiModel.value = it.orEmpty() } }
+        }
+        scope.launch {
+            runCatching { preferences.observe(TranslationPreferenceKeys.AiPrompt).collect { _aiPrompt.value = it.orEmpty() } }
         }
     }
 
@@ -83,6 +94,37 @@ internal class TranslationRepositoryImpl(
     override suspend fun setAiModel(value: String) {
         _aiModel.value = value
         preferences.put(TranslationPreferenceKeys.AiModel, value)
+    }
+
+    override suspend fun setAiPrompt(value: String) {
+        _aiPrompt.value = value
+        preferences.put(TranslationPreferenceKeys.AiPrompt, value)
+    }
+
+    /** 拉取模型列表：OpenAI 兼容的 /models 接口。 */
+    override suspend fun fetchModels(): List<String> {
+        val base = _aiBaseUrl.value.trim().trimEnd('/')
+        if (base.isEmpty()) error("请先填写接口地址")
+        val endpoint = if (base.endsWith("/models")) base else "$base/models"
+        val key = _aiApiKey.value.trim()
+        val response = http().get(endpoint) {
+            if (key.isNotEmpty()) header(HttpHeaders.Authorization, "Bearer $key")
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) error("拉取模型列表失败(${response.status.value})：" + body.take(160))
+        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
+            ?: error("模型列表返回异常：" + body.take(160))
+        val ids = root["data"]?.jsonArray?.mapNotNull {
+            runCatching { it.jsonObject["id"]?.jsonPrimitive?.content }.getOrNull()
+        }.orEmpty()
+        if (ids.isEmpty()) error("模型列表为空：" + body.take(160))
+        return ids
+    }
+
+    /** 设置页「测试连接」：用当前引擎翻一句话，成功返回可展示的说明。 */
+    override suspend fun testConnection(): String {
+        val sample = translate("Hello, world!")
+        return sample
     }
 
     override suspend fun translate(text: String): String {
@@ -115,20 +157,42 @@ internal class TranslationRepositoryImpl(
         return out.trim().ifBlank { error("Google翻译没有返回内容") }
     }
 
-    private suspend fun microsoft(text: String): String {
-        val token = http().get("https://edge.microsoft.com/translate/auth") {
+    private suspend fun microsoftToken(): String {
+        val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        if (msToken.isNotBlank() && now - msTokenAt < MS_TOKEN_TTL_MS) return msToken
+        val response = http().get("https://edge.microsoft.com/translate/auth") {
             header(HttpHeaders.UserAgent, USER_AGENT)
-        }.bodyAsText().trim()
-        if (token.isBlank()) error("微软翻译鉴权失败")
+            // edge 的鉴权端点要求来自浏览器上下文；缺 Referer 会直接 401/403
+            header(HttpHeaders.Referrer, "https://www.bing.com/translator")
+            header(HttpHeaders.Accept, "*/*")
+        }
+        val body = response.bodyAsText().trim()
+        if (!response.status.isSuccess() || body.isBlank()) {
+            error("微软翻译鉴权失败(${response.status.value})，请检查网络/代理：" + body.take(100))
+        }
+        msToken = body
+        msTokenAt = now
+        return body
+    }
+
+    private suspend fun microsoft(text: String): String {
+        val token = microsoftToken()
         val payload = buildJsonArray { add(buildJsonObject { put("Text", text) }) }.toString()
-        val body = http().post(
+        val response = http().post(
             "https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&to=$MS_TARGET",
         ) {
             header(HttpHeaders.Authorization, "Bearer $token")
             header(HttpHeaders.UserAgent, USER_AGENT)
+            header(HttpHeaders.Referrer, "https://www.bing.com/translator")
             contentType(ContentType.Application.Json)
             setBody(payload)
-        }.bodyAsText()
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            // token 过期/被拒：清缓存让下次重新鉴权
+            msToken = ""
+            error("微软翻译失败(${response.status.value})：" + body.take(160))
+        }
         val root = runCatching { json.parseToJsonElement(body).jsonArray }.getOrNull()
             ?: error("微软翻译返回异常：" + body.take(120))
         val out = runCatching {
@@ -151,8 +215,12 @@ internal class TranslationRepositoryImpl(
                 buildJsonArray {
                     add(buildJsonObject {
                         put("role", "system")
-                        put("content", "你是专业的软件介绍翻译引擎。把用户给出的内容翻译成简体中文，" +
-                                "保留 Markdown 结构、代码块和链接地址，不要解释、不要添加任何前后缀。")
+                        put(
+                            "content",
+                            _aiPrompt.value.trim().ifEmpty {
+                                DEFAULT_PROMPT
+                            },
+                        )
                     })
                     add(buildJsonObject {
                         put("role", "user")
@@ -195,6 +263,10 @@ internal class TranslationRepositoryImpl(
         const val MS_TARGET = "zh-Hans"
         const val DEFAULT_AI_MODEL = "gpt-4o-mini"
         const val MAX_CHUNK_CHARS = 3000
+        const val MS_TOKEN_TTL_MS = 8 * 60 * 1000L
+        const val DEFAULT_PROMPT =
+            "你是专业的软件介绍翻译引擎。把用户给出的内容翻译成简体中文，保留 Markdown 结构、代码块和链接地址，不要解释、不要添加任何前后缀。"
+
         const val USER_AGENT = "Mozilla/5.0 (Linux; Android 15) AppMarket"
     }
 }

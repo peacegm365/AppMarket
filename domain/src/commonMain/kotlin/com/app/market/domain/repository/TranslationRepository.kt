@@ -9,11 +9,19 @@ interface TranslationRepository {
     val aiBaseUrl: StateFlow<String>
     val aiApiKey: StateFlow<String>
     val aiModel: StateFlow<String>
+    val aiPrompt: StateFlow<String>
 
     suspend fun setProvider(provider: TranslationProvider)
     suspend fun setAiBaseUrl(value: String)
     suspend fun setAiApiKey(value: String)
     suspend fun setAiModel(value: String)
+    suspend fun setAiPrompt(value: String)
+
+    /** 拉取 OpenAI 兼容 /models 的模型列表。 */
+    suspend fun fetchModels(): List<String>
+
+    /** 用当前引擎翻一句话，验证配置是否可用。 */
+    suspend fun testConnection(): String
 
     /** 翻译成简体中文；失败抛异常，由界面展示原因。 */
     suspend fun translate(text: String): String

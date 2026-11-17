@@ -9,4 +9,5 @@ object TranslationPreferenceKeys {
     val AiBaseUrl = StringPreferenceKey(NS, "ai_base_url")
     val AiApiKey = StringPreferenceKey(NS, "ai_api_key")
     val AiModel = StringPreferenceKey(NS, "ai_model")
+    val AiPrompt = StringPreferenceKey(NS, "ai_prompt")
 }
