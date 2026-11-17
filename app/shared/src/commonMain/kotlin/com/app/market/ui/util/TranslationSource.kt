@@ -32,25 +32,28 @@ fun htmlToPlainText(html: String): String {
  */
 fun detailTranslationSource(
     detail: AppDetail,
-    releasesTab: Boolean,
     releases: List<ModuleRelease>,
 ): String {
     if (detail.app.source in AppSource.RepositorySources) {
-        if (releasesTab) {
-            val text = releases.take(6).joinToString("\n\n") { release ->
-                buildString {
-                    append(release.tagName.ifBlank { release.name })
-                    val log = htmlToPlainText(release.changeLog)
-                    if (log.isNotBlank()) {
-                        append('\n')
-                        append(log)
-                    }
+        // README 与 Releases 一起翻：详情页两个页签的内容一次拿到，用户不用来回切
+        val builder = StringBuilder()
+        val readme = htmlToPlainText(detail.introductionHtml)
+        if (readme.isNotBlank()) builder.append(readme)
+        val releaseText = releases.take(6).joinToString("\n\n") { release ->
+            buildString {
+                append(release.tagName.ifBlank { release.name })
+                val log = htmlToPlainText(release.changeLog)
+                if (log.isNotBlank()) {
+                    append('\n')
+                    append(log)
                 }
             }
-            if (text.isNotBlank()) return text
         }
-        val readme = htmlToPlainText(detail.introductionHtml)
-        if (readme.isNotBlank()) return readme
+        if (releaseText.isNotBlank()) {
+            if (builder.isNotEmpty()) builder.append("\n\n")
+            builder.append(releaseText)
+        }
+        if (builder.isNotBlank()) return builder.toString()
     }
     return listOf(detail.brief, detail.introduction, detail.changeLog)
         .map { htmlToPlainText(it) }

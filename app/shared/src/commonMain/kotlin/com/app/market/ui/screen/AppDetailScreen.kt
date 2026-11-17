@@ -300,8 +300,6 @@ fun AppDetailScreen(
     var translationText by remember { mutableStateOf("") }
     var translationError by remember { mutableStateOf("") }
     val moduleReleases by viewModel.moduleReleases.collectAsStateWithLifecycle()
-    // 仓库来源的页签下标提升到这一层：翻译按钮要知道当前是 README 还是 Releases
-    var lspTab by rememberSaveable(current?.app?.appId) { mutableIntStateOf(0) }
     val runTranslation: () -> Unit = {
         val detail = current
         translationVisible = true
@@ -314,7 +312,7 @@ fun AppDetailScreen(
             translationLoading = true
             translationScope.launch {
                 runCatching {
-                    translations.translate(detailTranslationSource(detail, lspTab == 1, moduleReleases))
+                    translations.translate(detailTranslationSource(detail, moduleReleases))
                 }
                     .onSuccess {
                         translationText = it
@@ -703,6 +701,7 @@ private fun AppDetailContent(
     val stripNameSubtitle = LocalStripAppNameSubtitle.current
     val uriHandler = LocalUriHandler.current
     // LSPosed 模块详情：自述文件 / 版本 / 信息 三个页签
+    var lspTab by rememberSaveable(current.app.appId) { mutableIntStateOf(0) }
     var readmeDocUrl by rememberSaveable(current.app.appId) { mutableStateOf<String?>(null) }
     val onOpenReadmeLink: (String) -> Unit = remember(current.app.openLink) {
         { link ->

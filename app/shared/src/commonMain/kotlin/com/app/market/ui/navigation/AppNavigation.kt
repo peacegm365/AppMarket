@@ -366,7 +366,7 @@ fun AppNavigation(
                     onNavigateTheme = { navigator.push(Route.ThemeSettings) },
                     onNavigateAbout = { navigator.push(Route.About) },
                     onNavigateProxy = { navigator.push(Route.ProxySettings) },
-                    onNavigateMisc = { navigator.push(Route.MiscSettings) }
+                    onNavigateMisc = { navigator.push(Route.MiscSettings) },
                     onNavigateTranslation = { navigator.push(Route.TranslationSettings) },
                 )
             }
