@@ -8,6 +8,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -384,7 +385,8 @@ BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                                         baseColor = normalColor,
                                         fillColor = onFillColor,
                                         fillEndPx = fillEndPx,
-                                        style = TextStyle(
+                                        active = checking,
+                                        style = MiuixTheme.textStyles.body1.copy(
                                             fontSize = 22.sp,
                                             fontWeight = FontWeight.Medium,
                                             lineHeight = 26.sp,
@@ -396,6 +398,7 @@ BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                                             baseColor = normalSubColor,
                                             fillColor = onFillColor,
                                             fillEndPx = fillEndPx,
+                                            active = checking,
                                             style = MiuixTheme.textStyles.body2.copy(lineHeight = 16.sp),
                                         )
                                     }
@@ -415,7 +418,7 @@ BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                             if (totalUpdateSize > 0L) {
                                 Text(
                                     text = formatSize(totalUpdateSize),
-                                    color = if (batchProgress >= 0.7f) onFillColor else normalSubColor,
+                                    color = if (checking && batchProgress >= 0.7f) onFillColor else normalSubColor,
                                     style = MiuixTheme.textStyles.body2.copy(lineHeight = 14.sp),
                                     modifier = Modifier.padding(top = 6.dp),
                                 )
@@ -1011,9 +1014,12 @@ private fun AppListPermissionRequiredState(
 }
 
 /**
- * 逐像素反色文字：用水平渐变当字色（硬边界，没有过渡），
- * 蓝块盖到的部分（[fillEndPx] 左侧）画 [fillColor]（白），其余部分画 [baseColor]（常规字色）。
- * 全程只有一层 Text，不叠加第二份文字。
+ * 逐像素反色文字：只在 [active]（检查中）时把字色换成水平硬边界渐变——
+ * 蓝块盖住的部分画 [fillColor]（白），其余部分画 [baseColor]（常规字色）。
+ * 非检查中直接用 [baseColor]，不参与任何反色。
+ *
+ * 用 BasicText 而不是 miuix 的 Text：miuix Text 的 color 参数会覆盖 style 里的 brush，
+ * 导致整行变成默认色（看起来像“反出同色”或直接看不见）。
  */
 @OptIn(ExperimentalTextApi::class)
 @Composable
@@ -1022,11 +1028,12 @@ private fun ToneText(
     baseColor: Color,
     fillColor: Color,
     fillEndPx: Float,
+    active: Boolean,
     style: TextStyle,
     modifier: Modifier = Modifier,
 ) {
     var textWidthPx by remember { mutableStateOf(0f) }
-    val fraction = if (textWidthPx > 0f) (fillEndPx / textWidthPx).coerceIn(0f, 1f) else 0f
+    val fraction = if (textWidthPx > 0f && active) (fillEndPx / textWidthPx).coerceIn(0f, 1f) else 0f
     val styled = when {
         fraction <= 0f -> style.copy(color = baseColor)
         fraction >= 1f -> style.copy(color = fillColor)
@@ -1039,7 +1046,7 @@ private fun ToneText(
             ),
         )
     }
-    Text(
+    BasicText(
         text = text,
         style = styled,
         maxLines = 1,
