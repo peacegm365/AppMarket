@@ -281,6 +281,18 @@ class UpdatesViewModel(
     /** 单来源检查超时毫秒数；卡死的源超过该时长即跳过。 */
     private fun checkTimeoutMillis(): Long = prefs.checkTimeoutSeconds.value.coerceAtLeast(1) * 1000L
 
+    /**
+     * 单个来源的超时。
+     *
+     * Google Play 要先把一批已装包（几百个）分批发 fdfe/getItems，首轮还要先做一次匿名鉴权，
+     * 默认超时里跑不完就只能整源放弃，表现就是「更新页里看不到 Gmail、Google 这些 GP 应用的更新」，
+     * 而下拉刷新（token/连接已热）又突然能出来。所以给 GP 一个更宽的下限，其它源维持用户设置。
+     */
+    private fun checkTimeoutFor(source: AppSource): Long {
+        val base = checkTimeoutMillis()
+        return if (source == AppSource.GOOGLE) maxOf(base, 30_000L) else base
+    }
+
     /** 从更新列表里移除某个应用（安装被系统拒绝后，这条更新已经没有意义）。 */
     private fun removeUpdateRow(packageName: String) {
         _raw.update { raw ->
@@ -467,7 +479,7 @@ class UpdatesViewModel(
                                     // 主线程被占满，检查的续体迟迟拿不到线程，wall-clock 超时就会先到 —— 表现为
                                     // 「检查更新时打开设置就提示检查超时」。放到 Default 后与 UI 线程解耦。
                                     withContext(Dispatchers.Default) {
-                                    withTimeoutOrNull(checkTimeoutMillis()) {
+                                    withTimeoutOrNull(checkTimeoutFor(source)) {
                                     sources.checkUpdatesFlow(source).collect { updates ->
                                         perSourceResults[source] = updates
                                         latestPerSourceResults = perSourceResults.toMap()
@@ -521,7 +533,7 @@ class UpdatesViewModel(
                     var cancelled = false
                     try {
                         withContext(Dispatchers.Default) {
-                        withTimeoutOrNull(checkTimeoutMillis()) {
+                        withTimeoutOrNull(checkTimeoutFor(selectedSource)) {
                         sources.checkUpdatesFlow(selectedSource).collect { updates ->
                             latestLiveUpdates = updates
                             publish(updates)
