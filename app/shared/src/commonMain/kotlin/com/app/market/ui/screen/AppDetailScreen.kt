@@ -652,10 +652,40 @@ private fun AppDetailContent(
         val isRepositorySource = current.app.source in AppSource.RepositorySources
         if (isRepositorySource) {
             item(key = "lspHeader") {
-                LsposedModuleHeader(current)
+                if (current.app.source == AppSource.GITHUB) {
+                    val ghDownloadState = remember(current.app.packageName) {
+                        derivedStateOf { downloadStates.value[current.app.packageName] }
+                    }
+                    val ghActionKind = current.app.actionKind()
+                    GitHubRepoHeader(
+                        current = current,
+                        actionKind = ghActionKind,
+                        downloadState = ghDownloadState.value,
+                        onAction = {
+                            when (ghActionKind) {
+                                AppActionKind.OPEN -> viewModel.openApp(current.app)
+                                AppActionKind.INSTALL, AppActionKind.UPDATE -> viewModel.install(current.app)
+                                AppActionKind.RESERVE -> Unit
+                            }
+                        },
+                        onResumeDownload = { viewModel.install(current.app) },
+                        onInstallDownloaded = viewModel::installDownloaded,
+                        onCancel = viewModel::cancelDownload,
+                    )
+                } else {
+                    LsposedModuleHeader(current)
+                }
             }
             item(key = "lspTabs") {
-                LsposedModuleTabRow(selected = lspTab, onSelect = { lspTab = it })
+                LsposedModuleTabRow(
+                    selected = lspTab,
+                    titles = if (current.app.source == AppSource.GITHUB) {
+                        listOf("README", "Releases")
+                    } else {
+                        listOf("自述文件", "版本", "信息")
+                    },
+                    onSelect = { lspTab = it },
+                )
             }
         }
         if (!isRepositorySource) {
@@ -821,6 +851,7 @@ private fun AppDetailContent(
                 LsposedModuleVersions(
                     current = current,
                     viewModel = viewModel,
+                    showBadges = current.app.source == AppSource.GITHUB,
                     actionText = moduleActionText,
                     actionKind = moduleAction,
                     downloadStateProvider = moduleDownloadState,
@@ -839,7 +870,10 @@ private fun AppDetailContent(
 
         if (isRepositorySource && lspTab == 1) {
             item(key = "lspHistory") {
-                LsposedReleaseHistory(viewModel = viewModel)
+                LsposedReleaseHistory(
+                    viewModel = viewModel,
+                    showBadges = current.app.source == AppSource.GITHUB,
+                )
             }
         }
 
@@ -2130,8 +2164,11 @@ private fun LsposedChip(text: String, highlight: Boolean) {
 
 /** 自述文件 / 版本 / 信息 三段页签。 */
 @Composable
-private fun LsposedModuleTabRow(selected: Int, onSelect: (Int) -> Unit) {
-    val titles = listOf("自述文件", "版本", "信息")
+private fun LsposedModuleTabRow(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    titles: List<String> = listOf("自述文件", "版本", "信息"),
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -2170,11 +2207,127 @@ private fun LsposedModuleTabRow(selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
+
+/** GitHub 仓库详情顶部：就是普通应用卡（图标 + 应用名 + 版本 + 下载按钮 + 已安装标记）。 */
+@Composable
+private fun GitHubRepoHeader(
+    current: AppDetail,
+    actionKind: AppActionKind,
+    downloadState: DownloadState?,
+    onAction: () -> Unit,
+    onResumeDownload: () -> Unit,
+    onInstallDownloaded: (String) -> Unit,
+    onCancel: (String) -> Unit,
+) {
+    val app = current.app
+    val installed = app.installedVersionCode > 0L
+    val repoPath = (app.publisherName + "/" + app.displayName).trim('/')
+    val actionText = when (actionKind) {
+        AppActionKind.INSTALL -> "安装"
+        AppActionKind.UPDATE -> "更新"
+        AppActionKind.OPEN -> "打开"
+        AppActionKind.RESERVE -> "预约"
+    }
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
+        cornerRadius = 18.dp,
+        insideMargin = PaddingValues(16.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppIcon(
+                url = app.icon,
+                contentDescription = repoPath,
+                size = 52.dp,
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = repoPath,
+                    style = MiuixTheme.textStyles.headline1,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = app.summaryText.ifBlank { app.packageName },
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "v" + app.versionName.ifBlank { "--" },
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    if (installed) {
+                        Spacer(Modifier.width(8.dp))
+                        LsposedChip(
+                            text = "已安装 " + app.installedVersionName.ifBlank { app.installedVersionCode.toString() },
+                            highlight = false,
+                        )
+                    }
+                    if (installed && app.installedVersionCode < app.versionCode) {
+                        Spacer(Modifier.width(6.dp))
+                        LsposedChip(text = "需要更新", highlight = true)
+                    }
+                }
+            }
+            AppActionButton(
+                packageName = app.packageName,
+                actionText = actionText,
+                actionKind = actionKind,
+                downloadState = downloadState,
+                enabled = actionKind == AppActionKind.OPEN || !app.isDownloadBlocked(),
+                onAction = onAction,
+                onResumeDownload = onResumeDownload,
+                onInstallDownloaded = onInstallDownloaded,
+                onCancel = onCancel,
+                minHeight = 34.dp,
+                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+/** Latest（绿框）/ Pre-release（黄框）。 */
+@Composable
+private fun ReleaseBadge(text: String, prerelease: Boolean) {
+    val color = if (prerelease) {
+        androidx.compose.ui.graphics.Color(0xFFB56C00)
+    } else {
+        MiuixTheme.colorScheme.primary
+    }
+    val shape = RoundedCornerShape(100.dp)
+    Text(
+        text = text,
+        style = MiuixTheme.textStyles.footnote1,
+        color = color,
+        modifier = Modifier
+            .clip(shape)
+            .border(1.dp, color, shape)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+private fun isPrereleaseTag(tag: String): Boolean {
+    val t = tag.lowercase()
+    return listOf("beta", "alpha", "rc", "nightly", "preview", "dev").any { t.contains(it) }
+}
+
 /** 版本页签：对齐 LSPosed Manager 的发布卡（版本号 / 日期 / What's Changed / 附件 / 下载按钮）。 */
 @Composable
 private fun LsposedModuleVersions(
     current: AppDetail,
     viewModel: AppDetailViewModel,
+    showBadges: Boolean = false,
     actionText: String,
     actionKind: AppActionKind,
     downloadStateProvider: State<DownloadState?>,
@@ -2202,6 +2355,12 @@ private fun LsposedModuleVersions(
                     fontWeight = FontWeight.SemiBold,
                     color = MiuixTheme.colorScheme.onSurface,
                 )
+                if (showBadges) {
+                    Spacer(Modifier.width(8.dp))
+                    ReleaseBadge(text = "Latest", prerelease = false)
+                } else if (showBadges) {
+                    Spacer(Modifier.width(8.dp))
+                }
                 Spacer(Modifier.weight(1f))
                 if (current.updateTime > 0L) {
                     val date = localDateOf(current.updateTime)
@@ -2293,7 +2452,7 @@ private fun LsposedModuleVersions(
 
 /** 较早版本：默认折叠，点「显示较早版本」展开成紧凑卡片。 */
 @Composable
-private fun LsposedReleaseHistory(viewModel: AppDetailViewModel) {
+private fun LsposedReleaseHistory(viewModel: AppDetailViewModel, showBadges: Boolean = false) {
     val releases by viewModel.moduleReleases.collectAsStateWithLifecycle()
     val older = releases.drop(1)
     if (older.isEmpty()) return
@@ -2330,6 +2489,17 @@ private fun LsposedReleaseHistory(viewModel: AppDetailViewModel) {
                                 fontWeight = FontWeight.SemiBold,
                                 color = MiuixTheme.colorScheme.onSurface,
                             )
+                            if (showBadges) {
+                                Spacer(Modifier.width(8.dp))
+                                ReleaseBadge(
+                                    text = if (isPrereleaseTag(release.tagName.ifBlank { release.name })) {
+                                        "Pre-release"
+                                    } else {
+                                        "Latest"
+                                    },
+                                    prerelease = isPrereleaseTag(release.tagName.ifBlank { release.name }),
+                                )
+                            }
                             Spacer(Modifier.weight(1f))
                             if (release.publishedAt > 0L) {
                                 val date = localDateOf(release.publishedAt)
