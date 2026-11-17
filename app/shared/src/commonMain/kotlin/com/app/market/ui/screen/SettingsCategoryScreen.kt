@@ -167,6 +167,7 @@ fun SettingsCategoryScreen(
     onNavigateAbout: () -> Unit,
     onNavigateProxy: () -> Unit,
     onNavigateMisc: () -> Unit,
+    onNavigateTranslation: () -> Unit,
 ) {
     val uiPlatform = koinInject<UiPlatform>()
     val releaseToken = koinInject<ReleaseTokenRepository>()
@@ -584,6 +585,11 @@ fun SettingsCategoryScreen(
                                 title = "杂项",
                                 summary = "名称精简、剪贴板识别、日志",
                                 onClick = onNavigateMisc,
+                            )
+                            ArrowPreference(
+                                title = "翻译",
+                                summary = "翻译引擎、AI接口地址与密钥",
+                                onClick = onNavigateTranslation,
                             )
                             ArrowPreference(
                                 title = stringResource(Res.string.device_profile),

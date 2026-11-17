@@ -75,6 +75,7 @@ import com.app.market.data.store.ThemePreferencesRepositoryImpl
 import com.app.market.data.store.ProxySettingsRepositoryImpl
 import com.app.market.data.store.UpdateHistoryRepositoryImpl
 import com.app.market.data.store.InstallHistoryRepositoryImpl
+import com.app.market.data.store.TranslationRepositoryImpl
 import com.app.market.data.store.UpdatePreferencesRepositoryImpl
 import com.app.market.domain.repository.AccountRepository
 import com.app.market.domain.repository.DownloadRepository
@@ -86,6 +87,7 @@ import com.app.market.domain.repository.MarketSourceRepository
 import com.app.market.domain.repository.OppoRepository
 import com.app.market.domain.repository.ProfileRepository
 import com.app.market.domain.repository.ProxySettingsRepository
+import com.app.market.domain.repository.TranslationRepository
 import com.app.market.domain.repository.SamsungRepository
 import com.app.market.domain.repository.CoolapkRepository
 import com.app.market.domain.repository.FdroidRepository
@@ -121,6 +123,9 @@ private val commonDataModule = module {
     single { Json { ignoreUnknownKeys = true; isLenient = true } }
 
     singleOf(::UpdatePreferencesRepositoryImpl) { bind<UpdatePreferencesRepository>() }
+    single<TranslationRepository> {
+        TranslationRepositoryImpl(get(), get(), get()) { get() }
+    }
     singleOf(::ThemePreferencesRepositoryImpl) { bind<ThemePreferencesRepository>() }
     // 第三个参数延迟取 HttpClient，避免与全局 client（构造需读代理设置）形成依赖环
     single<ProxySettingsRepository> {

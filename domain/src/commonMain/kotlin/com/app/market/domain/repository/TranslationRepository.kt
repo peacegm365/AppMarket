@@ -1,0 +1,20 @@
+package com.app.market.domain.repository
+
+import com.app.market.domain.model.translation.TranslationProvider
+import kotlinx.coroutines.flow.StateFlow
+
+/** 详情页翻译：三个引擎共用一套配置（引擎 + AI 端点/密钥/模型）。 */
+interface TranslationRepository {
+    val provider: StateFlow<TranslationProvider>
+    val aiBaseUrl: StateFlow<String>
+    val aiApiKey: StateFlow<String>
+    val aiModel: StateFlow<String>
+
+    suspend fun setProvider(provider: TranslationProvider)
+    suspend fun setAiBaseUrl(value: String)
+    suspend fun setAiApiKey(value: String)
+    suspend fun setAiModel(value: String)
+
+    /** 翻译成简体中文；失败抛异常，由界面展示原因。 */
+    suspend fun translate(text: String): String
+}

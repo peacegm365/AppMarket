@@ -1,0 +1,131 @@
+package com.app.market.ui.screen
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.app.market.domain.model.translation.TranslationProvider
+import com.app.market.domain.repository.TranslationRepository
+import com.app.market.ui.component.AppSpinnerPreference
+import com.app.market.ui.component.MarketScaffold
+import com.app.market.ui.component.PageVerticalPadding
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+
+/** 设置 → 通用 → 翻译：选引擎 + AI 端点配置（详情页右上角翻译按钮用这套配置）。 */
+@Composable
+fun TranslationSettingsScreen(onBack: () -> Unit) {
+    val translations = koinInject<TranslationRepository>()
+    val provider by translations.provider.collectAsStateWithLifecycle()
+    val aiBaseUrl by translations.aiBaseUrl.collectAsStateWithLifecycle()
+    val aiApiKey by translations.aiApiKey.collectAsStateWithLifecycle()
+    val aiModel by translations.aiModel.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var baseUrlDraft by remember(aiBaseUrl) { mutableStateOf(aiBaseUrl) }
+    var apiKeyDraft by remember(aiApiKey) { mutableStateOf(aiApiKey) }
+    var modelDraft by remember(aiModel) { mutableStateOf(aiModel) }
+
+    MarketScaffold(title = "翻译", onBack = onBack) { innerPadding, backdropModifier, scrollBehavior ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(backdropModifier)
+                .scrollEndHaptic()
+                .overScrollVertical()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            contentPadding = PaddingValues(
+                start = PageVerticalPadding,
+                end = PageVerticalPadding,
+                top = innerPadding.calculateTopPadding() + PageVerticalPadding,
+                bottom = innerPadding.calculateBottomPadding() + PageVerticalPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    AppSpinnerPreference(
+                        items = TranslationProvider.displayNames,
+                        selectedIndex = provider.ordinal,
+                        title = "翻译引擎",
+                        summary = "详情页右上角翻译按钮使用的服务",
+                        onSelectedIndexChange = { index ->
+                            val target = TranslationProvider.entries.getOrNull(index) ?: return@AppSpinnerPreference
+                            scope.launch { translations.setProvider(target) }
+                        },
+                    )
+                }
+            }
+            if (provider == TranslationProvider.AI) {
+                item {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            TextField(
+                                value = baseUrlDraft,
+                                onValueChange = {
+                                    baseUrlDraft = it
+                                    scope.launch { translations.setAiBaseUrl(it) }
+                                },
+                                label = "接口地址（如 https://api.openai.com/v1）",
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            TextField(
+                                value = apiKeyDraft,
+                                onValueChange = {
+                                    apiKeyDraft = it
+                                    scope.launch { translations.setAiApiKey(it) }
+                                },
+                                label = "API Key",
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            TextField(
+                                value = modelDraft,
+                                onValueChange = {
+                                    modelDraft = it
+                                    scope.launch { translations.setAiModel(it) }
+                                },
+                                label = "模型（留空用 gpt-4o-mini）",
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            }
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "翻译结果只用于阅读：README 与 Releases 的正文会被翻成简体中文，" +
+                                "原文仍可随时在详情页查看。",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                }
+            }
+        }
+    }
+}

@@ -120,6 +120,8 @@ import com.app.market.platform.ImageSaveResult
 import com.app.market.platform.ShareResult
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.download
+import com.app.market.domain.repository.TranslationRepository
+import com.app.market.ui.util.detailTranslationSource
 import com.app.market.resources.Res
 import com.app.market.resources.age_rating
 import com.app.market.resources.app_detail
@@ -196,6 +198,7 @@ import kotlinx.datetime.number
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import top.yukonga.miuix.kmp.window.WindowDialog
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -289,6 +292,58 @@ fun AppDetailScreen(
         ?: stringResource(Res.string.app_detail)
 
     val imageSaveScope = rememberCoroutineScope()
+    // ---- 详情翻译：右上角按钮 → 弹层展示译文（不破坏原有渲染结构） ----
+    val translations = koinInject<TranslationRepository>()
+    val translationScope = rememberCoroutineScope()
+    var translationVisible by rememberSaveable { mutableStateOf(false) }
+    var translationLoading by remember { mutableStateOf(false) }
+    var translationText by remember { mutableStateOf("") }
+    var translationError by remember { mutableStateOf("") }
+    val moduleReleases by viewModel.moduleReleases.collectAsStateWithLifecycle()
+    // 仓库来源的页签下标提升到这一层：翻译按钮要知道当前是 README 还是 Releases
+    var lspTab by rememberSaveable(current?.app?.appId) { mutableIntStateOf(0) }
+    val runTranslation: () -> Unit = {
+        val detail = current
+        translationVisible = true
+        translationLoading = false
+        translationText = ""
+        translationError = ""
+        if (detail == null) {
+            translationError = "还没有可翻译的内容"
+        } else {
+            translationLoading = true
+            translationScope.launch {
+                runCatching {
+                    translations.translate(detailTranslationSource(detail, lspTab == 1, moduleReleases))
+                }
+                    .onSuccess {
+                        translationText = it
+                        translationLoading = false
+                    }
+                    .onFailure { error ->
+                        translationError = error.message ?: "翻译失败"
+                        translationLoading = false
+                    }
+            }
+        }
+    }
+    val translationButton: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .padding(start = 8.dp)
+                .size(32.dp)
+                .clip(RoundedCornerShape(100.dp))
+                .clickable { runTranslation() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_translate),
+                contentDescription = "翻译",
+                tint = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.size(17.dp),
+            )
+        }
+    }
     val savedText = stringResource(Res.string.image_saved)
     val saveFailedText = stringResource(Res.string.image_save_failed)
     val saveUnsupportedText = stringResource(Res.string.image_save_unsupported)
@@ -363,6 +418,37 @@ fun AppDetailScreen(
 
     SelectionContainer(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize()) {
+            WindowDialog(
+                show = translationVisible,
+                title = "翻译",
+                onDismissRequest = { translationVisible = false },
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    when {
+                        translationLoading -> Text(
+                            text = "翻译中…",
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                        )
+                        translationError.isNotBlank() -> Text(
+                            text = translationError,
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.error,
+                        )
+                        else -> Text(
+                            text = translationText,
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
             CollapsibleMarketScaffold(
                 title = collapsedTitle,
                 onBack = onBack,
@@ -394,6 +480,9 @@ fun AppDetailScreen(
                             onCancel = viewModel::cancelDownload,
                             minHeight = 32.dp,
                         )
+                    }
+                    if (current != null) {
+                        translationButton()
                     }
                     if (current != null && current.app.source in AppSource.RepositorySources) {
                         Box(
@@ -614,7 +703,6 @@ private fun AppDetailContent(
     val stripNameSubtitle = LocalStripAppNameSubtitle.current
     val uriHandler = LocalUriHandler.current
     // LSPosed 模块详情：自述文件 / 版本 / 信息 三个页签
-    var lspTab by rememberSaveable(current.app.appId) { mutableIntStateOf(0) }
     var readmeDocUrl by rememberSaveable(current.app.appId) { mutableStateOf<String?>(null) }
     val onOpenReadmeLink: (String) -> Unit = remember(current.app.openLink) {
         { link ->
