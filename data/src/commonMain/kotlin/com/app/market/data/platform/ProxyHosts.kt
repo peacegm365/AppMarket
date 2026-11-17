@@ -51,6 +51,11 @@ object ProxyHosts {
         // 应用宝（腾讯）
         "qq.com" to AppSource.TENCENT,
         "myapp.com" to AppSource.TENCENT,
+        // APKPure（网页端 + 下载直链）；图床在 winudf.com
+        "apkpure.com" to AppSource.APKPURE,
+        "winudf.com" to AppSource.APKPURE,
+        // Aptoide（WebServices + 官方 CDN）
+        "aptoide.com" to AppSource.APTOIDE,
         // GitHub
         "github.com" to AppSource.GITHUB,
         "githubusercontent.com" to AppSource.GITHUB,

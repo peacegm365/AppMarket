@@ -31,6 +31,10 @@ import com.app.market.data.repository.ProfileRepositoryImpl
 import com.app.market.data.repository.SamsungRepositoryImpl
 import com.app.market.data.remote.appchina.AppchinaApi
 import com.app.market.data.remote.appchina.AppchinaApiConfig
+import com.app.market.data.remote.apkpure.ApkPureApi
+import com.app.market.data.remote.apkpure.ApkPureApiConfig
+import com.app.market.data.remote.aptoide.AptoideApi
+import com.app.market.data.remote.aptoide.AptoideApiConfig
 import com.app.market.data.remote.box7723.Box7723Api
 import com.app.market.data.remote.box7723.Box7723ApiConfig
 import com.app.market.data.remote.fdroid.FdroidApi
@@ -40,10 +44,14 @@ import com.app.market.data.remote.kuaibao.KuaibaoApiConfig
 import com.app.market.data.remote.tencent.TencentApi
 import com.app.market.data.remote.tencent.TencentApiConfig
 import com.app.market.data.repository.AppchinaRepositoryImpl
+import com.app.market.data.repository.ApkPureRepositoryImpl
+import com.app.market.data.repository.AptoideRepositoryImpl
 import com.app.market.data.repository.Box7723RepositoryImpl
 import com.app.market.data.repository.KuaibaoRepositoryImpl
 import com.app.market.data.repository.TencentRepositoryImpl
 import com.app.market.domain.repository.AppchinaRepository
+import com.app.market.domain.repository.ApkPureRepository
+import com.app.market.domain.repository.AptoideRepository
 import com.app.market.domain.repository.Box7723Repository
 import com.app.market.domain.repository.KuaibaoRepository
 import com.app.market.domain.repository.TencentRepository
@@ -169,6 +177,12 @@ private val commonDataModule = module {
     single { Box7723ApiConfig() }
     singleOf(::Box7723Api)
     singleOf(::Box7723RepositoryImpl) { bind<Box7723Repository>() }
+    single { ApkPureApiConfig() }
+    singleOf(::ApkPureApi)
+    singleOf(::ApkPureRepositoryImpl) { bind<ApkPureRepository>() }
+    single { AptoideApiConfig() }
+    singleOf(::AptoideApi)
+    singleOf(::AptoideRepositoryImpl) { bind<AptoideRepository>() }
     single { TencentApiConfig() }
     singleOf(::TencentApi)
     singleOf(::TencentRepositoryImpl) { bind<TencentRepository>() }
@@ -181,7 +195,7 @@ private val commonDataModule = module {
     singleOf(::FdroidApi)
     singleOf(::FdroidRepositoryImpl) { bind<FdroidRepository>() }
 
-    // 依赖 18 个仓库参数，超出 Koin singleOf 的构造器重载上限，手动展开注册（具名参数以免同类型多实例错注）
+    // 依赖 20 个仓库参数，超出 Koin singleOf 的构造器重载上限，手动展开注册（具名参数以免同类型多实例错注）
     single<MarketSourceRepository> {
         MarketSourceRepositoryImpl(
             market = get(),
@@ -200,6 +214,8 @@ private val commonDataModule = module {
             tencent = get(),
             box7723 = get(),
             fdroid = get(),
+            apkPure = get(),
+            aptoide = get(),
             releaseSource = get(),
             lsposed = get(),
         )

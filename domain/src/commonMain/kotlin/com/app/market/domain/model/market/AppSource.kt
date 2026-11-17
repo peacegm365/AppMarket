@@ -199,6 +199,32 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
             supportsHistoricalVersions = true,
         ),
     ),
+    APKPURE(
+        "apkpure",
+        SourceCapabilities(
+            supportsComments = false,
+            supportsSameDeveloperApps = false,
+            prefersOpenLinkLaunch = false,
+            reportsDeltaSize = false,
+            supportsTodayFeed = false,
+            todayFullCoverOverlay = false,
+            // 网页端没有批量版本接口，更新检查与手动更新回退小米商店
+            supportsUpdates = false,
+        ),
+    ),
+    APTOIDE(
+        "aptoide",
+        SourceCapabilities(
+            supportsComments = false,
+            supportsSameDeveloperApps = false,
+            prefersOpenLinkLaunch = false,
+            reportsDeltaSize = false,
+            supportsTodayFeed = false,
+            todayFullCoverOverlay = false,
+            // WebServices v7 逐包 getApp 比对版本
+            supportsUpdates = true,
+        ),
+    ),
     GITHUB(
         "github",
         SourceCapabilities(
@@ -247,8 +273,8 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
 
     /**
      * 附加来源：GitHub / GitLab 这类只提供 Release 包的仓库源。
-     * 现在重新放回搜索/更新来源下拉（用户反馈要能直接搜 GitHub / GitLab），
-     * 这里仅用于「不算传统应用商店」的标记，不再用于隐藏。
+     * 实测在手机上基本搜不到可用结果（GitHub 搜索相关度 + 10 次/分钟限流 + 仓库多半没有 APK Release），
+     * 因此不放进「搜索来源」「更新来源」下拉，只在直接贴 owner/repo 时走精确查询。
      */
     val ExtraSources: Set<AppSource> = setOf(GITHUB, GITLAB)
 
@@ -264,11 +290,11 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
     fun effectiveCommentSource(preferred: AppSource?, app: AppSource): AppSource =
         preferred ?: if (app.capabilities.supportsComments) app else XIAOMI
 
-    /** 搜索来源下拉的可选项：全量来源（含 GitHub / GitLab 这两个 Release 仓库源）。 */
-    val SearchSourceOptions: List<AppSource> = entries
-    /** 更新来源下拉的可选项。 */
+    /** 搜索来源下拉的可选项：排除 GitHub / GitLab 这两个 Release 仓库源。 */
+    val SearchSourceOptions: List<AppSource> = entries.filterNot { it in ExtraSources }
+    /** 更新来源下拉的可选项，同样排除 GitHub / GitLab。 */
     val UpdateSourceOptions: List<AppSource> =
-        entries.filter { it.capabilities.supportsUpdates }
+        entries.filter { it.capabilities.supportsUpdates && it !in ExtraSources }
         /** 更新来源默认值；须为声明了 [SourceCapabilities.supportsUpdates] 的源。 */
         val DefaultUpdateSource: AppSource = XIAOMI
 

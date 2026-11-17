@@ -31,6 +31,8 @@ fun appSourceLabel(source: AppSource): String = when (source) {
     AppSource.TENCENT -> "应用宝"
     AppSource.BOX7723 -> "7723游戏盒"
     AppSource.FDROID -> "F-Droid"
+    AppSource.APKPURE -> "APKPure"
+    AppSource.APTOIDE -> "Aptoide"
     AppSource.GITHUB -> "GitHub"
     AppSource.LSPOSED -> "LSPosed"
     AppSource.GITLAB -> "GitLab"
