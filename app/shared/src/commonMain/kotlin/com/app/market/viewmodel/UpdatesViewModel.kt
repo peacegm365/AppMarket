@@ -576,10 +576,17 @@ class UpdatesViewModel(
                         ),
                     )
                 }
-                // 只要有来源完整跑完，就以它的结果为准 —— 即使结果为空也照此覆盖：
-                // 来源把某个更新撤下后，缓存里那条「幽灵更新」必须跟着消失（否则点更新只会报错）。
-                // 只有「一个来源都没跑成」时才沿用检查前的列表。
-                val finalList = orderedUpdates
+                // 「幽灵更新」靠上面的来源级合并解决：某来源成功跑完，它自己的旧条目就被新结果顶掉
+                // （来源撤下更新 → 条目自然消失），其它来源的旧条目原样保留。
+                // 但整体结果为空时不能无脑覆盖：来源失败/超时也会返回空，那样会把整份缓存清空，
+                // 表现为「除了某个源，其它来源的更新全没了」。
+                // 所以只有本轮所有来源都完整跑完、确实一条更新都没有时，才允许用空列表覆盖。
+                val roundFullySucceeded = timedOut.isEmpty() && remainingCheckSources.isEmpty()
+                val finalList = if (orderedUpdates.isEmpty() && listBeforeCheck.isNotEmpty() && !roundFullySucceeded) {
+                    listBeforeCheck
+                } else {
+                    orderedUpdates
+                }
                 _raw.update {
                     it.copy(
                         loading = false,
@@ -589,9 +596,9 @@ class UpdatesViewModel(
                     )
                 }
                 // 结果落盘：下次进入应用直接展示这份结果（见 startInitialCheck）。
-                // 有来源成功就跑（空列表也要写，等于把失效的旧缓存清掉）；
-                // 全失败时既不覆盖列表也不覆盖缓存。
-                if (refreshedSources.isNotEmpty() || finalList.isNotEmpty()) {
+                // 有内容就一定落盘；空列表只有在「所有来源都成功且确实没有更新」时才落盘（清空缓存），
+                // 部分来源失败时绝不拿空结果去覆盖缓存。
+                if (finalList.isNotEmpty() || roundFullySucceeded) {
                     runCatchingCancellable { prefs.saveCachedUpdates(finalList) }
                 }
                 // 有来源因超时被跳过：提示用户（不阻断其他来源的检查结果）
