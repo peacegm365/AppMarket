@@ -379,7 +379,7 @@ private fun AboutContent(
                         val receivePrerelease by selfUpdateVm.receivePrerelease.collectAsStateWithLifecycle()
                         SwitchPreference(
                             title = "接收测试版",
-                            summary = "是否接收 GitLab 预发布（Upcoming Release）的测试版本。默认关闭",
+                            summary = "是否接收 GitLab 预发布（Upcoming Release）的测试版本",
                             checked = receivePrerelease,
                             onCheckedChange = selfUpdateVm::setReceivePrerelease,
                         )

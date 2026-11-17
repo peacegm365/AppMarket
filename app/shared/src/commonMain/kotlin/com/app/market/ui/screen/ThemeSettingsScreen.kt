@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -188,6 +190,8 @@ fun ThemeSettingsScreen(
         onBottomBarTabOrderChange = viewModel::setBottomBarTabOrder,
         onEnablePredictiveBack = viewModel::setEnablePredictiveBack,
         onPageScale = viewModel::setPageScale,
+        onBottomBarScale = viewModel::setBottomBarScale,
+        onBottomBarHeight = viewModel::setBottomBarHeight,
         onColorMode = viewModel::setColorMode,
         onColorSource = viewModel::setColorSource,
         onSeedColor = viewModel::setSeedColor,
@@ -362,6 +366,8 @@ private fun ThemeSettingsContent(
     onBottomBarTabOrderChange: (List<String>) -> Unit,
     onEnablePredictiveBack: (Boolean) -> Unit,
     onPageScale: (Float) -> Unit,
+    onBottomBarScale: (String, Float) -> Unit,
+    onBottomBarHeight: (String, Float) -> Unit,
     onColorMode: (ThemeColorMode) -> Unit,
     onColorSource: (ThemeColorSource) -> Unit,
     onSeedColor: (Long?) -> Unit,
@@ -620,6 +626,24 @@ private fun ThemeSettingsContent(
                     }
                 }
             }
+            // 底栏自定义：跟随悬浮底栏一起出现/收起（等价于「设置-通用-代理」里的黑白名单折叠行）
+            if (state.enableFloatingBottomBar && state.liquidBottomBarStyle != "off") {
+                item(key = "bottom-bar-customize") {
+                    CardSegmentContainer(
+                        isFirst = false,
+                        isLast = false,
+                        horizontalPadding = 0.dp,
+                    ) {
+                        BottomBarCustomizeBlock(
+                            style = state.liquidBottomBarStyle,
+                            scale = if (state.liquidBottomBarStyle == "classic") state.bottomBarScaleClassic else state.bottomBarScaleOs4,
+                            height = if (state.liquidBottomBarStyle == "classic") state.bottomBarHeightClassic else state.bottomBarHeightOs4,
+                            onScale = { onBottomBarScale(state.liquidBottomBarStyle, it) },
+                            onHeight = { onBottomBarHeight(state.liquidBottomBarStyle, it) },
+                        )
+                    }
+                }
+            }
             item(key = "navigation-badge") {
                 CardSegmentContainer(
                     isFirst = false,
@@ -704,7 +728,7 @@ private fun ThemeSettingsContent(
                     isLast = true,
                     horizontalPadding = 0.dp,
                 ) {
-                    ArrowPreference(
+                    BasicComponent(
                         title = stringResource(Res.string.theme_page_scale),
                         summary = stringResource(Res.string.theme_page_scale_summary),
                         endActions = { Text("${(sliderValue * 100).toInt()}%", color = MiuixTheme.colorScheme.onSurfaceVariantActions) },
@@ -818,3 +842,134 @@ internal val HomePage.labelRes
         HomePage.DOWNLOADS -> Res.string.home_page_downloads
         HomePage.SETTINGS -> Res.string.home_page_settings
     }
+/**
+ * 底栏自定义：默认收起，展开后是「底栏大小 / 底栏高度」两个滑块。
+ *
+ * 数据按底栏风格（os4 / classic）分开存；滑块不画刻度白点，行尾不带箭头。
+ */
+@Composable
+private fun BottomBarCustomizeBlock(
+    style: String,
+    scale: Float,
+    height: Float,
+    onScale: (Float) -> Unit,
+    onHeight: (Float) -> Unit,
+) {
+    var expanded by rememberSaveable(style) { mutableStateOf(false) }
+    val actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions
+    val colorFilter = remember(actionColor) { ColorFilter.tint(actionColor) }
+    // 与「设置-通用-代理」的折叠行一致：收起时箭头朝下、展开时朝上（同一枚右箭头旋转）
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (expanded) 270f else 90f,
+        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        label = "bottomBarCustomizeArrow",
+    )
+    BasicComponent(
+        title = "底栏自定义",
+        endActions = {
+            Image(
+                modifier = Modifier
+                    .padding(end = 16.dp)
+                    .size(width = 10.dp, height = 16.dp)
+                    .rotate(arrowRotation)
+                    .align(Alignment.CenterVertically),
+                imageVector = MiuixIcons.Basic.ArrowRight,
+                colorFilter = colorFilter,
+                contentDescription = null,
+            )
+        },
+        onClick = { expanded = !expanded },
+    )
+    AnimatedVisibility(
+        visible = expanded,
+        enter = expandVertically(tween(200)) + fadeIn(tween(200)),
+        exit = shrinkVertically(tween(150)) + fadeOut(tween(150)),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            BottomBarSliderRow(
+                title = "底栏大小",
+                value = scale,
+                range = 0.8f..1.2f,
+                defaultValue = 1f,
+                isPercent = true,
+                onValueChange = onScale,
+            )
+            BottomBarSliderRow(
+                title = "底栏高度",
+                value = height,
+                range = 8f..36f,
+                defaultValue = 24f,
+                isPercent = false,
+                onValueChange = onHeight,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BottomBarSliderRow(
+    title: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    defaultValue: Float,
+    isPercent: Boolean,
+    onValueChange: (Float) -> Unit,
+) {
+    var current by remember(value) { mutableFloatStateOf(value) }
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+    // 数值为默认值时直接显示「默认」；字号与「界面缩放」行一致（不覆盖 fontSize）
+    val valueText = if (kotlin.math.abs(value - defaultValue) < 0.001f) {
+        "默认"
+    } else if (isPercent) {
+        "${(value * 100).toInt()}%"
+    } else {
+        "${value.toInt()}dp"
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        BasicComponent(
+            title = title,
+            endActions = {
+                Text(
+                    text = valueText,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                )
+            },
+            onClick = { showDialog = true },
+        )
+        Slider(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            value = current,
+            onValueChange = { current = it },
+            onValueChangeFinished = { onValueChange(current) },
+            valueRange = range,
+            showKeyPoints = false,
+            magnetThreshold = 0f,
+        )
+    }
+    if (showDialog) {
+        ScaleDialog(
+            show = true,
+            onDismissRequest = { showDialog = false },
+            scaleProvider = { current },
+            onScaleChange = {
+                current = it
+                onValueChange(it)
+            },
+            title = title,
+            summary = if (isPercent) {
+                "${(range.start * 100).toInt()}% - ${(range.endInclusive * 100).toInt()}%"
+            } else {
+                "${range.start.toInt()}dp - ${range.endInclusive.toInt()}dp"
+            },
+            range = if (isPercent) {
+                (range.start * 100).toInt()..(range.endInclusive * 100).toInt()
+            } else {
+                range.start.toInt()..range.endInclusive.toInt()
+            },
+            suffix = if (isPercent) "%" else "dp",
+            valueFactor = if (isPercent) 100f else 1f,
+            resetValue = defaultValue,
+        )
+    }
+}

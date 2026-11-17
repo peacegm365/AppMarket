@@ -44,6 +44,14 @@ internal class ThemePreferencesRepositoryImpl(
     override val enablePredictiveBack: StateFlow<Boolean> = _enablePredictiveBack.asStateFlow()
     private val _pageScale = MutableStateFlow(1f)
     override val pageScale: StateFlow<Float> = _pageScale.asStateFlow()
+    private val _bottomBarScaleOs4 = MutableStateFlow(1f)
+    override val bottomBarScaleOs4: StateFlow<Float> = _bottomBarScaleOs4.asStateFlow()
+    private val _bottomBarScaleClassic = MutableStateFlow(1f)
+    override val bottomBarScaleClassic: StateFlow<Float> = _bottomBarScaleClassic.asStateFlow()
+    private val _bottomBarHeightOs4 = MutableStateFlow(24f)
+    override val bottomBarHeightOs4: StateFlow<Float> = _bottomBarHeightOs4.asStateFlow()
+    private val _bottomBarHeightClassic = MutableStateFlow(24f)
+    override val bottomBarHeightClassic: StateFlow<Float> = _bottomBarHeightClassic.asStateFlow()
     private val _colorMode = MutableStateFlow(ThemeColorMode.SYSTEM)
     override val colorMode: StateFlow<ThemeColorMode> = _colorMode.asStateFlow()
     private val _colorSource = MutableStateFlow(ThemeColorSource.CUSTOM)
@@ -94,6 +102,18 @@ internal class ThemePreferencesRepositoryImpl(
             },
             observe("pageScale", preferences.observe(ThemePreferenceKeys.PageScale)) {
                 _pageScale.value = it?.toFloatOrNull()?.coerceIn(0.8f, 1.1f) ?: 1f
+            },
+            observe("bottomBarScaleOs4", preferences.observe(ThemePreferenceKeys.BottomBarScaleOs4)) {
+                _bottomBarScaleOs4.value = it?.toFloatOrNull()?.coerceIn(0.8f, 1.2f) ?: 1f
+            },
+            observe("bottomBarScaleClassic", preferences.observe(ThemePreferenceKeys.BottomBarScaleClassic)) {
+                _bottomBarScaleClassic.value = it?.toFloatOrNull()?.coerceIn(0.8f, 1.2f) ?: 1f
+            },
+            observe("bottomBarHeightOs4", preferences.observe(ThemePreferenceKeys.BottomBarHeightOs4)) {
+                _bottomBarHeightOs4.value = it?.toFloatOrNull()?.coerceIn(8f, 36f) ?: 24f
+            },
+            observe("bottomBarHeightClassic", preferences.observe(ThemePreferenceKeys.BottomBarHeightClassic)) {
+                _bottomBarHeightClassic.value = it?.toFloatOrNull()?.coerceIn(8f, 36f) ?: 24f
             },
             observe("colorMode", preferences.observe(ThemePreferenceKeys.ColorMode)) {
                 _colorMode.value = ThemeColorMode.fromKey(it)
@@ -181,6 +201,16 @@ internal class ThemePreferencesRepositoryImpl(
 
     override suspend fun setPageScale(value: Float) =
         preferences.put(ThemePreferenceKeys.PageScale, value.coerceIn(0.8f, 1.1f).toString())
+    override suspend fun setBottomBarScale(style: String, value: Float) {
+        val v = value.coerceIn(0.8f, 1.2f)
+        val key = if (style == "classic") ThemePreferenceKeys.BottomBarScaleClassic else ThemePreferenceKeys.BottomBarScaleOs4
+        preferences.put(key, v.toString())
+    }
+    override suspend fun setBottomBarHeight(style: String, value: Float) {
+        val v = value.coerceIn(8f, 36f)
+        val key = if (style == "classic") ThemePreferenceKeys.BottomBarHeightClassic else ThemePreferenceKeys.BottomBarHeightOs4
+        preferences.put(key, v.toString())
+    }
 
     override suspend fun setColorMode(value: ThemeColorMode) =
         preferences.put(ThemePreferenceKeys.ColorMode, value.key)

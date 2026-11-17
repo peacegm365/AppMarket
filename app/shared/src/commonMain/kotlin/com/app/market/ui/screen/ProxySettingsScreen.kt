@@ -142,8 +142,7 @@ fun ProxySettingsScreen(onBack: () -> Unit) {
     // 当前生效模式对应的那份名单
     val activeSources = if (mode == ProxyMode.WHITELIST) whitelist else blacklist
     // 已选中的排在最前，其余按来源顺序
-    // 已下架的来源（F-Droid / IzzyOnDroid / 清华镜像 / 360）不再出现在代理来源列表
-    val availableSources = AppSource.entries.filterNot { it in AppSource.Disabled }
+    val availableSources = AppSource.entries
     val orderedSources = availableSources.sortedByDescending { it in activeSources }
 
     /** 起内核并把系统代理指向它（端口由内核决定，可能随机）。 */

@@ -42,6 +42,15 @@ interface ThemePreferencesRepository {
     suspend fun setEnableNavigationBadge(value: Boolean)
     suspend fun setNavRailExpanded(value: Boolean)
     suspend fun setEnablePredictiveBack(value: Boolean)
+    /** 底栏内容缩放：1f = 默认。OS4 与「经典」底栏各存一份。 */
+    val bottomBarScaleOs4: StateFlow<Float>
+    val bottomBarScaleClassic: StateFlow<Float>
+    /** 底栏高度（dp）：OS4 与「经典」底栏各存一份。 */
+    val bottomBarHeightOs4: StateFlow<Float>
+    val bottomBarHeightClassic: StateFlow<Float>
+
+    suspend fun setBottomBarScale(style: String, value: Float)
+    suspend fun setBottomBarHeight(style: String, value: Float)
     suspend fun setPageScale(value: Float)
     suspend fun setColorMode(value: ThemeColorMode)
     suspend fun setColorSource(value: ThemeColorSource)

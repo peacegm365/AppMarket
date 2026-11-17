@@ -32,36 +32,18 @@ import com.app.market.data.remote.appchina.AppchinaApi
 import com.app.market.data.remote.appchina.AppchinaApiConfig
 import com.app.market.data.remote.box7723.Box7723Api
 import com.app.market.data.remote.box7723.Box7723ApiConfig
-import com.app.market.data.remote.fdroid.FdroidApi
-import com.app.market.data.remote.fdroid.FdroidApiConfig
-import com.app.market.data.remote.fdroid.IzzyApiConfig
-import com.app.market.data.remote.fdroid.TunaApiConfig
-import com.app.market.data.remote.hais.HaisApi
-import com.app.market.data.remote.hais.HaisApiConfig
 import com.app.market.data.remote.kuaibao.KuaibaoApi
 import com.app.market.data.remote.kuaibao.KuaibaoApiConfig
-import com.app.market.data.remote.shoudji.ShoudjiApi
-import com.app.market.data.remote.shoudji.ShoudjiApiConfig
 import com.app.market.data.remote.tencent.TencentApi
 import com.app.market.data.remote.tencent.TencentApiConfig
-import com.app.market.data.remote.x360.X360Api
-import com.app.market.data.remote.x360.X360ApiConfig
 import com.app.market.data.repository.AppchinaRepositoryImpl
 import com.app.market.data.repository.Box7723RepositoryImpl
-import com.app.market.data.repository.FdroidRepositoryImpl
-import com.app.market.data.repository.HaisRepositoryImpl
 import com.app.market.data.repository.KuaibaoRepositoryImpl
-import com.app.market.data.repository.ShoudjiRepositoryImpl
 import com.app.market.data.repository.TencentRepositoryImpl
-import com.app.market.data.repository.X360RepositoryImpl
 import com.app.market.domain.repository.AppchinaRepository
 import com.app.market.domain.repository.Box7723Repository
-import com.app.market.domain.repository.FdroidRepository
-import com.app.market.domain.repository.HaisRepository
 import com.app.market.domain.repository.KuaibaoRepository
-import com.app.market.domain.repository.ShoudjiRepository
 import com.app.market.domain.repository.TencentRepository
-import com.app.market.domain.repository.X360Repository
 import com.app.market.data.remote.lsposed.LsposedApi
 import com.app.market.data.remote.releases.GithubTokenHolder
 import com.app.market.data.remote.releases.ReleaseApi
@@ -186,31 +168,15 @@ private val commonDataModule = module {
     single { TencentApiConfig() }
     singleOf(::TencentApi)
     singleOf(::TencentRepositoryImpl) { bind<TencentRepository>() }
-    single { X360ApiConfig() }
-    singleOf(::X360Api)
-    singleOf(::X360RepositoryImpl) { bind<X360Repository>() }
-    single { ShoudjiApiConfig() }
-    singleOf(::ShoudjiApi)
-    singleOf(::ShoudjiRepositoryImpl) { bind<ShoudjiRepository>() }
-    single { HaisApiConfig() }
-    singleOf(::HaisApi)
-    singleOf(::HaisRepositoryImpl) { bind<HaisRepository>() }
-    single { FdroidApiConfig() }
-    singleOf(::FdroidApi)
-    singleOf(::FdroidRepositoryImpl) { bind<FdroidRepository>() }
-    single(named("izzy")) { FdroidApi(get(), IzzyApiConfig, get()) }
-    single<FdroidRepository>(named("izzy")) { FdroidRepositoryImpl(get(named("izzy")), get()) }
-    single(named("tuna")) { FdroidApi(get(), TunaApiConfig, get()) }
-    single<FdroidRepository>(named("tuna")) { FdroidRepositoryImpl(get(named("tuna")), get()) }
     singleOf(::CoolapkRepositoryImpl) { bind<CoolapkRepository>() }
     single<GooglePlayRepository> {
         GooglePlayRepositoryImpl(api = get(), installedPackages = get())
     }
-    // 依赖 23 个仓库参数，超出 Koin singleOf 的构造器重载上限，手动展开注册
+    // 依赖 17 个仓库参数，超出 Koin singleOf 的构造器重载上限，手动展开注册
     single<MarketSourceRepository> {
         MarketSourceRepositoryImpl(
-            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
-            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            get(), get(), get(), get(), get(), get(), get(), get(),
         )
     }
 

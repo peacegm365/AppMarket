@@ -49,14 +49,6 @@ object ProxyHosts {
         // 应用宝（腾讯）
         "qq.com" to AppSource.TENCENT,
         "myapp.com" to AppSource.TENCENT,
-        // F-Droid / IzzyOnDroid / TUNA
-        "f-droid.org" to AppSource.FDROID,
-        "izzysoft.de" to AppSource.IZZYONDROID,
-        "mirrors.tuna.tsinghua.edu.cn" to AppSource.FDROID_TUNA,
-        // 手机乐园
-        "shouji.com.cn" to AppSource.SHOUDJI,
-        // 黑基/HAIS
-        "hais.pw" to AppSource.HAIS,
         // GitHub
         "github.com" to AppSource.GITHUB,
         "githubusercontent.com" to AppSource.GITHUB,

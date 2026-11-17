@@ -4,7 +4,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -35,6 +37,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -46,13 +49,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -189,6 +195,19 @@ fun MainPage(
     val preferencesInitialized by themePreferences.initialized.collectAsStateWithLifecycle()
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
     val liquidBottomBarStyle = LocalLiquidBottomBarStyle.current
+    // 底栏外观：OS4 与「经典」各存一份（设置 → 主题 → 底栏自定义）
+    val bottomBarScaleOs4 by themePreferences.bottomBarScaleOs4.collectAsStateWithLifecycle()
+    val bottomBarHeightOs4 by themePreferences.bottomBarHeightOs4.collectAsStateWithLifecycle()
+    val bottomBarScaleClassic by themePreferences.bottomBarScaleClassic.collectAsStateWithLifecycle()
+    val bottomBarHeightClassic by themePreferences.bottomBarHeightClassic.collectAsStateWithLifecycle()
+    val isClassicBar = liquidBottomBarStyle == "classic"
+    val bottomBarScale = if (isClassicBar) bottomBarScaleClassic else bottomBarScaleOs4
+    val bottomBarHeight = if (isClassicBar) bottomBarHeightClassic else bottomBarHeightOs4
+    // 底栏放大用「密度放大」而不是缩放图层：矢量重新栅格，放大后不模糊
+    val baseDensity = LocalDensity.current
+    val barDensity = remember(baseDensity, bottomBarScale) {
+        Density(baseDensity.density * bottomBarScale, baseDensity.fontScale * bottomBarScale)
+    }
     val topRightFunctions by themePreferences.topRightFunctions.collectAsStateWithLifecycle()
     // 右上角功能开启的入口自动隐藏对应底栏标签
     val functionHiddenTabs = remember(topRightFunctions) {
@@ -473,22 +492,35 @@ fun MainPage(
                         classicBar()
                     } else if (liquidBottomBarStyle == "classic") {
                         // 经典 = 液态玻璃底栏（自绘玻璃条：折射高光 + 液滴形变）
-                        FloatingBottomBar(
+                        // 宽度按内容给足，仅当整条要碰屏幕边缘时才压缩
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                        // 线性压缩：只有总宽超过「屏宽 - 48dp」才按溢出距离等比缩，每项最窄 68dp
+                        // 布局宽度按缩放反算：放大时布局变小、视觉不变，绝不溢屏
+                        val baseWidth = linearBottomBarWidth(maxWidth, tabs.size)
+                        val classicLayoutWidth = if (bottomBarScale > 1f) minOf(baseWidth, (maxWidth - 48.dp) / bottomBarScale) else baseWidth
+                        Box(
                             modifier = Modifier.padding(
-                                bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues()
+                                // 底栏高度 = 距屏幕底部的距离
+                                bottom = bottomBarHeight.dp + WindowInsets.navigationBars.asPaddingValues()
                                     .calculateBottomPadding(),
                             ),
+                        ) {
+                        CompositionLocalProvider(LocalDensity provides barDensity) {
+                        FloatingBottomBar(
+                            modifier = Modifier,
+                            barWidth = classicLayoutWidth,
                             selectedIndex = mainPagerState.selectedPage,
                             onSelected = { index -> onTabClick(index, tabs[index]) },
                             backdrop = glassBackdrop,
                             tabsCount = tabs.size,
                             isBlurEnabled = true,
+                            barHeight = 64.dp,
                         ) {
                             tabs.forEachIndexed { index, tab ->
                                 val label = stringResource(tab.labelRes)
                                 FloatingBottomBarItem(
                                     modifier = Modifier.defaultMinSize(
-                                        minWidth = if (tabs.size > 4) 56.dp else 76.dp,
+                                        minWidth = 76.dp,
                                     ),
                                     selected = mainPagerState.selectedPage == index,
                                     onClick = { onTabClick(index, tab) },
@@ -520,12 +552,23 @@ fun MainPage(
                                 }
                             }
                         }
+                        }
+                        }
+                        }
                     } else {
                         // 悬浮底栏本体不变：「液态玻璃」只换材质（Bionic 液态预设），高度与间距和 OS4 完全一致
+                        // 底栏宽度按内容给足，只有整条要碰到屏幕边缘时才压缩；大小/高度来自「底栏自定义」
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val os4BaseWidth = linearBottomBarWidth(maxWidth, tabs.size)
+                        val os4LayoutWidth = if (bottomBarScale > 1f) minOf(os4BaseWidth, (maxWidth - 48.dp) / bottomBarScale) else os4BaseWidth
                         Box(
-                            modifier = Modifier.width(
-                                (if (tabs.size > 4) 56.dp else 76.dp) * tabs.size + 16.dp,
-                            ),
+                            modifier = Modifier
+                                // 底栏高度 = 距屏幕底部的距离（基准 24dp）
+                                .padding(bottom = (bottomBarHeight - 24f).dp),
+                        ) {
+                        CompositionLocalProvider(LocalDensity provides barDensity) {
+                        Box(
+                            modifier = Modifier.width(os4LayoutWidth),
                         ) {
                             GlassNavigationBar(
                             items = tabs.map { tab ->
@@ -544,6 +587,9 @@ fun MainPage(
                                 else -> GlassDefaults.Style
                             },
                             )
+                        }
+                        }
+                        }
                         }
                     }
                 }
@@ -572,7 +618,7 @@ fun MainPage(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .statusBarsPadding()
-                            .padding(top = 0.dp, bottom = 4.dp, start = 4.dp, end = 18.dp),
+                            .padding(top = 8.dp, bottom = 4.dp, start = 4.dp, end = 18.dp),
                     ) {
                         TopRightSelectAllButton(
                             onClick = { updatesViewModel.toggleMultiSelectAll() },
@@ -590,7 +636,7 @@ fun MainPage(
                             .align(Alignment.TopEnd)
                             .statusBarsPadding()
                             // 整体再往上挪一点；右侧多留一点空间给速度文字
-                            .padding(top = 0.dp, bottom = 4.dp, start = 4.dp, end = 18.dp),
+                            .padding(top = 8.dp, bottom = 4.dp, start = 4.dp, end = 18.dp),
                     ) {
                         if (currentTopRight == "search") {
                             TopRightSearchButton(onClick = { navigator.push(Route.Search) })
@@ -769,4 +815,18 @@ private fun MainScreenBackHandler(
     )
 }
 
-
+/**
+ * 底栏宽度的线性压缩：
+ * 默认每项 76dp；只有整条宽度超过「屏宽 - 48dp」时，才按溢出距离线性收缩，每项最窄 68dp。
+ */
+private fun linearBottomBarWidth(maxWidth: androidx.compose.ui.unit.Dp, tabCount: Int): androidx.compose.ui.unit.Dp {
+    val perItemMax = 76.dp
+    val perItemMin = 68.dp
+    val natural = perItemMax * tabCount + 16.dp
+    val allowed = maxWidth - 48.dp
+    val overflow = natural - allowed
+    if (overflow <= 0.dp) return natural
+    val maxCompress = (perItemMax - perItemMin) * tabCount
+    val compress = if (overflow < maxCompress) overflow else maxCompress
+    return natural - compress
+}
