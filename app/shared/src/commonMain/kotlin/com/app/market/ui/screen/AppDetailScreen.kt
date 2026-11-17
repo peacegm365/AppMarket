@@ -402,10 +402,12 @@ fun AppDetailScreen(
                                 .size(32.dp)
                                 .clip(RoundedCornerShape(100.dp))
                                 .clickable {
-                                    // LSPosed 模块的「主页」指向 LSPosed 官方模块页（modules.lsposed.org），
-                                    // 不是 GitHub 仓库 —— GitHub 入口在「信息」页里已经有了
-                                    val repoUrl = "https://modules.lsposed.org/module/" + current.app.packageName
-                                    val url = if (current.app.packageName.isNotBlank()) repoUrl else current.homepageUrl.ifBlank { current.app.openLink }
+                                    // GitHub 来源：直接打开仓库页；LSPosed 模块：指向 LSPosed 官方模块页
+                                    val url = if (current.app.source == AppSource.GITHUB) {
+                                        current.app.openLink.ifBlank { current.homepageUrl }
+                                    } else {
+                                        "https://modules.lsposed.org/module/" + current.app.packageName
+                                    }
                                     if (url.isNotBlank()) runCatching { uriHandler.openUri(url) }
                                 },
                             contentAlignment = Alignment.Center,
@@ -614,14 +616,14 @@ private fun AppDetailContent(
     // LSPosed 模块详情：自述文件 / 版本 / 信息 三个页签
     var lspTab by rememberSaveable(current.app.appId) { mutableIntStateOf(0) }
     var readmeDocUrl by rememberSaveable(current.app.appId) { mutableStateOf<String?>(null) }
-    val onOpenReadmeLink: (String) -> Unit = remember {
-        { url ->
-            val lower = url.lowercase()
-            // .md/.markdown/.txt：应用内打开；其它一律交给系统浏览器
-            if (lower.endsWith(".md") || lower.endsWith(".markdown") || lower.endsWith(".txt")) {
-                readmeDocUrl = url
+    val onOpenReadmeLink: (String) -> Unit = remember(current.app.openLink) {
+        { link ->
+            // 仓库内的 .md 一律转成 raw 地址，在当前页内部渲染，不跳浏览器
+            val internal = resolveReadmeInternalUrl(current.app.openLink, link)
+            if (internal != null) {
+                readmeDocUrl = internal
             } else {
-                runCatching { uriHandler.openUri(url) }
+                runCatching { uriHandler.openUri(link) }
             }
         }
     }
@@ -1258,14 +1260,16 @@ private fun PreviewAndIntroductionSection(
 
         if (introduction.isNotBlank()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SmallTitle(
-                    text = if (current.app.source in com.app.market.domain.model.market.AppSource.RepositorySources) {
-                        "\u6a21\u5757\u4ecb\u7ecd"
-                    } else {
-                        stringResource(Res.string.introduction)
-                    },
-                    insideMargin = PaddingValues(horizontal = 28.dp, vertical = 0.dp),
-                )
+                if (current.app.source != com.app.market.domain.model.market.AppSource.GITHUB) {
+                    SmallTitle(
+                        text = if (current.app.source in com.app.market.domain.model.market.AppSource.RepositorySources) {
+                            "\u6a21\u5757\u4ecb\u7ecd"
+                        } else {
+                            stringResource(Res.string.introduction)
+                        },
+                        insideMargin = PaddingValues(horizontal = 28.dp, vertical = 0.dp),
+                    )
+                }
                 if (showFullIntroduction) {
                     // LSPosed 模块：README 本来就是 Markdown（仓库给的是渲染好的 HTML），
                     // 按标题/列表/代码块的结构渲染，而不是拍平成一大段纯文本。
@@ -2218,6 +2222,36 @@ private fun LsposedModuleTabRow(
 }
 
 
+
+
+/**
+ * README 里的链接 → 可在应用内渲染的 raw 文本地址。
+ * 相对路径按当前仓库 main 分支补全；github.com/.../blob/... 转 raw.githubusercontent.com；
+ * 其它外部链接返回 null（交给系统浏览器）。
+ */
+private fun resolveReadmeInternalUrl(pageUrl: String, link: String): String? {
+    if (link.isBlank()) return null
+    val isDoc = Regex("\\.(md|markdown|txt)(#.*)?$", RegexOption.IGNORE_CASE).containsMatchIn(link)
+    if (link.startsWith("http://", true) || link.startsWith("https://", true)) {
+        if (!isDoc) return null
+        if (link.contains("github.com/") && link.contains("/blob/")) {
+            return link.replace("https://github.com/", "https://raw.githubusercontent.com/")
+                .replace("/blob/", "/")
+        }
+        return link
+    }
+    if (!isDoc) return null
+    // 相对路径：发到当前仓库
+    val repo = pageUrl.removeSuffix("/").removeSuffix(".git")
+    if (repo.isBlank()) return null
+    val branch = "main"
+    val relative = link.removePrefix("./").removePrefix("/")
+    if (repo.contains("github.com/")) {
+        val rawRepo = repo.replace("https://github.com/", "https://raw.githubusercontent.com/")
+        return "$rawRepo/$branch/$relative"
+    }
+    return "$repo/blob/$branch/$relative"
+}
 
 /** 详情页的轻量提示卡：加载失败时给一条可点的重试入口。 */
 @Composable

@@ -350,7 +350,7 @@ fun SettingsCategoryScreen(
                                 .collectAsStateWithLifecycle()
                             SwitchPreference(
                                 title = "包含预览版更新",
-                                summary = "GitHub / GitLab / LSPosed 来源把 prerelease、beta、rc 版本也算作新版本",
+                                summary = "GitHub / LSPosed 来源把 prerelease、beta、rc 版本也算作新版本",
                                 checked = includePrerelease,
                                 onCheckedChange = updatesViewModel::setIncludePrereleaseUpdates,
                             )

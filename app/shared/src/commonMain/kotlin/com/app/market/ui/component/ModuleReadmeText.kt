@@ -46,7 +46,8 @@ fun ModuleReadmeText(
 ) {
     val blocks = remember(html) { parseReadmeBlocks(html) }
     if (blocks.isEmpty()) return
-    val linkColor = MiuixTheme.colorScheme.primary
+    // 链接不染蓝：跟正文同色，只在点击时内部打开 .md
+    val linkColor = MiuixTheme.colorScheme.onSurface
     val codeSurface = MiuixTheme.colorScheme.surfaceContainerHigh
     val borderColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
     val bodyStyle = MiuixTheme.textStyles.body2.copy(lineHeight = 22.sp)

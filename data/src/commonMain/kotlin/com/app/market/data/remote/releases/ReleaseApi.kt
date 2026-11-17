@@ -224,16 +224,15 @@ internal class ReleaseApi(
         releasesCache[cacheKey]?.takeIf { it.isNotEmpty() }?.let { return it }
         val project = if (ref.source == AppSource.GITHUB) "$GITHUB_API/repos/${ref.path}"
         else "https://gitlab.com/api/v4/projects/${ref.path.encodeURLParameter()}"
-        var array: JsonArray? = null
-        repeat(2) { attempt ->
-            array = get("$project/releases") {
+        var entries: JsonArray? = null
+        for (attempt in 0..1) {
+            entries = get("$project/releases") {
                 parameter("per_page", 100); parameter("page", 1)
             } as? JsonArray
-            if (array != null) return@repeat
+            if (entries != null) break
             if (attempt == 0) kotlinx.coroutines.delay(600)
         }
-        val entries = array ?: return emptyList()
-        val parsed = entries.mapNotNull { entry ->
+        val parsed = (entries ?: return emptyList()).mapNotNull { entry ->
             val assets = if (ref.source == AppSource.GITHUB) githubAssets(entry) else gitlabAssets(entry)
             if (assets.isEmpty()) return@mapNotNull null
             RepositoryRelease(

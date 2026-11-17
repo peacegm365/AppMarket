@@ -41,7 +41,7 @@ internal class ReleaseSourceRepository(
 ) {
     private data class Resolved(val detail: AppDetail, val asset: ReleaseAsset, val fetchedAt: Long)
     private val mutex = Mutex()
-    private val cache = mutableMapOf<ReleaseRepositoryRef, Resolved>()
+    private val cache = mutableMapOf<String, Resolved>()
     private val refsById = mutableMapOf<Pair<AppSource, Long>, ReleaseRepositoryRef>()
 
     suspend fun search(source: AppSource, keyword: String, page: Int): SearchPage {
@@ -158,12 +158,14 @@ internal class ReleaseSourceRepository(
         hit: ReleaseSearchHit? = null,
     ): Resolved? {
         val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
-        val cached = mutex.withLock { cache[ref] }
-        if (!refresh && cached != null && now - cached.fetchedAt < 5 * 60_000 &&
-            (expectedPackage == null || expectedPackage == cached.detail.app.packageName)) return cached
+        // 开关状态参与缓存键：切「包含预览版更新」后不用等 5 分钟缓存过期
         val includePrereleases = runCatching {
             preferences.read(com.app.market.data.local.preferences.UpdatePreferenceKeys.IncludePrereleaseUpdates)
         }.getOrDefault(false)
+        val cacheKey = ref.link + "#" + includePrereleases
+        val cached = mutex.withLock { cache[cacheKey] }
+        if (!refresh && cached != null && now - cached.fetchedAt < 5 * 60_000 &&
+            (expectedPackage == null || expectedPackage == cached.detail.app.packageName)) return cached
         val release = api.latest(ref, includePrereleases, hit) ?: return null
         var firstFailure: Exception? = null
         for (asset in preferredReleaseAssets(release.assets, cpuArchitecture)) {
@@ -189,7 +191,7 @@ internal class ReleaseSourceRepository(
             )
             val resolved = Resolved(detail, asset, now)
             mutex.withLock {
-                cache[ref] = resolved
+                cache[cacheKey] = resolved
                 refsById[ref.source to app.appId] = ref
             }
             return resolved
