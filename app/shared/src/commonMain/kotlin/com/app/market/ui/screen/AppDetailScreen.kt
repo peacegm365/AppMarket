@@ -350,31 +350,39 @@ fun AppDetailScreen(
             }
         }
     }
+    // 未翻译 / 翻译中 / 已翻译：图标下一行小字
+    val translationLabel = when {
+        translation.loading -> "翻译中"
+        translationActive -> "已翻译"
+        else -> "翻译"
+    }
     val translationButton: @Composable () -> Unit = {
-        Box(
+        Column(
             modifier = Modifier
                 .padding(start = 8.dp)
-                .size(32.dp)
-                .clip(RoundedCornerShape(100.dp))
-                .clickable { toggleTranslation() },
-            contentAlignment = Alignment.Center,
+                .clip(RoundedCornerShape(10.dp))
+                .clickable { toggleTranslation() }
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (translation.loading) {
-                Text(
-                    text = "…",
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.primary,
-                )
-            } else {
-                Icon(
-                    imageVector = translateIconVector(
-                        if (translationActive) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                    ),
-                    contentDescription = if (translationActive) "显示原文" else "翻译",
-                    tint = Color.Unspecified,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
+            val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
+            val iconWhite = if (darkTheme) Color.White else MiuixTheme.colorScheme.onSurface
+            Icon(
+                imageVector = remember(darkTheme, iconWhite) { translateIconVector(iconWhite) },
+                contentDescription = translationLabel,
+                tint = Color.Unspecified,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = translationLabel,
+                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 9.sp, lineHeight = 10.sp),
+                color = if (translationActive) {
+                    MiuixTheme.colorScheme.primary
+                } else {
+                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                },
+                maxLines = 1,
+            )
         }
     }
     val savedText = stringResource(Res.string.image_saved)

@@ -26,6 +26,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
@@ -130,16 +131,22 @@ internal class TranslationRepositoryImpl(
         val content = text.trim()
         if (content.isEmpty()) return ""
         val engine = _provider.value
-        val chunks = chunk(content, MAX_CHUNK_CHARS)
+        // 按段落逐段翻译：整篇丢给接口时，长文本经常只回来一部分译文（后面的段落原样返回）
         val parts = mutableListOf<String>()
-        for (chunkText in chunks) {
-            parts += when (engine) {
-                TranslationProvider.GOOGLE -> google(chunkText)
-                TranslationProvider.MICROSOFT -> microsoft(chunkText)
-                TranslationProvider.AI -> ai(chunkText)
+        for (chunkText in chunk(content, MAX_CHUNK_CHARS)) {
+            val translated = runCatching {
+                when (engine) {
+                    TranslationProvider.GOOGLE -> google(chunkText)
+                    TranslationProvider.MICROSOFT -> microsoft(chunkText)
+                    TranslationProvider.AI -> ai(chunkText)
+                }
+            }.getOrElse { error ->
+                // 第一段就失败：把原因抛给界面；后续段失败则保留原文继续
+                if (parts.isEmpty()) error else chunkText
             }
+            if (translated.isNotBlank()) parts += translated
         }
-        return parts.joinToString("\n").trim()
+        return parts.joinToString("\n\n").trim()
     }
 
     private suspend fun google(text: String): String {
@@ -150,7 +157,8 @@ internal class TranslationRepositoryImpl(
             ?: error("Google翻译返回异常：" + body.take(120))
         val out = buildString {
             segments.forEach { seg ->
-                runCatching { append(seg.jsonArray[0].jsonPrimitive.content) }
+                // 有些分段是 [null, ""]（无可译内容）：用 contentOrNull 跳过而不是抛异常
+                seg.jsonArray.firstOrNull()?.jsonPrimitive?.contentOrNull?.let(::append)
             }
         }
         return out.trim().ifBlank { error("Google翻译没有返回内容") }
@@ -239,27 +247,40 @@ internal class TranslationRepositoryImpl(
     }
 
     /** 按段落切块，尽量不把一段话劈开。 */
+    /** 按空行切段，再把段落打包到 [limit] 以内：每段都单独发，避免长文本只翻一部分。 */
     private fun chunk(text: String, limit: Int): List<String> {
-        if (text.length <= limit) return listOf(text)
+        if (text.isBlank()) return emptyList()
         val out = mutableListOf<String>()
-        var start = 0
-        while (start < text.length) {
-            var end = minOf(start + limit, text.length)
-            if (end < text.length) {
-                val nl = text.lastIndexOf('\n', end)
-                if (nl > start + limit / 2) end = nl
+        val buffer = StringBuilder()
+        fun flush() {
+            if (buffer.isNotEmpty()) {
+                out += buffer.toString()
+                buffer.clear()
             }
-            out += text.substring(start, end)
-            start = end
         }
-        return out
+        text.split(Regex("\n{2,}")).forEach { paragraph ->
+            if (paragraph.isBlank()) return@forEach
+            val piece = paragraph.trim()
+            if (buffer.length + piece.length + 2 > limit) flush()
+            if (piece.length > limit) {
+                piece.chunked(limit).forEach { part ->
+                    if (buffer.isNotEmpty()) flush()
+                    out += part
+                }
+            } else {
+                if (buffer.isNotEmpty()) buffer.append("\n\n")
+                buffer.append(piece)
+            }
+        }
+        flush()
+        return out.ifEmpty { listOf(text) }
     }
 
     private companion object {
         const val GOOGLE_TARGET = "zh-CN"
         const val MS_TARGET = "zh-Hans"
         const val DEFAULT_AI_MODEL = "gpt-4o-mini"
-        const val MAX_CHUNK_CHARS = 3000
+        const val MAX_CHUNK_CHARS = 1200
         const val DEFAULT_PROMPT =
             "你是专业的软件介绍翻译引擎。把用户给出的内容翻译成简体中文，保留 Markdown 结构、代码块和链接地址，不要解释、不要添加任何前后缀。"
 
