@@ -125,6 +125,7 @@ import com.app.market.resources.download
 import com.app.market.domain.repository.TranslationRepository
 import com.app.market.ui.component.TranslateIconVector
 import com.app.market.ui.util.detailTranslationSource
+import com.app.market.ui.util.htmlToPlainText
 import com.app.market.resources.Res
 import com.app.market.resources.age_rating
 import com.app.market.resources.app_detail
