@@ -368,7 +368,10 @@ fun AppDetailScreen(
             } else {
                 val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
                 val iconWhite = if (darkTheme) Color.White else MiuixTheme.colorScheme.onSurface
-                val icon = remember(darkTheme, iconWhite) { translateIconVector(iconWhite) }
+                // 翻译状态决定前后图层：未翻译 A 压中，翻译后中压 A
+                val icon = remember(darkTheme, iconWhite, translationActive) {
+                    translateIconVector(iconWhite, translationActive)
+                }
                 Icon(
                     imageVector = icon,
                     contentDescription = if (translationActive) "显示原文" else "翻译",
