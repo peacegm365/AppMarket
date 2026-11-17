@@ -387,6 +387,7 @@ private fun GitHubRepoRow(
         app.openLink.substringAfter("github.com/").ifBlank { app.packageName }
     }
     val stars = remember(app.downloadCount) { formatRepoStars(app.downloadCount) }
+    val downloading = downloadState != null
     Card(
         modifier = modifier.fillMaxWidth(),
         onClick = onOpenDetail,
@@ -394,62 +395,77 @@ private fun GitHubRepoRow(
         showIndication = true,
         insideMargin = PaddingValues(all = 14.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AppIcon(
-                    url = app.icon,
-                    contentDescription = repoPath,
-                    size = 40.dp,
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppIcon(
+                url = app.icon,
+                contentDescription = repoPath,
+                size = 44.dp,
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = repoPath,
+                    style = MiuixTheme.textStyles.headline1,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MiuixTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (app.summaryText.isNotBlank()) {
                     Text(
-                        text = repoPath,
-                        style = MiuixTheme.textStyles.headline1,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MiuixTheme.colorScheme.primary,
-                        maxLines = 1,
+                        text = app.summaryText,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (app.summaryText.isNotBlank()) {
-                        Text(
-                            text = app.summaryText,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = MiuixIcons.Favorites,
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        text = stars,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    if (app.releaseTimeText.isNotBlank()) {
+                        Spacer(Modifier.width(10.dp))
                         Icon(
-                            imageVector = MiuixIcons.Favorites,
+                            imageVector = MiuixIcons.Recent,
                             contentDescription = null,
                             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.size(14.dp),
                         )
                         Spacer(Modifier.width(3.dp))
                         Text(
-                            text = stars,
+                            text = app.releaseTimeText,
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
-                        if (app.releaseTimeText.isNotBlank()) {
-                            Spacer(Modifier.width(10.dp))
-                            Icon(
-                                imageVector = MiuixIcons.Recent,
-                                contentDescription = null,
-                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Spacer(Modifier.width(3.dp))
-                            Text(
-                                text = app.releaseTimeText,
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                        }
                     }
                 }
             }
+            Text(
+                text = if (downloading) "取消" else "下载",
+                style = MiuixTheme.textStyles.body2,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MiuixTheme.colorScheme.primaryContainer)
+                    .clickable(interactionSource = null, indication = null) {
+                        if (downloading) onCancel(app.packageName) else onAction()
+                    }
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            )
         }
     }
 }
