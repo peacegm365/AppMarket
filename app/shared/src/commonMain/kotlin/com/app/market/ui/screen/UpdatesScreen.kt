@@ -84,6 +84,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -1010,9 +1011,11 @@ private fun AppListPermissionRequiredState(
 }
 
 /**
- * 单层反色文字：蓝块（[fillEndPx] = 蓝块右边缘相对本文字左沿的像素）盖过文字一半以上时
- * 整行用 [fillColor]（白），否则用 [baseColor]（常规字色）。只有一层 Text，不做叠加贴图。
+ * 逐像素反色文字：用水平渐变当字色（硬边界，没有过渡），
+ * 蓝块盖到的部分（[fillEndPx] 左侧）画 [fillColor]（白），其余部分画 [baseColor]（常规字色）。
+ * 全程只有一层 Text，不叠加第二份文字。
  */
+@OptIn(ExperimentalTextApi::class)
 @Composable
 private fun ToneText(
     text: String,
@@ -1023,11 +1026,22 @@ private fun ToneText(
     modifier: Modifier = Modifier,
 ) {
     var textWidthPx by remember { mutableStateOf(0f) }
-    val covered = textWidthPx > 0f && fillEndPx >= textWidthPx / 2f
+    val fraction = if (textWidthPx > 0f) (fillEndPx / textWidthPx).coerceIn(0f, 1f) else 0f
+    val styled = when {
+        fraction <= 0f -> style.copy(color = baseColor)
+        fraction >= 1f -> style.copy(color = fillColor)
+        else -> style.copy(
+            brush = Brush.horizontalGradient(
+                0f to fillColor,
+                fraction to fillColor,
+                fraction to baseColor,
+                1f to baseColor,
+            ),
+        )
+    }
     Text(
         text = text,
-        color = if (covered) fillColor else baseColor,
-        style = style,
+        style = styled,
         maxLines = 1,
         modifier = modifier,
         onTextLayout = { textWidthPx = it.size.width.toFloat() },
