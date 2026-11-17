@@ -9,34 +9,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color as ComposeColor
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -102,17 +75,7 @@ class MainActivity : ComponentActivity(), KoinComponent {
             val downloadsRequest by externalDownloadsRequest.collectAsState()
             val preferencesReady by updatePreferences.initialized.collectAsState()
             val themePreferencesReady by themePreferences.initialized.collectAsState()
-            val ready = preferencesReady && themePreferencesReady
-            // 自绘首屏：系统 splash 只给底色，图标在这里画（避免各家 ROM 把 adaptive icon 拉成方块）
-            var showSplash by remember { mutableStateOf(true) }
-            LaunchedEffect(ready) {
-                if (ready) {
-                    delay(220)
-                    showSplash = false
-                }
-            }
-            Box(Modifier.fillMaxSize()) {
-            if (ready) {
+            if (preferencesReady && themePreferencesReady) {
                 App(
                     externalDetailLink = detailRequest?.link,
                     externalDetailQuery = detailRequest?.encodedQuery,
@@ -131,13 +94,6 @@ class MainActivity : ComponentActivity(), KoinComponent {
                     onExternalDownloadsConsumed = { externalDownloadsRequest.value = false },
                 )
                 SideEffect { contentReady = true }
-            }
-            AnimatedVisibility(
-                visible = showSplash,
-                exit = fadeOut(animationSpec = tween(260)),
-            ) {
-                SplashFirstFrame(dark = darkMode)
-            }
             }
         }
     }
@@ -217,50 +173,6 @@ class MainActivity : ComponentActivity(), KoinComponent {
                     value.any { it == '.' } &&
                     value.all { it.isLetterOrDigit() || it == '_' || it == '.' }
         }
-}
-
-@androidx.compose.runtime.Composable
-private fun SplashFirstFrame(dark: Boolean) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(if (dark) ComposeColor(0xFF101014) else ComposeColor(0xFFF7F7F9)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            // 完整应用图标：渐变底 + 前景图形叠在一起，圆角裁切，和桌面图标一致
-            Box(
-                modifier = Modifier
-                    .size(96.dp)
-                    .clip(RoundedCornerShape(26.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_launcher_background),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                Image(
-                    painter = painterResource(R.drawable.ic_launcher_foreground),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            BasicText(
-                text = "AppMarket",
-                style = TextStyle(
-                    color = if (dark) ComposeColor(0xFFE8E8EC) else ComposeColor(0xFF1B1B1F),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-            )
-        }
-    }
 }
 
 private data class ExternalDetailRequest(
