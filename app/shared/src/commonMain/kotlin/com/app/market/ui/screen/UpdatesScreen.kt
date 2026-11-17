@@ -71,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -350,7 +351,15 @@ Box(Modifier.fillMaxWidth()) {
                         animationSpec = tween(durationMillis = 400, easing = EaseInOutCubic),
                     )
                     val titleColor = if (filling) Color.White else MiuixTheme.colorScheme.onSurface
-                    val subColor = if (filling) Color.White.copy(alpha = 0.85f) else MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    val subColor = if (filling) Color.White else MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    // 检查中蓝底只从左侧铺到进度位置，右侧（「全部更新」及其下方总大小）仍在白底上，
+                    // 所以这里不用「白字」这种固定色，而是差值混合（Difference）：白字叠在什么底色上
+                    // 就显示那个底色的反色，白底变黑字、蓝底变亮字，两段都能看清。
+                    val reverseModifier = if (filling) {
+                        Modifier.graphicsLayer { blendMode = BlendMode.Difference }
+                    } else {
+                        Modifier
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -370,6 +379,7 @@ Box(Modifier.fillMaxWidth()) {
                                     Text(
                                         text = titleText,
                                         color = titleColor,
+                                        modifier = reverseModifier,
                                         fontSize = 22.sp,
                                         fontWeight = FontWeight.Medium,
                                         lineHeight = 26.sp,
@@ -399,7 +409,7 @@ Box(Modifier.fillMaxWidth()) {
                                     text = formatSize(totalUpdateSize),
                                     color = subColor,
                                     style = MiuixTheme.textStyles.body2.copy(lineHeight = 14.sp),
-                                    modifier = Modifier.padding(top = 6.dp),
+                                    modifier = Modifier.padding(top = 6.dp).then(reverseModifier),
                                 )
                             }
                         }

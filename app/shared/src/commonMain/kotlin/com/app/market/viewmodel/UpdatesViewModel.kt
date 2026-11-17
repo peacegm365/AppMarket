@@ -326,6 +326,8 @@ class UpdatesViewModel(
         // MainScreen 里 addObserver 会立刻补发一次 ON_START，加上首次注册的手动补触发，
         // 冷启动时这里会被调两次；不加防抖就会把刚发起的检查再取消重来一遍。
         if (foregroundHandling) return
+        // 当前已经有一轮检查在跑（冷启动时 ON_START 会来两次），不要打断重来
+        if (checkJob?.isActive == true) return
         foregroundHandling = true
         startInitialCheck()
         foregroundJob = viewModelScope.launch {
@@ -378,22 +380,26 @@ class UpdatesViewModel(
             // 第一步：先把磁盘缓存原样铺到列表上（纯 JSON 解析，毫秒级），保证打开更新页第一眼就是列表，
             // 而不是居中的检查进度圈。
             val raw = runCatchingCancellable { sources.loadRawCachedUpdates() }.getOrDefault(emptyList())
+            if (raw.isEmpty()) return@launch
             val orderedRaw = orderByPriority(raw)
-            if (orderedRaw.isNotEmpty()) {
-                _raw.update { current ->
-                    if (current.all.isNotEmpty()) current
-                    else current.copy(loading = false, checkFailed = false, all = orderedRaw)
-                }
-            }
-            // 第二步：再与本地已安装版本对账（要扫描包列表，慢一些），移除已追平/已卸载的条目。
-            val reconciled = runCatchingCancellable { sources.loadReconciledCachedUpdates() }
-                .getOrDefault(raw)
-            if (reconciled.isEmpty() && orderedRaw.isNotEmpty()) return@launch
-            val orderedReconciled = orderByPriority(reconciled)
             _raw.update { current ->
-                // 只有在列表还没被本轮检查结果改写时才用对账结果覆盖
-                if (current.all != orderedRaw && current.all.isNotEmpty()) current
-                else current.copy(loading = false, checkFailed = false, all = orderedReconciled)
+                if (current.all.isNotEmpty()) current
+                else current.copy(loading = false, checkFailed = false, all = orderedRaw)
+            }
+            // 第二步：与本地已安装版本对账（要扫描包列表，可能要一两秒），
+            // 单独开一个协程跑，不占着 cacheLoadJob —— 否则联网检查要等对账完才开始，
+            // 卡片顶部的进度条就会迟迟不出现。
+            viewModelScope.launch {
+                val reconciled = runCatchingCancellable { sources.loadReconciledCachedUpdates() }
+                    .getOrDefault(raw)
+                // 数量没变就没必要覆盖（避免一次无意义的列表重排/闪烁）
+                if (reconciled.size == raw.size) return@launch
+                val orderedReconciled = orderByPriority(reconciled)
+                _raw.update { current ->
+                    // 只有在列表还没被本轮检查结果改写时才用对账结果覆盖
+                    if (current.all != orderedRaw && current.all.isNotEmpty()) current
+                    else current.copy(all = orderedReconciled)
+                }
             }
         }
     }
