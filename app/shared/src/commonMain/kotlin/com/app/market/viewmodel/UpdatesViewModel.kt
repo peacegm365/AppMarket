@@ -576,12 +576,10 @@ class UpdatesViewModel(
                         ),
                     )
                 }
-                // 新结果一条都没有时，绝不用空列表覆盖已有缓存
-                val finalList = if (orderedUpdates.isEmpty() && listBeforeCheck.isNotEmpty()) {
-                    listBeforeCheck
-                } else {
-                    orderedUpdates
-                }
+                // 只要有来源完整跑完，就以它的结果为准 —— 即使结果为空也照此覆盖：
+                // 来源把某个更新撤下后，缓存里那条「幽灵更新」必须跟着消失（否则点更新只会报错）。
+                // 只有「一个来源都没跑成」时才沿用检查前的列表。
+                val finalList = orderedUpdates
                 _raw.update {
                     it.copy(
                         loading = false,
@@ -590,8 +588,10 @@ class UpdatesViewModel(
                         all = finalList,
                     )
                 }
-                // 结果落盘：下次进入应用直接展示这份结果（见 startInitialCheck）
-                if (finalList.isNotEmpty()) {
+                // 结果落盘：下次进入应用直接展示这份结果（见 startInitialCheck）。
+                // 有来源成功就跑（空列表也要写，等于把失效的旧缓存清掉）；
+                // 全失败时既不覆盖列表也不覆盖缓存。
+                if (refreshedSources.isNotEmpty() || finalList.isNotEmpty()) {
                     runCatchingCancellable { prefs.saveCachedUpdates(finalList) }
                 }
                 // 有来源因超时被跳过：提示用户（不阻断其他来源的检查结果）
@@ -636,7 +636,12 @@ class UpdatesViewModel(
                     sources.downloadUpdateMeta(app.source, app)
                 }
                     .onSuccess { downloads.start(it) }
-                    .onFailure { uiPlatform.showToast(it.message ?: "Download failed") }
+                    .onFailure { error ->
+                        uiPlatform.showToast(error.message ?: "Download failed")
+                        // 来源已经把这条更新撤下了（安装包拉不到）：直接从列表 + 磁盘缓存里摘掉，
+                        // 否则它永远留在更新页，点一次报一次错，用户也没法删。
+                        viewModelScope.launch { dropStaleUpdate(app) }
+                    }
             } finally {
                 pendingDownloads.remove(app.packageName)
             }
@@ -789,6 +794,20 @@ class UpdatesViewModel(
 
     fun installDownloaded(packageName: String) = downloads.install(packageName)
     fun cancelDownload(packageName: String) = downloads.cancel(packageName)
+
+    /** 拉不到安装包的条目：从当前列表和磁盘缓存里剔除，避免「点了报错又删不掉」。 */
+    private suspend fun dropStaleUpdate(app: MarketAppInfo) {
+        val before = _raw.value.all
+        val remaining = before.filterNot {
+            it.packageName == app.packageName && it.versionCode == app.versionCode
+        }
+        if (remaining.size == before.size) return
+        _raw.update { current -> current.copy(all = remaining) }
+        runCatchingCancellable { prefs.saveCachedUpdates(remaining) }
+        latestPerSourceResults = latestPerSourceResults.mapValues { (_, list) ->
+            list.filterNot { it.packageName == app.packageName && it.versionCode == app.versionCode }
+        }
+    }
 
     fun ignoreOnce(app: MarketAppInfo) = persist { prefs.ignoreOnce(app) }
     fun ignorePermanently(app: MarketAppInfo) = persist { prefs.ignorePermanently(app) }
