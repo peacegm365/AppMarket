@@ -1023,11 +1023,11 @@ private fun AppListPermissionRequiredState(
 }
 
 /**
- * 逐像素反色文字：先按常规色画一遍，再把「被蓝块盖住的那段宽度」重新裁剪出来，
- * 用 SrcIn 蒙版把字形染成纯白（只有字形的像素变白，背景不变）。
- * 没有渐变、没有插值，所以不会出现淡灰/浅灰过渡。
+ * 逐像素反色文字：常规色把整句画出来，再用同一句白字「只画被蓝块盖住的那一段宽度」
+ * （裁剪是硬边界，颜色就是纯 White，不经任何混合、渐变、蒙版插值）。
  *
- * 被盖住多少像素 = 蓝块右缘的窗口 x - 这段文字自己的窗口 x，两边都是实测值。
+ * 两层是同一个字符串、同一套排版，位置完全重合，所以不会错位也不会变虚。
+ * 被盖住多少像素 = 蓝块右缘的窗口 x - 这段文字自己的窗口 x。
  */
 @Composable
 private fun ToneText(
@@ -1040,29 +1040,23 @@ private fun ToneText(
     modifier: Modifier = Modifier,
 ) {
     var selfX by remember { mutableStateOf(0f) }
-    BasicText(
-        text = text,
-        style = style.copy(color = baseColor),
-        maxLines = 1,
-        modifier = modifier
-            .onGloballyPositioned { selfX = it.localToWindow(Offset.Zero).x }
-            .drawWithContent {
-                val content = this
-                drawContent()
-                if (!active) return@drawWithContent
-                val right = (barEndX - selfX).coerceIn(0f, size.width)
-                if (right <= 0f) return@drawWithContent
-                clipRect(0f, 0f, right, size.height) {
-                    drawIntoCanvas { it.saveLayer(Rect(0f, 0f, right, size.height), Paint()) }
-                    content.drawContent()
-                    drawRect(
-                        color = fillColor,
-                        topLeft = Offset.Zero,
-                        size = Size(right, size.height),
-                        blendMode = BlendMode.SrcIn,
-                    )
-                    drawIntoCanvas { it.restore() }
-                }
-            },
-    )
+    Box(modifier = modifier.onGloballyPositioned { selfX = it.localToWindow(Offset.Zero).x }) {
+        BasicText(text = text, style = style.copy(color = baseColor), maxLines = 1)
+        val right = barEndX - selfX
+        if (active && right > 0f) {
+            BasicText(
+                text = text,
+                style = style.copy(color = fillColor),
+                maxLines = 1,
+                modifier = Modifier.drawWithContent {
+                    val content = this
+                    if (right >= size.width) {
+                        drawContent()
+                    } else {
+                        clipRect(0f, 0f, right, size.height) { content.drawContent() }
+                    }
+                },
+            )
+        }
+    }
 }

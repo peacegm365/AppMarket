@@ -350,22 +350,16 @@ class UpdatesViewModel(
     }
 
     /**
-     * 应用退到后台：直接取消本轮检查。
+     * 应用退到后台：检查继续跑，不暂停、不取消。
      *
-     * 后台时协程/计时会被系统冻结，返回前台才恢复，withTimeoutOrNull 会把这段冻结时间
-     * 算进超时，结果就是“一回到应用就弹某某来源超时”。取消掉本轮、回前台重新拉，
-     * 既不会误报超时，也不会留下半截进度。
+     * 只撤掉「等缓存就绪再决定要不要联网」这道调度，检查本身（checkJob）保留：
+     * 回到前台时 onEnterForeground 看到 checkJob 还活着就直接返回，不会重头再拉一遍，
+     * 进度自然从当前位置接着走。
      */
     fun suspendCheck() {
-        // 还没走到「决定是否联网」的那一步就先切后台：直接干掉它，别在后台偷偷发起检查
         foregroundJob?.cancel()
         foregroundJob = null
         foregroundHandling = false
-        checkJob?.cancel()
-        checkJob = null
-        _skippedSources.value = emptyList()
-        // 只暂停：进度（checkDone / checkTotal）原样保留，回前台从当前位置接着走
-        _raw.update { it.copy(loading = false) }
     }
 
     /**
