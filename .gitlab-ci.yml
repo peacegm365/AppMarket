@@ -8,21 +8,30 @@ stages:
 build-android:
   stage: build
   image: eclipse-temurin:21-jdk
+  # 超时保护：缓存命中时正常 5~7 分钟，冷启动 13 分钟左右
+  timeout: 40m
   variables:
     ANDROID_SDK_ROOT: "$CI_PROJECT_DIR/.android-sdk"
     ANDROID_HOME: "$CI_PROJECT_DIR/.android-sdk"
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-home"
+    GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
   before_script:
+    # SDK 目录被 cache 命中时跳过下载安装（这一步原本要 3~5 分钟）
     - |
       set -e
-      apt-get update -qq
-      apt-get install -y -qq --no-install-recommends wget unzip git
-      mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
-      wget -q https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -O /tmp/cmdline-tools.zip
-      unzip -q /tmp/cmdline-tools.zip -d "$ANDROID_SDK_ROOT/cmdline-tools"
-      mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
-      yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-      "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+      SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+      if [ ! -x "$SDKMANAGER" ]; then
+        apt-get update -qq
+        apt-get install -y -qq --no-install-recommends wget unzip git
+        mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+        wget -q https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -O /tmp/cmdline-tools.zip
+        unzip -q /tmp/cmdline-tools.zip -d "$ANDROID_SDK_ROOT/cmdline-tools"
+        mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+        yes | "$SDKMANAGER" --licenses > /dev/null || true
+        "$SDKMANAGER" "platform-tools" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+      else
+        echo "Android SDK 命中缓存，跳过安装"
+      fi
   script:
     - chmod +x gradlew
     - |
@@ -32,10 +41,10 @@ build-android:
         export KEYSTORE_PASS="$KEY_STORE_PASSWORD"
         export KEY_ALIAS="$ALIAS"
         export KEY_PASSWORD="$KEY_PASSWORD"
-        ./gradlew :app:android:assembleRelease --no-daemon --max-workers=2 --stacktrace
+        ./gradlew :app:android:assembleRelease --no-daemon --max-workers=4 --build-cache --console=plain
       else
         echo "未配置 SIGNING_KEY，改为 debug 构建（仅验证编译）"
-        ./gradlew :app:android:assembleDebug --no-daemon --max-workers=2 --stacktrace
+        ./gradlew :app:android:assembleDebug --no-daemon --max-workers=4 --build-cache --console=plain
       fi
     # 产物收敛到 out/ 并给个短名字，避免下载的压缩包里是长路径
     - mkdir -p out
@@ -46,11 +55,17 @@ build-android:
       - out/*.apk
     expire_in: 1 week
   cache:
-    key: gradle-$CI_COMMIT_REF_SLUG
+    # key 固定（不按 ref 分），main 分支每次都能复用同一份 Gradle 缓存与 SDK
+    key: android-$CI_DEFAULT_BRANCH
     paths:
       - .gradle
       - .gradle-home/caches
       - .gradle-home/wrapper
+      - .android-sdk
+    policy: pull-push
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "web"
 
 # 把 website/ 发布到 GitLab Pages
 pages:
