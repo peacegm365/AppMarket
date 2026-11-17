@@ -387,7 +387,6 @@ private fun GitHubRepoRow(
         app.openLink.substringAfter("github.com/").ifBlank { app.packageName }
     }
     val stars = remember(app.downloadCount) { formatRepoStars(app.downloadCount) }
-    val downloading = downloadState != null
     Card(
         modifier = modifier.fillMaxWidth(),
         onClick = onOpenDetail,
@@ -450,22 +449,6 @@ private fun GitHubRepoRow(
                         }
                     }
                 }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = if (downloading) "取消" else "下载",
-                    style = MiuixTheme.textStyles.body2,
-                    fontWeight = FontWeight.Medium,
-                    color = MiuixTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MiuixTheme.colorScheme.primaryContainer)
-                        .clickable(interactionSource = null, indication = null) {
-                            if (downloading) onCancel(app.packageName) else onAction()
-                        }
-                        .padding(horizontal = 16.dp, vertical = 7.dp),
-                )
             }
         }
     }

@@ -175,9 +175,9 @@ class AppDetailViewModel(
         }
     }
 
-    /** LSPosed 模块：加载附件列表（一版多份 APK 时给用户选）。 */
+    /** 仓库类来源（LSPosed / GitHub）：加载附件与发布列表（一版多份 APK 时给用户选）。 */
     private fun loadModuleAssets(app: MarketAppInfo) {
-        if (app.source != com.app.market.domain.model.market.AppSource.LSPOSED) {
+        if (app.source !in com.app.market.domain.model.market.AppSource.RepositorySources) {
             _moduleAssets.value = emptyList()
             _moduleReleases.value = emptyList()
             _selectedAssetName.value = null
