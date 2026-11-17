@@ -28,7 +28,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.EaseInOutCubic
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -49,11 +48,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -149,7 +146,6 @@ import com.app.market.ui.util.appSourceBrandColor
 import com.app.market.ui.util.AppMarketBrandColor
 import com.app.market.ui.util.appDisplayName
 import com.app.market.ui.util.appMarketBrandBrush
-import com.app.market.ui.util.appSourceBrandColor
 import com.app.market.ui.util.appSourceLabel
 import com.app.market.ui.util.formatSize
 import com.app.market.ui.util.markdownToHtml
@@ -420,14 +416,14 @@ BoxWithConstraints(
                             )
                             // 更新总大小：常显在「全部更新」下方（原来挂在检查进度里，检查完会消失）
                             if (totalUpdateSize > 0L) {
+                                Spacer(Modifier.height(6.dp))
                                 ToneText(
                                     text = formatSize(totalUpdateSize),
                                     baseColor = normalSubColor,
                                     fillColor = onFillColor,
                                     barEndX = barEndX,
                                     active = checking,
-                                    style = MiuixTheme.textStyles.body2.copy(lineHeight = 14.sp),
-                                    modifier = Modifier.padding(top = 6.dp),
+                                    style = MiuixTheme.textStyles.body2.copy(lineHeight = 16.sp),
                                 )
                             }
                         }
