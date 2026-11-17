@@ -21,6 +21,7 @@ fun appSourceBrandColor(source: AppSource): Color = when (source) {
     AppSource.APPCHINA -> Color(0xFF00A0E9) // 应用汇蓝
     AppSource.TENCENT -> Color(0xFF00A4FF) // 应用宝蓝
     AppSource.BOX7723 -> Color(0xFF3EB575) // 7723 绿
+    AppSource.FDROID -> Color(0xFF1976D2) // F-Droid 蓝
     AppSource.GITHUB -> Color(0xFF24292F) // GitHub 墨黑
     AppSource.LSPOSED -> Color(0xFFD32F2F) // LSPosed 红
     AppSource.GITLAB -> Color(0xFFFC6D26) // GitLab 橙

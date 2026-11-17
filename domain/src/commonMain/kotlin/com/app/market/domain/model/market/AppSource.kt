@@ -185,6 +185,20 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
             supportsUpdates = false,
         ),
     ),
+    FDROID(
+        "fdroid",
+        SourceCapabilities(
+            supportsComments = false,
+            supportsSameDeveloperApps = false,
+            prefersOpenLinkLaunch = false,
+            reportsDeltaSize = false,
+            supportsTodayFeed = false,
+            todayFullCoverOverlay = false,
+            // 基于仓库索引（index-v2）做本地更新比对；仅推签名指纹兼容的条目
+            supportsUpdates = true,
+            supportsHistoricalVersions = true,
+        ),
+    ),
     GITHUB(
         "github",
         SourceCapabilities(
@@ -232,8 +246,9 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
     val DefaultCommentSource: AppSource? = null
 
     /**
-     * 附加来源：GitHub / GitLab 只作为「Release 下载 + 关联仓库更新检查」的能力存在，
-     * 不在来源设置里给用户选择（列表太长了），但运行时链路完全保留。
+     * 附加来源：GitHub / GitLab 这类只提供 Release 包的仓库源。
+     * 现在重新放回搜索/更新来源下拉（用户反馈要能直接搜 GitHub / GitLab），
+     * 这里仅用于「不算传统应用商店」的标记，不再用于隐藏。
      */
     val ExtraSources: Set<AppSource> = setOf(GITHUB, GITLAB)
 
@@ -249,9 +264,8 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
     fun effectiveCommentSource(preferred: AppSource?, app: AppSource): AppSource =
         preferred ?: if (app.capabilities.supportsComments) app else XIAOMI
 
-    /** 搜索来源下拉的可选项：全量来源（减去仅用于更新的 GitHub/GitLab 等额外来源）。 */
-    val SearchSourceOptions: List<AppSource> =
-        entries.filterNot { it in ExtraSources }
+    /** 搜索来源下拉的可选项：全量来源（含 GitHub / GitLab 这两个 Release 仓库源）。 */
+    val SearchSourceOptions: List<AppSource> = entries
     /** 更新来源下拉的可选项。 */
     val UpdateSourceOptions: List<AppSource> =
         entries.filter { it.capabilities.supportsUpdates }

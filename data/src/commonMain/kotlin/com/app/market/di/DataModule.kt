@@ -20,6 +20,7 @@ import com.app.market.data.remote.xiaomi.XiaomiApi
 import com.app.market.data.remote.xiaomi.XiaomiClient
 import com.app.market.data.remote.xiaomi.XiaomiHttpClient
 import com.app.market.data.repository.AnonymousAccountRepositoryImpl
+import com.app.market.data.repository.FdroidRepositoryImpl
 import com.app.market.data.repository.HonorRepositoryImpl
 import com.app.market.data.repository.HuaweiRepositoryImpl
 import com.app.market.data.repository.MarketLinkResolverImpl
@@ -32,6 +33,8 @@ import com.app.market.data.remote.appchina.AppchinaApi
 import com.app.market.data.remote.appchina.AppchinaApiConfig
 import com.app.market.data.remote.box7723.Box7723Api
 import com.app.market.data.remote.box7723.Box7723ApiConfig
+import com.app.market.data.remote.fdroid.FdroidApi
+import com.app.market.data.remote.fdroid.FdroidApiConfig
 import com.app.market.data.remote.kuaibao.KuaibaoApi
 import com.app.market.data.remote.kuaibao.KuaibaoApiConfig
 import com.app.market.data.remote.tencent.TencentApi
@@ -77,6 +80,7 @@ import com.app.market.domain.repository.ProfileRepository
 import com.app.market.domain.repository.ProxySettingsRepository
 import com.app.market.domain.repository.SamsungRepository
 import com.app.market.domain.repository.CoolapkRepository
+import com.app.market.domain.repository.FdroidRepository
 import com.app.market.domain.repository.GooglePlayRepository
 import com.app.market.domain.repository.TapTapRepository
 import com.app.market.domain.repository.SearchHistoryRepository
@@ -172,11 +176,32 @@ private val commonDataModule = module {
     single<GooglePlayRepository> {
         GooglePlayRepositoryImpl(api = get(), installedPackages = get())
     }
-    // 依赖 17 个仓库参数，超出 Koin singleOf 的构造器重载上限，手动展开注册
+    // F-Droid：索引缓存 + 仓库实例
+    single { FdroidApiConfig() }
+    singleOf(::FdroidApi)
+    singleOf(::FdroidRepositoryImpl) { bind<FdroidRepository>() }
+
+    // 依赖 18 个仓库参数，超出 Koin singleOf 的构造器重载上限，手动展开注册（具名参数以免同类型多实例错注）
     single<MarketSourceRepository> {
         MarketSourceRepositoryImpl(
-            get(), get(), get(), get(), get(), get(), get(), get(), get(),
-            get(), get(), get(), get(), get(), get(), get(), get(),
+            market = get(),
+            today = get(),
+            vivo = get(),
+            wandoujia = get(),
+            oppo = get(),
+            samsung = get(),
+            honor = get(),
+            huawei = get(),
+            tapTap = get(),
+            coolapk = get(),
+            google = get(),
+            kuaibao = get(),
+            appchina = get(),
+            tencent = get(),
+            box7723 = get(),
+            fdroid = get(),
+            releaseSource = get(),
+            lsposed = get(),
         )
     }
 

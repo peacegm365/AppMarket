@@ -12,6 +12,8 @@ import com.app.market.domain.model.market.AppSource
 object ProxyHosts {
     private val table: List<Pair<String, AppSource>> = listOf(
         // 小米
+        // F-Droid
+        "f-droid.org" to AppSource.FDROID,
         "market.xiaomi.com" to AppSource.XIAOMI,
         "app.mi.com" to AppSource.XIAOMI,
         "updateinfo.market.xiaomi.com" to AppSource.XIAOMI,

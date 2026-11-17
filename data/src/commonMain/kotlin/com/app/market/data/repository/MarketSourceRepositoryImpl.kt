@@ -24,6 +24,7 @@ import com.app.market.domain.repository.Box7723Repository
 import com.app.market.domain.repository.KuaibaoRepository
 import com.app.market.domain.repository.TencentRepository
 import com.app.market.domain.repository.CoolapkRepository
+import com.app.market.domain.repository.FdroidRepository
 import com.app.market.domain.repository.GooglePlayRepository
 import com.app.market.domain.repository.MarketSourceRepository
 import com.app.market.domain.repository.OppoRepository
@@ -52,6 +53,7 @@ internal class MarketSourceRepositoryImpl(
     private val appchina: AppchinaRepository,
     private val tencent: TencentRepository,
     private val box7723: Box7723Repository,
+    private val fdroid: FdroidRepository,
     private val releaseSource: ReleaseSourceRepository,
     private val lsposed: LsposedRepository,
 ) : MarketSourceRepository {
@@ -70,6 +72,7 @@ internal class MarketSourceRepositoryImpl(
         AppSource.APPCHINA -> appchina.search(keyword, page)
         AppSource.TENCENT -> tencent.search(keyword, page)
         AppSource.BOX7723 -> box7723.search(keyword, page)
+        AppSource.FDROID -> fdroid.search(keyword, page)
         AppSource.GITHUB, AppSource.GITLAB -> releaseSource.search(source, keyword, page)
         AppSource.LSPOSED -> lsposed.search(keyword, page)
     }
@@ -142,6 +145,7 @@ internal class MarketSourceRepositoryImpl(
         AppSource.APPCHINA -> appchina.appDetail(resolveStoreAppId(source, packageName, appId) { appchina.search(it, 0) }, packageName)
         AppSource.TENCENT -> tencent.appDetail(packageName)
         AppSource.BOX7723 -> box7723.appDetail(resolveStoreAppId(source, packageName, appId) { box7723.search(it, 0) })
+        AppSource.FDROID -> fdroid.appDetail(packageName)
         AppSource.GITHUB, AppSource.GITLAB -> releaseSource.appDetail(source, appId, packageName)
         AppSource.LSPOSED -> lsposed.appDetail(packageName)
     }
@@ -192,6 +196,7 @@ internal class MarketSourceRepositoryImpl(
         AppSource.APPCHINA -> appchina.downloadMeta(app)
         AppSource.TENCENT -> tencent.downloadMeta(app)
         AppSource.BOX7723 -> box7723.downloadMeta(app)
+        AppSource.FDROID -> fdroid.downloadMeta(app)
         AppSource.GITHUB, AppSource.GITLAB -> releaseSource.downloadMeta(source, app)
         AppSource.LSPOSED -> lsposed.downloadMeta(app, assetName)
         }
@@ -217,6 +222,7 @@ internal class MarketSourceRepositoryImpl(
         AppSource.APPCHINA -> appchina.downloadMeta(app)
         AppSource.TENCENT -> tencent.downloadMeta(app)
         AppSource.BOX7723 -> box7723.downloadMeta(app)
+        AppSource.FDROID -> fdroid.downloadMeta(app)
         AppSource.GITHUB, AppSource.GITLAB -> releaseSource.downloadMeta(source, app)
         AppSource.LSPOSED -> lsposed.downloadMeta(app)
         }
@@ -246,6 +252,7 @@ internal class MarketSourceRepositoryImpl(
         AppSource.APPCHINA -> flow { emit(appchina.checkUpdates()) }
         AppSource.TENCENT -> flow { emit(tencent.checkUpdates()) }
         AppSource.BOX7723 -> flow { emit(emptyList()) }
+        AppSource.FDROID -> flow { emit(fdroid.checkUpdates()) }
         AppSource.GITHUB, AppSource.GITLAB -> flow { emit(releaseSource.checkUpdates(source)) }
         AppSource.LSPOSED -> flow { emit(lsposed.checkUpdates()) }
     }
@@ -268,6 +275,7 @@ internal class MarketSourceRepositoryImpl(
             AppSource.APPCHINA -> appchina.checkManualUpdate(request)
             AppSource.TENCENT -> tencent.checkManualUpdate(request)
             AppSource.BOX7723 -> market.checkManualUpdate(request)
+            AppSource.FDROID -> fdroid.checkManualUpdate(request)
             AppSource.GITHUB, AppSource.GITLAB -> releaseSource.checkManualUpdate(source, request)
             AppSource.LSPOSED -> lsposed.checkManualUpdate(request)
         }
@@ -285,8 +293,7 @@ internal class MarketSourceRepositoryImpl(
             AppSource.COOLAPK -> today.goldMiFeed(page, pageSize)
             // 好游快爆提供推荐流（KuaibaoApi.recommendations）；其余来源走小米今日
             AppSource.KUAIBAO -> kuaibao.recommendations(page)
-            AppSource.APPCHINA, AppSource.TENCENT, AppSource.BOX7723,
-            
+            AppSource.APPCHINA, AppSource.TENCENT, AppSource.BOX7723, AppSource.FDROID,
             AppSource.GOOGLE,
             AppSource.GITHUB, AppSource.LSPOSED, AppSource.GITLAB -> today.goldMiFeed(page, pageSize)
         }
@@ -302,8 +309,7 @@ internal class MarketSourceRepositoryImpl(
             AppSource.COOLAPK -> today.todayArticle(rId)
             // 好游快爆没有图文体系，rId 是站内应用 id，直接用应用详情拼内容
             AppSource.KUAIBAO -> kuaibao.article(rId)
-            AppSource.APPCHINA, AppSource.TENCENT, AppSource.BOX7723,
-            
+            AppSource.APPCHINA, AppSource.TENCENT, AppSource.BOX7723, AppSource.FDROID,
             AppSource.GOOGLE,
             AppSource.GITHUB, AppSource.LSPOSED, AppSource.GITLAB -> today.todayArticle(rId)
         }

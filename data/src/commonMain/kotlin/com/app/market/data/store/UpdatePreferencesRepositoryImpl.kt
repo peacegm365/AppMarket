@@ -140,9 +140,12 @@ internal class UpdatePreferencesRepositoryImpl(
             },
             observe("googleRegion", preferences.observe(UpdatePreferenceKeys.GoogleRegion)) {
                 val region = it?.lowercase().orEmpty().ifBlank { "auto" }
-                // 设置项已移除：Play 地区实际只跟出口 IP 走，不再带 gl 参数
-                _googleRegion.value = "auto"
-                com.app.market.data.remote.google.GoogleRegion = "auto"
+                val changed = com.app.market.data.remote.google.GoogleRegion != region
+                _googleRegion.value = region
+                com.app.market.data.remote.google.GoogleRegion = region
+                // 地区变了必须让匿名 token 失效重签：token 绑定的是签发时的国家，
+                // 只改请求参数不改身份，Play 仍按旧国家返回。
+                if (changed) com.app.market.data.remote.google.GoogleRegionGeneration++
             },
             observe("googleDeviceTemplates", preferences.observe(UpdatePreferenceKeys.GoogleDeviceTemplates)) {
                 _googleDeviceTemplates.value = parseGoogleDeviceTemplates(it.orEmpty())
