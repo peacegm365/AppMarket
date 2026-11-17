@@ -1,11 +1,10 @@
-<<<<<<< HEAD
-=======
-# GitLab CI：Pages 发布 + Android 构建
+# GitLab CI：Android 构建 + Pages 发布
 stages:
   - build
   - deploy
 
-# 编译 Android（签名材料从 CI 变量读取；缺省时退化为 debug 构建，确保 job 仍能验证编译）
+# 编译 Android：签名材料从 CI 变量读取（SIGNING_KEY / KEY_STORE_PASSWORD / ALIAS / KEY_PASSWORD）。
+# 缺 SIGNING_KEY 时退化为 debug 构建，保证 job 仍能验证编译。
 build-android:
   stage: build
   image: eclipse-temurin:21-jdk
@@ -17,8 +16,8 @@ build-android:
     - apt-get update -qq
     - apt-get install -y -qq --no-install-recommends wget unzip > /dev/null
     - mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
-    - wget -q https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -O /tmp/t.zip
-    - unzip -q /tmp/t.zip -d "$ANDROID_SDK_ROOT/cmdline-tools"
+    - wget -q https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -O /tmp/cmdline-tools.zip
+    - unzip -q /tmp/cmdline-tools.zip -d "$ANDROID_SDK_ROOT/cmdline-tools"
     - mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
     - yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
     - "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
@@ -47,7 +46,6 @@ build-android:
       - .gradle-home/caches
       - .gradle-home/wrapper
 
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 # 把 website/ 发布到 GitLab Pages
 pages:
   stage: deploy
