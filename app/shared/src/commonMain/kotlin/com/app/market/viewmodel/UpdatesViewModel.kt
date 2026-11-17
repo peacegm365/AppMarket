@@ -563,21 +563,25 @@ class UpdatesViewModel(
                     }
                 }
                 checkRoundCompleted = remainingCheckSources.isEmpty()
-                // 按来源增量合并：拿到完整结果的来源用新结果，其余来源（失败/超时/本轮未检查）
-                // 沿用检查前的条目 —— 不会因为某个来源没拉到，就把本地缓存里的条目删掉。
+                // 按来源对齐缓存：本轮「完整拉到结果」的来源，以这次结果为准 ——
+                // 缓存里属于这些来源、但这次结果里没有的应用，一律移除（来源撤下的更新不再残留）。
+                // 失败 / 超时 / 本轮没跑到的来源，旧条目原样保留，不会被空结果冲掉。
+                val freshFromRefreshed = (latestLiveUpdates ?: emptyList())
+                    .filter { it.source in refreshedSources }
                 val keptFromBefore = listBeforeCheck.filter { it.source !in refreshedSources }
                 val orderedUpdates = if (refreshedSources.isEmpty()) {
                     orderByPriority(listBeforeCheck)
                 } else {
                     orderByPriority(
                         mergeByPriority(
-                            (latestLiveUpdates ?: emptyList()) + keptFromBefore,
+                            freshFromRefreshed + keptFromBefore,
                             prefs.updateSourcePriority.value,
                         ),
                     )
                 }
-                // 新结果一条都没有时，绝不用空列表覆盖已有缓存
-                val finalList = if (orderedUpdates.isEmpty() && listBeforeCheck.isNotEmpty()) {
+                // 有来源成功时，即使它这次一条更新都没有，也照此覆盖（= 清掉该来源的失效缓存）；
+                // 只有「一个来源都没跑成」时才沿用检查前的列表。
+                val finalList = if (refreshedSources.isEmpty() && listBeforeCheck.isNotEmpty()) {
                     listBeforeCheck
                 } else {
                     orderedUpdates
@@ -590,8 +594,10 @@ class UpdatesViewModel(
                         all = finalList,
                     )
                 }
-                // 结果落盘：下次进入应用直接展示这份结果（见 startInitialCheck）
-                if (finalList.isNotEmpty()) {
+                // 结果落盘：下次进入应用直接展示这份结果（见 startInitialCheck）。
+                // 有来源成功就写（空列表也写，等于把被来源撤下的旧缓存清掉）；
+                // 全失败时既不覆盖列表也不覆盖缓存。
+                if (finalList.isNotEmpty() || refreshedSources.isNotEmpty()) {
                     runCatchingCancellable { prefs.saveCachedUpdates(finalList) }
                 }
                 // 有来源因超时被跳过：提示用户（不阻断其他来源的检查结果）
