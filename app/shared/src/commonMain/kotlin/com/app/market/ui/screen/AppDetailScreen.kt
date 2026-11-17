@@ -121,6 +121,7 @@ import com.app.market.platform.ShareResult
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.download
 import com.app.market.domain.repository.TranslationRepository
+import com.app.market.ui.component.TranslateIconVector
 import com.app.market.ui.util.detailTranslationSource
 import com.app.market.resources.Res
 import com.app.market.resources.age_rating
@@ -335,7 +336,7 @@ fun AppDetailScreen(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                painter = painterResource(Res.drawable.ic_translate),
+                imageVector = TranslateIconVector,
                 contentDescription = "翻译",
                 tint = MiuixTheme.colorScheme.onSurface,
                 modifier = Modifier.size(17.dp),
