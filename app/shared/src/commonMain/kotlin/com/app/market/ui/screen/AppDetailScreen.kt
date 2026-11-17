@@ -731,6 +731,7 @@ private fun AppDetailContent(
                     url = openDocUrl,
                     viewModel = viewModel,
                     onBack = { readmeDocUrl = null },
+                    onOpenLink = onOpenReadmeLink,
                 )
             }
         } else if (showReadmeTab && (showPromotionsSection || current.videos.isNotEmpty() || current.screenshots.isNotEmpty() || introduction.isNotBlank())) {
@@ -2225,6 +2226,103 @@ private fun LsposedModuleTabRow(
 
 
 
+
+private fun String.isMarkdownDoc(): Boolean {
+    val clean = substringBefore('#').lowercase()
+    return clean.endsWith(".md") || clean.endsWith(".markdown")
+}
+
+private fun escapeHtmlText(text: String): String = text
+    .replace("&", "&amp;")
+    .replace("<", "&lt;")
+    .replace(">", "&gt;")
+
+/** 极简 markdown → HTML：只覆盖 README 常见语法，输出交给 ModuleReadmeText 渲染。 */
+internal fun markdownToHtml(markdown: String): String {
+    val out = StringBuilder()
+    var inCode = false
+    var inList = false
+    val lines = markdown.replace("\r\n", "\n").lines()
+    for (raw in lines) {
+        val line = raw.trimEnd()
+        val trimmed = line.trim()
+        if (trimmed.startsWith("```")) {
+            out.append(if (inCode) "</pre>" else "<pre>")
+            inCode = !inCode
+            continue
+        }
+        if (inCode) {
+            out.append(escapeHtmlText(line)).append('\n')
+            continue
+        }
+        if (trimmed.isEmpty()) {
+            if (inList) {
+                out.append("</ul>")
+                inList = false
+            }
+            continue
+        }
+        val heading = Regex("^(#{1,6})\\s+(.*)$").find(trimmed)
+        val bullet = Regex("^[-*+]\\s+(.*)$").find(trimmed)
+        when {
+            heading != null -> {
+                if (inList) { out.append("</ul>"); inList = false }
+                val level = heading.groupValues[1].length
+                out.append("<h").append(level).append('>')
+                    .append(inlineMarkdown(heading.groupValues[2]))
+                    .append("</h").append(level).append('>')
+            }
+
+            bullet != null -> {
+                if (!inList) {
+                    out.append("<ul>")
+                    inList = true
+                }
+                out.append("<li>").append(inlineMarkdown(bullet.groupValues[1])).append("</li>")
+            }
+
+            trimmed.startsWith(">") -> {
+                if (inList) { out.append("</ul>"); inList = false }
+                out.append("<blockquote>")
+                    .append(inlineMarkdown(trimmed.removePrefix(">").trim()))
+                    .append("</blockquote>")
+            }
+
+            trimmed.all { it == '-' || it == '*' || it == '_' } && trimmed.length >= 3 -> {
+                if (inList) { out.append("</ul>"); inList = false }
+                out.append("<hr/>")
+            }
+
+            else -> {
+                if (inList) { out.append("</ul>"); inList = false }
+                out.append("<p>").append(inlineMarkdown(trimmed)).append("</p>")
+            }
+        }
+    }
+    if (inList) out.append("</ul>")
+    if (inCode) out.append("</pre>")
+    return out.toString()
+}
+
+/** 行内语法：图片 / 链接 / 粗体 / 斜体 / 行内代码。 */
+private fun inlineMarkdown(text: String): String {
+    var s = text
+    s = Regex("!\\[([^\\]]*)]\\(([^)\\s]+)[^)]*\\)").replace(s) { m ->
+        val alt = m.groupValues[1]
+        val url = m.groupValues[2]
+        "<img src=\"" + url + "\" alt=\"" + alt + "\">"
+    }
+    s = Regex("\\[([^\\]]+)]\\(([^)\\s]+)[^)]*\\)").replace(s) { m ->
+        val label = m.groupValues[1]
+        val url = m.groupValues[2]
+        "<a href=\"" + url + "\">" + label + "</a>"
+    }
+    s = Regex("\\*\\*([^*]+)\\*\\*").replace(s) { "<strong>" + it.groupValues[1] + "</strong>" }
+    s = Regex("(?<!\\*)\\*([^*\\n]+)\\*(?!\\*)").replace(s) { "<em>" + it.groupValues[1] + "</em>" }
+    s = Regex("`([^`]+)`").replace(s) { "<code>" + it.groupValues[1] + "</code>" }
+    return s
+}
+
 /**
  * README 里的链接 → 可在应用内渲染的 raw 文本地址。
  * 相对路径按当前仓库 main 分支补全；github.com/.../blob/... 转 raw.githubusercontent.com；
@@ -2698,6 +2796,7 @@ private fun LsposedReadmeDoc(
     url: String,
     viewModel: AppDetailViewModel,
     onBack: () -> Unit,
+    onOpenLink: (String) -> Unit = {},
 ) {
     var text by remember(url) { mutableStateOf<String?>(null) }
     var failed by remember(url) { mutableStateOf(false) }
@@ -2731,13 +2830,24 @@ private fun LsposedReadmeDoc(
                 color = MiuixTheme.colorScheme.primary,
             )
         }
-        Text(
-            text = text ?: if (failed) "无法加载该文档" else "加载中…",
-            style = MiuixTheme.textStyles.body2.copy(
-                fontFamily = FontFamily.Monospace,
-                lineHeight = 20.sp,
-            ),
-            color = MiuixTheme.colorScheme.onSurface,
-        )
+        val loaded = text
+        if (loaded == null || !url.isMarkdownDoc()) {
+            Text(
+                text = loaded ?: if (failed) "无法加载该文档" else "加载中…",
+                style = MiuixTheme.textStyles.body2.copy(
+                    fontFamily = FontFamily.Monospace,
+                    lineHeight = 20.sp,
+                ),
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+        } else {
+            // .md 原文转成 HTML 再交给 README 渲染器（和 GitHub 网页一样的排版）
+            val html = remember(loaded) { markdownToHtml(loaded) }
+            com.app.market.ui.component.ModuleReadmeText(
+                html = html,
+                onOpenLink = onOpenLink,
+                linkBaseUrl = url.substringBeforeLast('/') + "/",
+            )
+        }
     }
 }
