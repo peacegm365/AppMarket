@@ -374,105 +374,6 @@ fun LoadingBox(modifier: Modifier = Modifier) {
 
 private const val CollapsedChangeLogMaxLines = 1
 
-@Composable
-private fun GitHubRepoRow(
-    app: MarketAppInfo,
-    modifier: Modifier = Modifier,
-    actionKind: AppActionKind,
-    downloadState: DownloadState?,
-    onOpenDetail: () -> Unit,
-    onAction: () -> Unit,
-    onResumeDownload: () -> Unit,
-    onInstallDownloaded: (String) -> Unit,
-    onCancel: (String) -> Unit,
-) {
-    val repoPath = remember(app.openLink) {
-        app.openLink.substringAfter("github.com/").ifBlank { app.packageName }
-    }
-    val stars = remember(app.downloadCount) { formatRepoStars(app.downloadCount) }
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        onClick = onOpenDetail,
-        onLongPress = null,
-        showIndication = true,
-        insideMargin = PaddingValues(all = 13.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppIcon(
-                url = app.icon,
-                contentDescription = repoPath,
-                size = 44.dp,
-            )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = repoPath,
-                    style = MiuixTheme.textStyles.headline1,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MiuixTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (app.summaryText.isNotBlank()) {
-                    Text(
-                        text = app.summaryText,
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = MiuixIcons.Favorites,
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Spacer(Modifier.width(3.dp))
-                    Text(
-                        text = stars,
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                    if (app.releaseTimeText.isNotBlank()) {
-                        Spacer(Modifier.width(10.dp))
-                        Icon(
-                            imageVector = MiuixIcons.Recent,
-                            contentDescription = null,
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(Modifier.width(3.dp))
-                        Text(
-                            text = app.releaseTimeText,
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                }
-            }
-            // 直接用统一的下载/安装按钮控件（与其它来源完全一致）
-            AppActionButton(
-                packageName = app.packageName,
-                actionText = "下载",
-                actionKind = actionKind,
-                downloadState = downloadState,
-                enabled = actionKind == AppActionKind.OPEN || !app.isDownloadBlocked(),
-                onAction = onAction,
-                onResumeDownload = onResumeDownload,
-                onInstallDownloaded = onInstallDownloaded,
-                onCancel = onCancel,
-                minHeight = 34.dp,
-                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-            )
-        }
-    }
-}
-
 private fun formatRepoStars(value: Long): String = when {
     value >= 100_000 -> "${value / 1000}k"
     value >= 1000 -> {
@@ -587,22 +488,6 @@ fun AppRow(
     initialChangeLogExpanded: Boolean = false,
     grouped: Boolean = false,
 ) {
-    // LSPosed 是「模块仓库」，卡片信息跟应用商店不一样：
-    // GitHub 是「仓库」，列表对齐 GitHub 搜索页：仓库名 / 简介 / 星数 + 更新时间（下载在详情页）
-    if (app.source == AppSource.GITHUB) {
-        GitHubRepoRow(
-            app = app,
-            modifier = modifier,
-            actionKind = actionKind,
-            downloadState = downloadState,
-            onOpenDetail = onOpenDetail,
-            onAction = onAction,
-            onResumeDownload = onResumeDownload,
-            onInstallDownloaded = onInstallDownloaded,
-            onCancel = onCancel,
-        )
-        return
-    }
     // 标题 / 包名 / 简介 / 星标数 / 是否可更新 / 更新时间（对齐 LSPosed Manager 的仓库列表）
     if (app.source == AppSource.LSPOSED) {
         LsposedModuleRow(
@@ -669,7 +554,11 @@ fun AppRow(
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            appDisplayName(app.displayName, app.source),
+                            if (app.source == AppSource.GITHUB) {
+                                "${app.publisherName}/${app.displayName}"
+                            } else {
+                                appDisplayName(app.displayName, app.source)
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MiuixTheme.textStyles.headline1,
@@ -711,6 +600,45 @@ fun AppRow(
                             onOpenDetail = onOpenDetail,
                             onLongPress = onRowLongPress,
                         )
+                    } else if (app.source == AppSource.GITHUB) {
+                        Text(
+                            app.summaryText.ifBlank { app.packageName },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = MiuixIcons.Favorites,
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.width(3.dp))
+                            Text(
+                                text = formatRepoStars(app.downloadCount),
+                                maxLines = 1,
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            if (app.releaseTimeText.isNotBlank()) {
+                                Spacer(Modifier.width(10.dp))
+                                Icon(
+                                    imageVector = MiuixIcons.Recent,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    text = app.releaseTimeText,
+                                    maxLines = 1,
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                        }
                     } else {
                         Text(
                             app.publisherName.ifBlank { app.packageName },
