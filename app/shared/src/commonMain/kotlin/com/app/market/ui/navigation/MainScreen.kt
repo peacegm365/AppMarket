@@ -579,7 +579,11 @@ fun MainPage(
                     } else {
                         // 悬浮底栏本体不变：「液态玻璃」只换材质（Bionic 液态预设），高度与间距和 OS4 完全一致
                         // 底栏宽度按内容给足，只有整条要碰到屏幕边缘时才压缩；大小/高度来自「底栏自定义」
-                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        BoxWithConstraints(
+                            modifier = Modifier.fillMaxWidth(),
+                            // 限制了布局宽度后必须显式居中，否则 GlassNavigationBar 会贴左边
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
                         val os4BaseWidth = linearBottomBarWidth(maxWidth, tabs.size)
                         val os4LayoutWidth = os4BaseWidth / bottomBarScale
                         Box(
@@ -597,6 +601,7 @@ fun MainPage(
                                     icon = tab.icon,
                                     label = stringResource(tab.labelRes),
                                     contentDescription = stringResource(tab.labelRes),
+                                    badge = navigationBadge(tab, updatesState.updates.size),
                                 )
                             },
                             selectedIndex = mainPagerState.selectedPage,

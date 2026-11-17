@@ -148,6 +148,8 @@ class UpdatesViewModel(
     private val pendingDownloads = mutableSetOf<String>()
     private var initialCheckStarted = false
     private var checkJob: kotlinx.coroutines.Job? = null
+    /** 磁盘缓存加载任务：进前台时要先等它把缓存铺好，再决定是否联网。 */
+    private var cacheLoadJob: kotlinx.coroutines.Job? = null
     /** 本轮尚未检查完的来源（切后台被打断时保留，回前台只补这些）。 */
     private val remainingCheckSources = linkedSetOf<AppSource>()
     /** 本轮是否已完整跑完（跑完后回前台不再重查）。 */
@@ -312,17 +314,22 @@ class UpdatesViewModel(
     }
 
     /**
-     * 应用进入前台（冷启动、从后台切回）：强制联网拉一次更新。
-     * 先把上次结果摆出来避免闪空，随即发起真正的检查。
+     * 应用进入前台（冷启动、从后台切回）：
+     * 1. 先把磁盘缓存直接铺到列表上（不联网、不等接口，进程被回收也不会丢）；
+     * 2. 缓存就绪后再决定要不要联网：本轮没跑完只补没检查过的来源，跑完了就不重查。
      */
     fun onEnterForeground() {
         startInitialCheck()
-        when {
-            // 本轮没跑完：只补没检查过的来源
-            remainingCheckSources.isNotEmpty() -> runCheck(remainingCheckSources.toList())
-            // 已经完整跑过一轮：回来不重查
-            checkRoundCompleted -> Unit
-            else -> refresh()
+        viewModelScope.launch {
+            // 等缓存先落到列表上，避免下面的联网检查把空列表当成「无缓存」而显示进度圈
+            cacheLoadJob?.join()
+            when {
+                // 本轮没跑完：只补没检查过的来源
+                remainingCheckSources.isNotEmpty() -> runCheck(remainingCheckSources.toList())
+                // 已经完整跑过一轮：回来不重查
+                checkRoundCompleted -> Unit
+                else -> refresh()
+            }
         }
     }
 
@@ -343,16 +350,15 @@ class UpdatesViewModel(
     }
 
     /**
-     * 进入应用的初始化：只把上次的检查结果摆出来，不发起任何网络请求。
+     * 进入应用的初始化：只把上次的检查结果（磁盘缓存）摆出来，不发起任何网络请求。
      *
-     * 之前这里直接 runCheck() + checkSelfUpdate()，于是每次界面重建（切换页面、退出重进、
-     * 点通知进入、进程被回收后再点亮）都会重新检查一遍，更新列表跟着闪一下。
-     * 现在自动流程完全不联网：要刷新只能下拉 / 点检查更新（见 [refresh]）。
+     * 缓存是持久化的（UpdatePreferenceKeys.CachedUpdates），退出应用、进程被回收都不会丢；
+     * 读出时会按本地已安装版本对账：本地版本已经追平或超过缓存版本的条目直接剔除。
      */
     fun startInitialCheck() {
         if (initialCheckStarted) return
         initialCheckStarted = true
-        viewModelScope.launch {
+        cacheLoadJob = viewModelScope.launch {
             val cached = runCatchingCancellable { sources.loadReconciledCachedUpdates() }.getOrDefault(emptyList())
             _raw.update { current ->
                 // 已经拿到本次会话的结果（例如用户手动刷新过）就不要被缓存盖掉

@@ -140,7 +140,13 @@ internal class MarketRepositoryImpl(
         // null = scan failed / no permission: nothing to reconcile against, so show the cache as-is.
         val installed = runCatching { installedPackages.installed() }.getOrNull()
             ?: return@withContext cached
-        reconcileCachedUpdates(cached, installed)
+        val reconciled = reconcileCachedUpdates(cached, installed)
+        // 对账后条目变少（本地版本已追平/超过，或应用已卸载）：把结果写回磁盘，
+        // 下次进入不用重复对账，缓存里也不会留着已经装好的条目。
+        if (reconciled.size != cached.size) {
+            runCatching { updatePrefs.saveCachedUpdates(reconciled) }
+        }
+        reconciled
     }
 
     override suspend fun checkManualUpdate(request: ManualUpdateRequest): ManualUpdateResult = withContext(Dispatchers.Default) {
