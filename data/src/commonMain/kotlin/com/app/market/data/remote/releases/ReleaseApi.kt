@@ -179,35 +179,61 @@ internal class ReleaseApi(
     }
 
     /** README 渲染后的 HTML（GitHub 用 vnd.github.html，直接是排好版的 HTML）；失败返回空串。 */
+    /** README 正文缓存： GitHub 偶发 403/超时会让自述文件整页空白，缓存下来下次进页面直接出。 */
+    private val readmeCache = mutableMapOf<String, String>()
+
     suspend fun readmeHtml(ref: ReleaseRepositoryRef): String {
+        val cacheKey = ref.source.token + ":" + ref.path
+        readmeCache[cacheKey]?.takeIf { it.isNotBlank() }?.let { return it }
         val url = if (ref.source == AppSource.GITHUB) {
             "$GITHUB_API/repos/${ref.path}/readme"
         } else {
             "https://gitlab.com/api/v4/projects/${ref.path.encodeURLParameter()}/repository/files/README.md/raw"
         }
         val token = if (url.startsWith(GITHUB_API)) tokens.token else ""
-        val response = runCatching {
-            client.get(url) {
-                header(HttpHeaders.UserAgent, "Trove")
-                header(
-                    HttpHeaders.Accept,
-                    if (ref.source == AppSource.GITHUB) "application/vnd.github.html" else "text/plain",
-                )
-                if (token.isNotBlank()) header(HttpHeaders.Authorization, "Bearer ${token.trim()}")
+        // 失败（额度、超时、TLS 抖动）重试一次，仍失败才返回空
+        repeat(2) { attempt ->
+            val response = runCatching {
+                client.get(url) {
+                    header(HttpHeaders.UserAgent, "Trove")
+                    header(
+                        HttpHeaders.Accept,
+                        if (ref.source == AppSource.GITHUB) "application/vnd.github.html" else "text/plain",
+                    )
+                    if (token.isNotBlank()) header(HttpHeaders.Authorization, "Bearer ${token.trim()}")
+                }
+            }.getOrNull()
+            if (response != null && response.status.value in 200..299) {
+                val body = runCatching { response.bodyAsText() }.getOrDefault("")
+                if (body.isNotBlank()) {
+                    readmeCache[cacheKey] = body
+                    return body
+                }
             }
-        }.getOrNull() ?: return ""
-        if (response.status.value !in 200..299) return ""
-        return runCatching { response.bodyAsText() }.getOrDefault("")
+            if (attempt == 0) kotlinx.coroutines.delay(600)
+        }
+        return ""
     }
 
     /** 仓库的全部发布（最多 30 条），供详情页「版本」列表使用。 */
+    /** 发布列表缓存：额度抖动时详情页不会变成「只有当前版本、没有历史」。 */
+    private val releasesCache = mutableMapOf<String, List<RepositoryRelease>>()
+
     suspend fun releases(ref: ReleaseRepositoryRef): List<RepositoryRelease> {
+        val cacheKey = ref.source.token + ":" + ref.path
+        releasesCache[cacheKey]?.takeIf { it.isNotEmpty() }?.let { return it }
         val project = if (ref.source == AppSource.GITHUB) "$GITHUB_API/repos/${ref.path}"
         else "https://gitlab.com/api/v4/projects/${ref.path.encodeURLParameter()}"
-        val array = get("$project/releases") {
-            parameter("per_page", 30); parameter("page", 1)
-        } as? JsonArray ?: return emptyList()
-        return array.mapNotNull { entry ->
+        var array: JsonArray? = null
+        repeat(2) { attempt ->
+            array = get("$project/releases") {
+                parameter("per_page", 100); parameter("page", 1)
+            } as? JsonArray
+            if (array != null) return@repeat
+            if (attempt == 0) kotlinx.coroutines.delay(600)
+        }
+        val entries = array ?: return emptyList()
+        val parsed = entries.mapNotNull { entry ->
             val assets = if (ref.source == AppSource.GITHUB) githubAssets(entry) else gitlabAssets(entry)
             if (assets.isEmpty()) return@mapNotNull null
             RepositoryRelease(
@@ -220,6 +246,8 @@ internal class ReleaseApi(
                 tagName = entry.fdjString("tag_name"),
             )
         }
+        if (parsed.isNotEmpty()) releasesCache[cacheKey] = parsed
+        return parsed
     }
 
     private suspend fun get(url: String, configure: io.ktor.client.request.HttpRequestBuilder.() -> Unit = {}): JsonElement? {

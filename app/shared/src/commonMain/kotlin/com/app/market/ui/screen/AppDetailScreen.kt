@@ -712,6 +712,16 @@ private fun AppDetailContent(
 
         val showPromotionsSection = showPromotions && current.promotions.isNotEmpty()
         val showReadmeTab = !isRepositorySource || lspTab == 0
+        if (isRepositorySource && current.app.source == AppSource.GITHUB && lspTab == 0 &&
+            current.introductionHtml.isBlank()
+        ) {
+            item(key = "readmeRetry") {
+                RetryHintCard(
+                    text = "README 没加载出来（GitHub 接口偶发失败）· 点此重试",
+                    onClick = viewModel::retryLoad,
+                )
+            }
+        }
         val openDocUrl = readmeDocUrl
         if (showReadmeTab && openDocUrl != null) {
             item(key = "readmeDoc") {
@@ -2208,6 +2218,26 @@ private fun LsposedModuleTabRow(
 }
 
 
+
+/** 详情页的轻量提示卡：加载失败时给一条可点的重试入口。 */
+@Composable
+private fun RetryHintCard(text: String, onClick: (() -> Unit)?) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+        cornerRadius = 14.dp,
+        insideMargin = PaddingValues(16.dp),
+    ) {
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+    }
+}
+
 /** GitHub 仓库详情顶部：就是普通应用卡（图标 + 应用名 + 版本 + 下载按钮 + 已安装标记）。 */
 @Composable
 private fun GitHubRepoHeader(
@@ -2263,7 +2293,7 @@ private fun GitHubRepoHeader(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "v" + app.versionName.ifBlank { "--" },
+                        text = "v" + app.versionName.ifBlank { "--" }.removePrefix("v"),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
@@ -2350,7 +2380,7 @@ private fun LsposedModuleVersions(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "v" + app.versionName.ifBlank { "--" },
+                    text = "v" + app.versionName.ifBlank { "--" }.removePrefix("v"),
                     style = MiuixTheme.textStyles.title3,
                     fontWeight = FontWeight.SemiBold,
                     color = MiuixTheme.colorScheme.onSurface,
@@ -2455,7 +2485,16 @@ private fun LsposedModuleVersions(
 private fun LsposedReleaseHistory(viewModel: AppDetailViewModel, showBadges: Boolean = false) {
     val releases by viewModel.moduleReleases.collectAsStateWithLifecycle()
     val older = releases.drop(1)
-    if (older.isEmpty()) return
+    if (older.isEmpty()) {
+        if (showBadges) {
+            // 仓库有多条 release 时这里本该有「显示较早版本」；为空说明这次没取到，给个重试
+            RetryHintCard(
+                text = if (releases.isEmpty()) "历史版本没取到（GitHub 接口偶发失败）· 点此重试" else "暂无更早版本",
+                onClick = if (releases.isEmpty()) viewModel::retryLoad else null,
+            )
+        }
+        return
+    }
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier = Modifier
@@ -2484,7 +2523,7 @@ private fun LsposedReleaseHistory(viewModel: AppDetailViewModel, showBadges: Boo
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "v" + release.name.ifBlank { release.tagName },
+                                text = "v" + release.name.ifBlank { release.tagName }.removePrefix("v"),
                                 style = MiuixTheme.textStyles.title3,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MiuixTheme.colorScheme.onSurface,
