@@ -346,6 +346,14 @@ fun SettingsCategoryScreen(
                                     updatesViewModel.setCheckTimeoutSeconds(timeoutOptions[index])
                                 },
                             )
+                            val includePrerelease by updatesViewModel.includePrereleaseUpdates
+                                .collectAsStateWithLifecycle()
+                            SwitchPreference(
+                                title = "包含预览版更新",
+                                summary = "GitHub / GitLab / LSPosed 来源把 prerelease、beta、rc 版本也算作新版本",
+                                checked = includePrerelease,
+                                onCheckedChange = updatesViewModel::setIncludePrereleaseUpdates,
+                            )
                             SwitchPreference(
                                 title = stringResource(Res.string.show_system_apps),
                                 summary = stringResource(Res.string.show_system_apps_summary),

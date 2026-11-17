@@ -123,6 +123,7 @@ class UpdatesViewModel(
     val detectClipboardLinks: StateFlow<Boolean> = prefs.detectClipboardLinks
     /** 精确搜索：只保留标题/包名命中的条目，丢掉商店推荐的无关项。 */
     val exactSearch: StateFlow<Boolean> = prefs.exactSearch
+    val includePrereleaseUpdates: StateFlow<Boolean> = prefs.includePrereleaseUpdates
     /** 是否写入诊断日志；关闭后不再在 Download 目录创建日志文件。 */
     val logEnabled: StateFlow<Boolean> = prefs.logEnabled
     /** 安装成功后自动删除已保存的安装包。 */
@@ -270,6 +271,8 @@ class UpdatesViewModel(
     fun setShowPromotions(value: Boolean) = persist { prefs.setShowPromotions(value) }
     fun setDetectClipboardLinks(value: Boolean) = persist { prefs.setDetectClipboardLinks(value) }
     fun setExactSearch(value: Boolean) = persist { prefs.setExactSearch(value) }
+    fun setIncludePrereleaseUpdates(value: Boolean) =
+        persist { prefs.setIncludePrereleaseUpdates(value) }
     fun setLogEnabled(value: Boolean) = persist { prefs.setLogEnabled(value) }
     fun setAutoDeletePackage(value: Boolean) = persist { prefs.setAutoDeletePackage(value) }
     fun setStripAppNameSubtitle(value: Boolean) = persist { prefs.setStripAppNameSubtitle(value) }

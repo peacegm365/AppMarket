@@ -112,7 +112,10 @@ internal class ReleaseSourceRepository(
         val cached = mutex.withLock { cache[ref] }
         if (!refresh && cached != null && now - cached.fetchedAt < 5 * 60_000 &&
             (expectedPackage == null || expectedPackage == cached.detail.app.packageName)) return cached
-        val release = api.latest(ref) ?: return null
+        val includePrereleases = runCatching {
+            preferences.read(com.app.market.data.local.preferences.UpdatePreferenceKeys.IncludePrereleaseUpdates)
+        }.getOrDefault(false)
+        val release = api.latest(ref, includePrereleases) ?: return null
         var firstFailure: Exception? = null
         for (asset in preferredReleaseAssets(release.assets, cpuArchitecture)) {
             val identity = try { inspector.inspect(asset.url, asset.size) }

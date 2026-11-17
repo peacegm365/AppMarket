@@ -59,6 +59,9 @@ internal class UpdatePreferencesRepositoryImpl(
     override val detectClipboardLinks: StateFlow<Boolean> = _detectClipboardLinks.asStateFlow()
     private val _exactSearch = MutableStateFlow(UpdatePreferenceKeys.ExactSearch.default)
     override val exactSearch: StateFlow<Boolean> = _exactSearch.asStateFlow()
+    private val _includePrereleaseUpdates =
+        MutableStateFlow(UpdatePreferenceKeys.IncludePrereleaseUpdates.default)
+    override val includePrereleaseUpdates: StateFlow<Boolean> = _includePrereleaseUpdates.asStateFlow()
     private val _logEnabled = MutableStateFlow(UpdatePreferenceKeys.LogEnabled.default)
     override val logEnabled: StateFlow<Boolean> = _logEnabled.asStateFlow()
     private val _autoDeletePackage = MutableStateFlow(UpdatePreferenceKeys.AutoDeletePackage.default)
@@ -121,6 +124,12 @@ internal class UpdatePreferencesRepositoryImpl(
             },
             observe("exactSearch", preferences.observe(UpdatePreferenceKeys.ExactSearch)) {
                 _exactSearch.value = it
+            },
+            observe(
+                "includePrereleaseUpdates",
+                preferences.observe(UpdatePreferenceKeys.IncludePrereleaseUpdates),
+            ) {
+                _includePrereleaseUpdates.value = it
             },
             observe("logEnabled", preferences.observe(UpdatePreferenceKeys.LogEnabled)) {
                 _logEnabled.value = it
@@ -308,6 +317,8 @@ internal class UpdatePreferencesRepositoryImpl(
 
     override suspend fun setExactSearch(value: Boolean) =
         preferences.put(UpdatePreferenceKeys.ExactSearch, value)
+    override suspend fun setIncludePrereleaseUpdates(value: Boolean) =
+        preferences.put(UpdatePreferenceKeys.IncludePrereleaseUpdates, value)
 
     override suspend fun setLogEnabled(value: Boolean) =
         preferences.put(UpdatePreferenceKeys.LogEnabled, value)
