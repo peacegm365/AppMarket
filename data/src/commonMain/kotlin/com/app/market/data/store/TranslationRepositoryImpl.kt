@@ -56,7 +56,6 @@ internal class TranslationRepositoryImpl(
 
     /** 微软 edge 鉴权 token 有效期 10 分钟，缓存起来少打一次接口。 */
     private var msToken: String = ""
-    private var msTokenAt: Long = 0L
 
     init {
         scope.launch {
@@ -158,8 +157,7 @@ internal class TranslationRepositoryImpl(
     }
 
     private suspend fun microsoftToken(): String {
-        val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
-        if (msToken.isNotBlank() && now - msTokenAt < MS_TOKEN_TTL_MS) return msToken
+        if (msToken.isNotBlank()) return msToken
         val response = http().get("https://edge.microsoft.com/translate/auth") {
             header(HttpHeaders.UserAgent, USER_AGENT)
             // edge 的鉴权端点要求来自浏览器上下文；缺 Referer 会直接 401/403
@@ -171,7 +169,6 @@ internal class TranslationRepositoryImpl(
             error("微软翻译鉴权失败(${response.status.value})，请检查网络/代理：" + body.take(100))
         }
         msToken = body
-        msTokenAt = now
         return body
     }
 
@@ -263,7 +260,6 @@ internal class TranslationRepositoryImpl(
         const val MS_TARGET = "zh-Hans"
         const val DEFAULT_AI_MODEL = "gpt-4o-mini"
         const val MAX_CHUNK_CHARS = 3000
-        const val MS_TOKEN_TTL_MS = 8 * 60 * 1000L
         const val DEFAULT_PROMPT =
             "你是专业的软件介绍翻译引擎。把用户给出的内容翻译成简体中文，保留 Markdown 结构、代码块和链接地址，不要解释、不要添加任何前后缀。"
 
