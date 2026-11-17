@@ -353,10 +353,15 @@ BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                         animationSpec = tween(durationMillis = 400, easing = EaseInOutCubic),
                     )
                     // 文字颜色只做黑白两色：被蓝色进度块盖住的部分画白字，没盖住的部分画常规字色。
-                    // 具体哪些字被盖住由 ProgressToneText 按像素裁剪决定（不做补色混合）。
+                    // 具体哪些字被盖住按是否被蓝块盖过大半决定（不做补色混合，也不叠图）。
                     val onFillColor = Color.White
                     val normalColor = MiuixTheme.colorScheme.onSurface
                     val normalSubColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    // 左侧文字的左沿 = Row 的 16dp 内距；这里换算成「蓝块盖到文字里多远」的 px
+                    val density = LocalDensity.current
+                    val fillEndPx = with(density) {
+                        (barWidth - 16.dp).coerceAtLeast(0.dp).toPx()
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -373,13 +378,11 @@ BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                             ) {
                                 // 居中组只含「待更新」标题 + 检查进度行：这两行的中间 = 内容区中心
                                 Column {
-                                    ProgressToneText(
+                                    ToneText(
                                         text = titleText,
                                         baseColor = normalColor,
                                         fillColor = onFillColor,
-                                        barWidth = barWidth,
-                                        // Row 左右各 16dp，文字的左沿就在这里
-                                        startOffset = 16.dp,
+                                        fillEndPx = fillEndPx,
                                         style = TextStyle(
                                             fontSize = 22.sp,
                                             fontWeight = FontWeight.Medium,
@@ -387,12 +390,11 @@ BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                                         ),
                                     )
                                     if (checking) {
-                                        ProgressToneText(
+                                        ToneText(
                                             text = stringResource(Res.string.update_check_progress, checkDone, checkTotal),
                                             baseColor = normalSubColor,
                                             fillColor = onFillColor,
-                                            barWidth = barWidth,
-                                            startOffset = 16.dp,
+                                            fillEndPx = fillEndPx,
                                             style = MiuixTheme.textStyles.body2.copy(lineHeight = 16.sp),
                                         )
                                     }
@@ -1008,36 +1010,26 @@ private fun AppListPermissionRequiredState(
 }
 
 /**
- * 反色文字：文字被左侧进度块（宽 [barWidth]，从卡片左沿算起）盖住的像素画 [fillColor]，
- * 其余像素画 [baseColor]。只做黑白切换，不用混合模式，所以不会出现补色。
+ * 单层反色文字：蓝块（[fillEndPx] = 蓝块右边缘相对本文字左沿的像素）盖过文字一半以上时
+ * 整行用 [fillColor]（白），否则用 [baseColor]（常规字色）。只有一层 Text，不做叠加贴图。
  */
 @Composable
-private fun ProgressToneText(
+private fun ToneText(
     text: String,
     baseColor: Color,
     fillColor: Color,
-    barWidth: Dp,
-    startOffset: Dp,
+    fillEndPx: Float,
     style: TextStyle,
     modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(modifier = modifier) {
-        // 完整的可用宽度（裁剪时要用，先取出来避免在嵌套 lambda 里拿不到 scope）
-        val fullWidth = maxWidth
-        // 相对本文字左沿，蓝色已经覆盖到的宽度
-        val covered = (barWidth - startOffset).coerceIn(0.dp, fullWidth)
-        Text(text = text, color = baseColor, style = style, maxLines = 1)
-        if (covered > 0.dp) {
-            Box(modifier = Modifier.width(covered).clipToBounds()) {
-                Text(
-                    text = text,
-                    color = fillColor,
-                    style = style,
-                    maxLines = 1,
-                    // 进度块只裁剪、不改变文字排版：白字这一层按完整宽度排版后裁到 covered
-                    modifier = Modifier.requiredWidth(fullWidth),
-                )
-            }
-        }
-    }
+    var textWidthPx by remember { mutableStateOf(0f) }
+    val covered = textWidthPx > 0f && fillEndPx >= textWidthPx / 2f
+    Text(
+        text = text,
+        color = if (covered) fillColor else baseColor,
+        style = style,
+        maxLines = 1,
+        modifier = modifier,
+        onTextLayout = { textWidthPx = it.size.width.toFloat() },
+    )
 }
