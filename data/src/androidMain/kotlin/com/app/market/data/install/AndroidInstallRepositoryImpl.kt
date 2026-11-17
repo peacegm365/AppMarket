@@ -197,8 +197,6 @@ internal class AndroidInstallRepositoryImpl(
             }
     }
 
-<<<<<<< HEAD
-=======
     /**
      * staged 里的包只带本机不支持的原生库时，返回一句人话提示；能装就返回 null。
      * 纯 Java 包（没有 lib/ 目录）视为通过；多 split 只要有一份含匹配 ABI 也通过。
@@ -229,7 +227,6 @@ internal class AndroidInstallRepositoryImpl(
             "换一个提供 ${Build.SUPPORTED_ABIS.first()} 安装包的来源再试。"
     }
 
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     private suspend fun shouldRequestUserActionNotRequired(mode: InstallerMode): Boolean {
         // 只有「系统权限静默安装」这一档才声明无需用户操作：此时本应用自身持有
         // INSTALL_PACKAGES，系统会真的静默安装。普通安装声明会被部分 ROM 静默丢弃

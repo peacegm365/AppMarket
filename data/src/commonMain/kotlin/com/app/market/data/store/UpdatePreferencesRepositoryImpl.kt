@@ -67,14 +67,11 @@ internal class UpdatePreferencesRepositoryImpl(
     override val googleDeviceSource: StateFlow<Boolean> = _googleDeviceSource.asStateFlow()
     private val _googleRegion = MutableStateFlow("auto")
     override val googleRegion: StateFlow<String> = _googleRegion.asStateFlow()
-<<<<<<< HEAD
-=======
     private val _googleDeviceOverrides = MutableStateFlow<Map<String, String>>(emptyMap())
     override val googleDeviceOverrides: StateFlow<Map<String, String>> = _googleDeviceOverrides.asStateFlow()
     private val _googleDeviceTemplates = MutableStateFlow<List<Pair<String, Map<String, String>>>>(emptyList())
     override val googleDeviceTemplates: StateFlow<List<Pair<String, Map<String, String>>>> =
         _googleDeviceTemplates.asStateFlow()
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     private val _stripAppNameSubtitle = MutableStateFlow(false)
     override val stripAppNameSubtitle: StateFlow<Boolean> = _stripAppNameSubtitle.asStateFlow()
 
@@ -95,11 +92,8 @@ internal class UpdatePreferencesRepositoryImpl(
     override val updateSource: StateFlow<AppSource?> = _updateSource.asStateFlow()
     private val _showUpdateSource = MutableStateFlow(UpdatePreferenceKeys.ShowUpdateSource.default)
     override val showUpdateSource: StateFlow<Boolean> = _showUpdateSource.asStateFlow()
-<<<<<<< HEAD
-=======
     private val _receivePrerelease = MutableStateFlow(UpdatePreferenceKeys.ReceivePrerelease.default)
     override val receivePrerelease: StateFlow<Boolean> = _receivePrerelease.asStateFlow()
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     private val _checkTimeoutSeconds = MutableStateFlow(DEFAULT_CHECK_TIMEOUT_SECONDS)
     override val checkTimeoutSeconds: StateFlow<Int> = _checkTimeoutSeconds.asStateFlow()
     private val _updateSourcePriority = MutableStateFlow(emptyList<AppSource>())
@@ -139,15 +133,9 @@ internal class UpdatePreferencesRepositoryImpl(
             },
             observe("googleDeviceSource", preferences.observe(UpdatePreferenceKeys.GoogleDeviceSource)) {
                 _googleDeviceSource.value = it
-<<<<<<< HEAD
-                // 兼容旧实现：开关此前没有任何消费方，现在真正参与设备指纹构造
-                // 设置项已移除：一律用预置指纹（本机指纹会被 Play 判为未认证设备）
-                com.app.market.data.remote.google.GoogleDeviceSourceFromSystem = false
-=======
                 // 设置项真正参与设备指纹构造：选「从设备获取」时必须放行本机 Build 覆盖，
                 // 之前这里恒置 false，导致选了本机还是预置信息
                 com.app.market.data.remote.google.GoogleDeviceSourceFromSystem = it
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                 com.app.market.data.remote.google.GoogleDevicePropsPresetFallback = false
             },
             observe("googleRegion", preferences.observe(UpdatePreferenceKeys.GoogleRegion)) {
@@ -156,8 +144,6 @@ internal class UpdatePreferencesRepositoryImpl(
                 _googleRegion.value = "auto"
                 com.app.market.data.remote.google.GoogleRegion = "auto"
             },
-<<<<<<< HEAD
-=======
             observe("googleDeviceTemplates", preferences.observe(UpdatePreferenceKeys.GoogleDeviceTemplates)) {
                 _googleDeviceTemplates.value = parseGoogleDeviceTemplates(it.orEmpty())
             },
@@ -166,7 +152,6 @@ internal class UpdatePreferencesRepositoryImpl(
                 _googleDeviceOverrides.value = parsed
                 com.app.market.data.remote.google.GoogleDeviceUserOverrides = parsed
             },
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
             observe("homePage", preferences.observe(UpdatePreferenceKeys.HomePage)) { _homePage.value = HomePage.fromToken(it) },
             observe("searchSources", preferences.observe(UpdatePreferenceKeys.SearchSources)) {
                 _searchSources.value = AppSource.parse(it)
@@ -202,12 +187,9 @@ internal class UpdatePreferencesRepositoryImpl(
                 // 空/非法/<=0 一律回退默认值，避免设置坏值把检查卡死
                 _checkTimeoutSeconds.value = it?.toIntOrNull()?.takeIf { sec -> sec > 0 } ?: DEFAULT_CHECK_TIMEOUT_SECONDS
             },
-<<<<<<< HEAD
-=======
             observe("receivePrerelease", preferences.observe(UpdatePreferenceKeys.ReceivePrerelease)) {
                 _receivePrerelease.value = it
             },
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
             observe("permanentIgnores", preferences.observe(UpdatePreferenceKeys.PermanentIgnores)) {
                 _permanentIgnores.value = parseIgnored(it)
             },
@@ -336,11 +318,6 @@ internal class UpdatePreferencesRepositoryImpl(
     override suspend fun setLastClipboardLink(value: String) =
         preferences.put(UpdatePreferenceKeys.LastClipboardLink, value)
 
-<<<<<<< HEAD
-    override suspend fun setGoogleDeviceSource(value: Boolean) =
-        preferences.put(UpdatePreferenceKeys.GoogleDeviceSource, value)
-
-=======
     override suspend fun setGoogleDeviceOverride(key: String, value: String) {
         val next = _googleDeviceOverrides.value + (key to value)
         _googleDeviceOverrides.value = next
@@ -373,7 +350,6 @@ internal class UpdatePreferencesRepositoryImpl(
         preferences.put(UpdatePreferenceKeys.GoogleDeviceTemplates, serializeGoogleDeviceTemplates(next))
     }
 
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     override suspend fun setGoogleRegion(value: String) =
         preferences.put(UpdatePreferenceKeys.GoogleRegion, value.lowercase().ifBlank { "auto" })
 
@@ -403,12 +379,9 @@ internal class UpdatePreferencesRepositoryImpl(
         preferences.put(UpdatePreferenceKeys.UpdateSource, value?.token ?: "all")
     override suspend fun setShowUpdateSource(value: Boolean) =
         preferences.put(UpdatePreferenceKeys.ShowUpdateSource, value)
-<<<<<<< HEAD
-=======
 
     override suspend fun setReceivePrerelease(value: Boolean) =
         preferences.put(UpdatePreferenceKeys.ReceivePrerelease, value)
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     override suspend fun setUpdateSourcePriority(value: List<AppSource>) =
         // 保序写入：优先级次序即列表顺序，不能经 Set（AppSource.serialize）中转
         preferences.put(UpdatePreferenceKeys.UpdateSourcePriority, value.joinToString(",") { it.token })

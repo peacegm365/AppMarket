@@ -201,8 +201,6 @@ fun DeviceProfileScreen(
                     viewModel = viewModel,
                     modifier = backdropModifier,
                     innerPadding = innerPadding,
-<<<<<<< HEAD
-=======
                     scrollBehavior = scrollBehavior,
                     onSave = { uiPlatform.showToast(savedMsg) },
                     onSaveTemplate = { showGoogleTemplateDialog = true },
@@ -210,7 +208,6 @@ fun DeviceProfileScreen(
                         viewModel.deleteGoogleTemplate(name)
                         uiPlatform.showToast(savedMsg)
                     },
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                 )
                 return@HorizontalPager
             }
@@ -320,21 +317,14 @@ private fun GoogleIdentityPage(
     viewModel: DeviceProfileViewModel,
     modifier: Modifier,
     innerPadding: PaddingValues,
-<<<<<<< HEAD
-=======
     scrollBehavior: ScrollBehavior,
     onSave: () -> Unit,
     onSaveTemplate: () -> Unit,
     onRequestDeleteTemplate: (String) -> Unit,
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val gsfId = viewModel.googleGsfId.value
     var draft by remember(gsfId) { mutableStateOf(gsfId) }
-<<<<<<< HEAD
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().then(modifier),
-=======
     val overrides by viewModel.googleDeviceOverrides.collectAsStateWithLifecycle()
     val deviceSource by viewModel.googleDeviceSource.collectAsStateWithLifecycle()
     val snapshot = remember(overrides, deviceSource) { viewModel.googleDeviceSnapshot() }
@@ -351,7 +341,6 @@ private fun GoogleIdentityPage(
             .scrollEndHaptic()
             .overScrollVertical()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(
             start = innerPadding.calculateStartPadding(layoutDirection) + 12.dp,
@@ -360,60 +349,6 @@ private fun GoogleIdentityPage(
             bottom = innerPadding.calculateBottomPadding() + PageVerticalPadding,
         ),
     ) {
-<<<<<<< HEAD
-        item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(1.dp, MiuixTheme.colorScheme.onSurfaceSecondary, RoundedCornerShape(8.dp)),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        BasicTextField(
-                            value = draft,
-                            onValueChange = {
-                                draft = it
-                                viewModel.setGoogleGsfId(it)
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                        )
-                        Box(
-                            Modifier
-                                .width(1.dp)
-                                .height(22.dp)
-                                .background(MiuixTheme.colorScheme.onSurfaceSecondary),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clickable(enabled = !viewModel.googleGsfIdLoading.value) { viewModel.resetGoogleIdentity() }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                        ) {
-                            Text(
-                                text = if (viewModel.googleGsfIdLoading.value) "获取中…" else "从云端重新获取",
-                                style = MiuixTheme.textStyles.body2,
-                                color = if (viewModel.googleGsfIdLoading.value) MiuixTheme.colorScheme.onSurfaceSecondary else MiuixTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-                    val gsfError = viewModel.googleGsfIdError.value
-                    if (gsfError.isNotBlank()) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = gsfError,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onErrorContainer,
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "身份 ID 是 Google Play 识别设备的编号，决定能看到哪些应用",
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceSecondary,
-=======
         item(key = "google-source") {
             Card(modifier = Modifier.fillMaxWidth()) {
                 // 来源下拉：预置信息 / 从设备获取 / 已保存的模板（模板名直接列进来，选中即套用）
@@ -508,7 +443,6 @@ private fun GoogleIdentityPage(
                         ),
                         onClick = { onRequestDeleteTemplate(matchedTemplate) },
                         modifier = Modifier.fillMaxWidth(),
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                     )
                 }
             }

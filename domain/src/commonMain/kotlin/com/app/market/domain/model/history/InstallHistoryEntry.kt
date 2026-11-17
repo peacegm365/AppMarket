@@ -23,15 +23,9 @@ data class InstallHistoryEntry(
     val success: Boolean,
     val timestamp: Long,
     val detail: String = "",
-<<<<<<< HEAD
-    val source: AppSource? = null,
-    /** 来源里的应用 id（详情页需要）；历史数据里没有时为 0。 */
-    val appId: Long = 0L,
-=======
 val source: AppSource? = null,
     /** 来源里的应用 id（详情页需要）；历史数据里没有时为 0。 */
     val appId: Long = 0L,
     /** 安装方式（STANDARD / ROOT / SHIZUKU / DHIZUKU / SYSTEM / THIRD_PARTY），旧记录为空。 */
     val installerMode: String = "",
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 )

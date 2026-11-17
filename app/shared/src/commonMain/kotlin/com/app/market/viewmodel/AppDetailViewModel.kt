@@ -224,10 +224,7 @@ class AppDetailViewModel(
                 runCatchingCancellable {
                     downloadMeta(app, app.actionKind() == AppActionKind.UPDATE, _selectedAssetName.value)
                 }
-<<<<<<< HEAD
-=======
                     // 下载完成即自动安装（「下载」按钮只是入口文案）
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                     .onSuccess { downloads.start(it) }
                     .onFailure { uiPlatform.showToast(it.message ?: "Download failed") }
             } finally {

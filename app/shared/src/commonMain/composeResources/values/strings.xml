@@ -59,12 +59,9 @@
     <string name="check_timeout">Update check timeout</string>
     <string name="check_timeout_summary">Skip a source that does not respond in time and report which ones were skipped</string>
     <string name="check_timeout_value">%1$d s</string>
-<<<<<<< HEAD
-=======
     <string name="receive_prerelease">Receive test builds</string>
     <string name="test_version">Beta</string>
     <string name="receive_prerelease_summary">Also treat GitLab upcoming (pre-release) versions as self-update candidates. When off, only stable releases are offered</string>
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     <string name="show_system_apps">Show system app</string>
     <string name="show_system_apps_summary">Include system app updates in the list</string>
     <string name="no_updates">All apps are up to date</string>
@@ -409,11 +406,7 @@
     <string name="about_license_intro_shizuku">Root-free silent install support</string>
     <string name="about_license_intro_dhizuku">Borrows device owner rights for root-free silent installs</string>
     <string name="about_license_intro_composemedia">Media player component integration</string>
-<<<<<<< HEAD
-    <string name="about_license_intro_installerx">UI design language &amp; animation reference</string>
-=======
     <string name="about_license_intro_installerx">Reference for UI design, animations and install logic</string>
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     <string name="about_license_intro_appharbor">Sibling fork, source settings reference</string>
     <string name="update_source_skipped">%1$s timed out and was skipped</string>
     <string name="check_update">Check for updates</string>
@@ -500,12 +493,9 @@
     <string name="only_uninstalled">Only show not installed</string>
     <string name="proxy_unreachable">Proxy is not running (port %1$s)</string>
     <string name="proxy_unreachable_hint">Open Settings → Proxy and start the built-in core again, or change the port.</string>
-<<<<<<< HEAD
-=======
     <string name="liquid_style_off">Off</string>
     <string name="liquid_style_classic">Classic</string>
     <string name="liquid_style_os4">OS4</string>
     <string name="installer_mode_system">System privilege silent install</string>
     <string name="installer_mode_system_summary">Install silently when this app holds INSTALL_PACKAGES (system app or granted via ADB)</string>
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 </resources>

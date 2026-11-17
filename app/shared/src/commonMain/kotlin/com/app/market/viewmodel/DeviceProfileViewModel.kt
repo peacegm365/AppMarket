@@ -91,8 +91,6 @@ class DeviceProfileViewModel(
         viewModelScope.launch { updatePrefs.setGoogleDeviceSource(value) }
     }
 
-<<<<<<< HEAD
-=======
     /** Google Play 设备信息自定义覆盖（字段名 → 覆盖值）。 */
     val googleDeviceOverrides = updatePrefs.googleDeviceOverrides
 
@@ -133,7 +131,6 @@ class DeviceProfileViewModel(
         viewModelScope.launch { updatePrefs.deleteGoogleDeviceTemplate(name) }
     }
 
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     private val _profiles = MutableStateFlow<Map<AppSource, MarketProfile>>(emptyMap())
     val profiles: StateFlow<Map<AppSource, MarketProfile>> = _profiles.asStateFlow()
 

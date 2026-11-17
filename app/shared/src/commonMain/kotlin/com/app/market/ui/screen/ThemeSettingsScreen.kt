@@ -47,15 +47,12 @@ import com.app.market.resources.home_page_downloads
 import com.app.market.resources.home_page_games
 import com.app.market.resources.home_page_settings
 import com.app.market.resources.home_page_summary
-<<<<<<< HEAD
-=======
 import com.app.market.resources.theme_top_right_action
 import com.app.market.resources.theme_top_right_action_summary
 import com.app.market.resources.theme_top_right_action_page_summary
 import com.app.market.resources.top_right_action_download
 import com.app.market.resources.top_right_action_off
 import com.app.market.resources.top_right_action_search
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 import com.app.market.resources.theme_section_startup
 import com.app.market.domain.model.theme.BottomBarTab
 import com.app.market.domain.model.theme.DownloadSourceBadge
@@ -159,8 +156,6 @@ fun ThemeSettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val hiddenTabs by viewModel.hiddenTabs.collectAsStateWithLifecycle()
-<<<<<<< HEAD
-=======
     val bottomBarTabOrder by viewModel.bottomBarTabOrder.collectAsStateWithLifecycle()
     val topRightFunctions by viewModel.topRightFunctions.collectAsStateWithLifecycle()
     // 右上角功能开启的入口自动隐藏对应底栏标签
@@ -172,7 +167,6 @@ fun ThemeSettingsScreen(
     }
     // 右上角功能弹框展开态；长按拖动底栏标签时自动收起
     var topRightExpanded by remember { mutableStateOf(false) }
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     val homePage by viewModel.homePage.collectAsStateWithLifecycle()
     ThemeSettingsContent(
         state = state,
@@ -411,13 +405,9 @@ private fun ThemeSettingsContent(
             }
             item(key = "home-page") {
                 val homePageOptions = HomePage.entries
-<<<<<<< HEAD
-                    .filterNot { it.barTabKey() in hiddenTabs }
-=======
                     // 手动隐藏 / 右上角功能接管的标签不作为可选首页
                     .filterNot { it.barTabKey() in hiddenTabs }
                     .filterNot { it.barTabKey() in functionHiddenTabs }
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                 CardSegmentContainer(isFirst = true, isLast = true, horizontalPadding = 0.dp) {
                     AppSpinnerPreference(
                         items = homePageOptions.map { stringResource(it.labelRes) },

@@ -71,7 +71,7 @@ internal object InstallNotifications {
     data class OngoingContent(
         val title: String,
         val text: String,
-        val percent: Float?,
+        val percent: Int?,
         val installing: Boolean,
         val cancelablePackage: String?,
         val iconUrl: String,
@@ -125,16 +125,11 @@ internal object InstallNotifications {
         )
     }
 
-<<<<<<< HEAD
-    private fun downloadRank(state: DownloadState): Float =
-        if (state.phase == DownloadPhase.INSTALLING) 100f else state.progress ?: 0f
-=======
     /** 正文带实时百分比：只写状态词会让用户看到「进度过半还在下载中」。 */
     private fun phaseText(context: Context, phase: DownloadPhase, percent: Int?): String {
         val label = phaseLabel(context, phase)
         return if (percent != null) "$label · $percent%" else label
     }
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 
     private fun downloadRank(state: DownloadState): Int =
         if (state.phase == DownloadPhase.INSTALLING) 100 else state.progress?.toInt() ?: 0
@@ -173,7 +168,7 @@ internal object InstallNotifications {
         } else {
             when {
                 content.installing -> builder.setProgress(0, 0, true)
-                content.percent != null -> builder.setProgress(100, content.percent.toInt(), false)
+                content.percent != null -> builder.setProgress(100, content.percent, false)
                 else -> builder.setProgress(0, 0, true)
             }
         }
@@ -288,7 +283,7 @@ internal object InstallNotifications {
             .setStyledByProgress(true)
         when {
             content.installing -> style.setProgress(SEGMENT_DOWNLOAD + SEGMENT_INSTALL / 2)
-            content.percent != null -> style.setProgress((content.percent * SEGMENT_DOWNLOAD / 100).toInt())
+            content.percent != null -> style.setProgress(content.percent * SEGMENT_DOWNLOAD / 100)
             else -> style.setProgressIndeterminate(true)
         }
         builder.setStyle(style)

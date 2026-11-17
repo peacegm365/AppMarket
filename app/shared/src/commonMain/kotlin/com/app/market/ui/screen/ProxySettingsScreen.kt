@@ -93,10 +93,6 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import com.app.market.ui.component.AppSpinnerPreference
-<<<<<<< HEAD
-import com.app.market.ui.widget.MiuixNodeDropdown
-=======
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -290,22 +286,6 @@ fun ProxySettingsScreen(onBack: () -> Unit) {
                                 )
                             }
                         }
-<<<<<<< HEAD
-                        // 节点切换：下拉里带延迟；「自动选择」是内核里的 url-test 组
-                        val nodeNames = clashNodes.distinct()
-                        MiuixNodeDropdown(
-                            title = stringResource(Res.string.proxy_node),
-                            value = currentNode,
-                            nodes = nodeNames,
-                            delays = delays,
-                            timeouts = timeouts,
-                            selected = currentNode,
-                            onSelect = { name ->
-                                scope.launch {
-                                    runCatching { clash.selectNode(name) }
-                                        .onSuccess { repository.setSelectedNode(name) }
-                                        .onFailure { switchError = it.message ?: it.toString() }
-=======
                         // 节点切换：与「来源设置」等其它下拉完全同一套写法（AppSpinnerPreference →
                         // miuix GlassDropdownPreference），位置/动画/尺寸全由组件决定，不自绘弹层。
                         // 延迟与超时只作为选项文字的一部分（组件只接受纯字符串）。
@@ -332,7 +312,6 @@ fun ProxySettingsScreen(onBack: () -> Unit) {
                                             .onSuccess { repository.setSelectedNode(target) }
                                             .onFailure { switchError = it.message ?: it.toString() }
                                     }
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                                 }
                             },
                         )
@@ -403,8 +382,6 @@ fun ProxySettingsScreen(onBack: () -> Unit) {
 }
 
 /** 「12/87 · 最快 96 · 平均 143 ms」；只测到一半也照样显示。 */
-<<<<<<< HEAD
-=======
 /**
  * 按「显示宽度」截断节点名，给延迟腾出位置。
  *
@@ -426,7 +403,6 @@ private fun nodeLabelBudget(name: String, budget: Double): String {
     return name
 }
 
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 private fun delaySummary(delays: Map<String, Int>, total: Int): String {
     if (delays.isEmpty()) return ""
     val sorted = delays.values.sorted()

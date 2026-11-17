@@ -1,7 +1,5 @@
 package com.app.market.ui.screen
 
-<<<<<<< HEAD
-=======
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -9,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Column
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -38,11 +35,8 @@ import com.app.market.resources.Res
 import com.app.market.resources.check_timeout
 import com.app.market.resources.check_timeout_summary
 import com.app.market.resources.check_timeout_value
-<<<<<<< HEAD
-=======
 import com.app.market.resources.receive_prerelease
 import com.app.market.resources.receive_prerelease_summary
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 import com.app.market.resources.about
 import com.app.market.resources.about_summary
 import com.app.market.resources.app_detail
@@ -350,8 +344,6 @@ fun SettingsCategoryScreen(
                                     updatesViewModel.setCheckTimeoutSeconds(timeoutOptions[index])
                                 },
                             )
-<<<<<<< HEAD
-=======
                             val receivePrerelease by updatesViewModel.receivePrerelease
                                 .collectAsStateWithLifecycle()
                             SwitchPreference(
@@ -360,7 +352,6 @@ fun SettingsCategoryScreen(
                                 checked = receivePrerelease,
                                 onCheckedChange = updatesViewModel::setReceivePrerelease,
                             )
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                             SwitchPreference(
                                 title = stringResource(Res.string.show_system_apps),
                                 summary = stringResource(Res.string.show_system_apps_summary),
@@ -475,16 +466,12 @@ fun SettingsCategoryScreen(
                                     checked = installerState.multiThreadDownloadEnabled,
                                     onCheckedChange = installerSettingsViewModel::setMultiThreadDownloadEnabled,
                                 )
-<<<<<<< HEAD
-                                if (installerState.multiThreadDownloadEnabled) {
-=======
                                 AnimatedVisibility(
                                     visible = installerState.multiThreadDownloadEnabled,
                                     enter = expandVertically(tween(200)) + fadeIn(tween(200)),
                                     exit = shrinkVertically(tween(150)) + fadeOut(tween(150)),
                                 ) {
                                     Column(Modifier.fillMaxWidth()) {
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                                     AppSpinnerPreference(
                                         title = stringResource(Res.string.download_connections),
                                         summary = stringResource(Res.string.download_connections_summary),
@@ -529,11 +516,8 @@ fun SettingsCategoryScreen(
                                             installerSettingsViewModel.setPartMaxRetries(partRetryOptions[it])
                                         },
                                     )
-<<<<<<< HEAD
-=======
                                 
                                     }
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                                 }
                             }
                             if (installerState.installationSupported) {

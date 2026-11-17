@@ -27,12 +27,9 @@ internal class GooglePlayRepositoryImpl(
     private val api: GooglePlayApi,
     private val installedPackages: InstalledPackagesRepository,
 ) : GooglePlayRepository {
-<<<<<<< HEAD
-=======
     override fun devicePropertiesSnapshot(): Map<String, String> =
         com.app.market.data.remote.google.GoogleDeviceProperties
 
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     override fun currentGsfId(): String? = api.currentGsfId()
     override fun setGsfId(id: String) = api.setGsfId(id)
 
@@ -178,11 +175,8 @@ internal class GooglePlayRepositoryImpl(
             installedBaseApkPath = local.installedBaseApkPath,
             icon = local.icon,
             changeLog = local.changeLog,
-<<<<<<< HEAD
-=======
             // 不写 source 会落到默认值 XIAOMI，安装时 installer 会被写成小米商店
             source = AppSource.GOOGLE,
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
         )
     }
 }

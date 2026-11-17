@@ -38,11 +38,8 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Download
-<<<<<<< HEAD
-=======
 import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.SelectAll
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -148,9 +145,6 @@ private val ActivePhases = listOf(
     DownloadPhase.PAUSED,
     DownloadPhase.INSTALLING,
     DownloadPhase.AWAITING_USER_ACTION,
-<<<<<<< HEAD
-)
-=======
 )
 
 
@@ -215,4 +209,3 @@ fun TopRightSelectAllButton(
         )
     }
 }
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)

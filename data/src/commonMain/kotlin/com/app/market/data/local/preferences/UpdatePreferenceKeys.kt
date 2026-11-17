@@ -23,13 +23,10 @@ object UpdatePreferenceKeys {
     val LastClipboardLink = StringPreferenceKey(NS, "last_clipboard_link")
     /** Google Play 商店地区：auto=跟随出口 IP，其余为 ISO-3166 两位国家码。 */
     val GoogleRegion = StringPreferenceKey(NS, "google_region")
-<<<<<<< HEAD
-=======
     /** Google Play 设备信息自定义覆盖：`key=value` 每行一条。 */
     val GoogleDeviceOverrides = StringPreferenceKey(NS, "google_device_overrides")
     /** Google Play 设备信息模板：模板名 → 字段覆盖。 */
     val GoogleDeviceTemplates = StringPreferenceKey(NS, "google_device_templates")
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     /** Google Play device source: false=preset (Pixel 9a), true=from device (local Build). */
     val GoogleDeviceSource = BooleanPreferenceKey(NS, "google_device_source", false)
     val HomePage = StringPreferenceKey(NS, "home_page")
@@ -55,12 +52,9 @@ object UpdatePreferenceKeys {
     /** 单来源检查更新超时（秒），空/非法值回退默认值。 */
     val CheckTimeoutSeconds = StringPreferenceKey(NS, "check_timeout_seconds")
 
-<<<<<<< HEAD
-=======
     /** 自更新是否接收 GitLab 预发布（Upcoming Release）版本。 */
     val ReceivePrerelease = BooleanPreferenceKey(NS, "receive_prerelease", false)
 
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     /** 更新来源优先级：用户为「全部」来源自定义的检查顺序，空值回退默认顺序。 */
     val UpdateSourcePriority = StringPreferenceKey(NS, "update_source_priority")
 }

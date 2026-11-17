@@ -502,10 +502,7 @@ internal class AndroidDownloadDataSource(
                 it.copy(phase = if (localInstall) DownloadPhase.INSTALLING else DownloadPhase.QUEUED)
             }
             is InstallEvent.Progress -> {
-<<<<<<< HEAD
-=======
                 if (localInstall) return
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                 // completed 单调取峰值：写会话阶段从 0 重新累计也不会造成进度回退
                 val effCompleted = completedMeters.merge(original.taskKey, event.completed, ::maxOf) ?: event.completed
                 val percent = if (event.total > 0L) {
@@ -850,10 +847,7 @@ internal class AndroidDownloadDataSource(
         changeLog = request.changeLog,
         apkSize = request.apkSize,
         installedVersionName = request.installedVersionName,
-<<<<<<< HEAD
-=======
         installAfterDownload = installAfterDownload,
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     )
 
     private fun DownloadMeta.toInstallRequest(
@@ -1026,15 +1020,9 @@ private class SpeedMeter {
         const val WINDOW_NANOS = 3_000_000_000L
         /** 样本最小间隔 200 毫秒。 */
         const val MIN_SAMPLE_INTERVAL_NANOS = 200_000_000L
-<<<<<<< HEAD
-        /** 计算速度所需的最小窗口跨度：不足 1 秒不发布，避免起步尖峰。 */
-        const val MIN_WINDOW_NANOS = 1_000_000_000L
-        const val PUBLISH_INTERVAL_NANOS = 1_000_000_000L
-=======
         /** 计算速度所需的最小窗口跨度：不足 500 毫秒不发布，避免起步尖峰。 */
         const val MIN_WINDOW_NANOS = 500_000_000L
         /** 显示值发布节流：300 毫秒，降低「速度显示慢半拍」观感。 */
         const val PUBLISH_INTERVAL_NANOS = 300_000_000L
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     }
 }

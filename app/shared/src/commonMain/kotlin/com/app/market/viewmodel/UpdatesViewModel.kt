@@ -46,12 +46,9 @@ import org.jetbrains.compose.resources.getString
 /** 自更新行的虚拟 appId（自更新不来自任何市场源）。 */
 internal const val SELF_UPDATE_APP_ID = -1L
 
-<<<<<<< HEAD
-=======
 /** 版本段开头的数字部分：容忍 v2.4.5fix 这种带字母后缀的 tag 段。 */
 private val LeadingDigitsRegex = Regex("^" + "\\d+")
 
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 
 @Immutable
 data class UpdatesUiState(
@@ -273,8 +270,6 @@ class UpdatesViewModel(
     /** 单来源检查超时毫秒数；卡死的源超过该时长即跳过。 */
     private fun checkTimeoutMillis(): Long = prefs.checkTimeoutSeconds.value.coerceAtLeast(1) * 1000L
 
-<<<<<<< HEAD
-=======
     /** 从更新列表里移除某个应用（安装被系统拒绝后，这条更新已经没有意义）。 */
     private fun removeUpdateRow(packageName: String) {
         _raw.update { raw ->
@@ -285,7 +280,6 @@ class UpdatesViewModel(
         }
     }
 
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     /** 剔除已装版本已追平/超过目标版本的条目（检查更新进行中安装完成时，来源结果会把它重新带回来）。 */
     private fun dropAlreadyInstalled(apps: List<MarketAppInfo>): List<MarketAppInfo> =
         apps.filterNot { app ->
@@ -304,13 +298,10 @@ class UpdatesViewModel(
     val showUpdateSource: StateFlow<Boolean> = prefs.showUpdateSource
     fun setShowUpdateSource(value: Boolean) = persist { prefs.setShowUpdateSource(value) }
 
-<<<<<<< HEAD
-=======
     /** 是否把 GitLab 预发布（Upcoming Release）也算作自更新候选。 */
     val receivePrerelease: StateFlow<Boolean> = prefs.receivePrerelease
     fun setReceivePrerelease(value: Boolean) = persist { prefs.setReceivePrerelease(value) }
 
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     /** 下拉刷新：重新跑一遍更新检查。 */
     fun refresh() = runCheck()
 
@@ -604,14 +595,6 @@ class UpdatesViewModel(
         source = AppSource.GITLAB,
     )
 
-<<<<<<< HEAD
-    private fun isSelfUpdateNewer(tag: String): Boolean {
-        val remote = parseSelfUpdateTag(tag) ?: return false
-        // 用本机实际版本做基准，避免发版时漏改常量导致同版本反复推送
-        val current = parseSelfUpdateTag(VersionInfo.VERSION_NAME) ?: return false
-        for (index in remote.indices) {
-            if (remote[index] != current[index]) return remote[index] > current[index]
-=======
     private fun isSelfUpdateNewer(update: SelfUpdate): Boolean {
         // 版本名、versionCode 任意一个更高就推送：
         // - 版本名牌（tag）更高 → 正常的新版本
@@ -631,7 +614,6 @@ class UpdatesViewModel(
             result
         } else {
             false
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
         }
         return codeNewer || nameNewer
     }

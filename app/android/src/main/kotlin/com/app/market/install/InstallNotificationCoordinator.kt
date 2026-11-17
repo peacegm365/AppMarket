@@ -331,13 +331,7 @@ internal class InstallNotificationCoordinator(
                     mode = focus.mode,
                     title = content.title,
                     content = content.text,
-<<<<<<< HEAD
-                    percent = content.percent?.toInt(),
-                    float = false,
-                    appIcon = appIcon,
-=======
                     percent = content.percent,
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                     capsuleStatus = content.capsuleStatus,
                     appIcon = appIcon,
                     actions = content.cancelablePackage?.let { packageName ->

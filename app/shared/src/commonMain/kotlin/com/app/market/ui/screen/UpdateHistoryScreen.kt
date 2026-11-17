@@ -242,13 +242,6 @@ private fun HistoryRow(
     Column(
         Modifier
             .fillMaxWidth()
-<<<<<<< HEAD
-            .clickable { onOpenDetail(entry) },
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        HistoryRecordRow(
-            icon = entry.icon,
-=======
             .clickable { onShowDetail(entry) },
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -260,7 +253,6 @@ private fun HistoryRow(
             entry.source == AppSource.LSPOSED -> LsposedModuleIconMarker
             else -> entry.icon
         },
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
             title = appDisplayName(entry.displayName, entry.source),
             subtitle = if (entry.previousVersionName.isEmpty()) {
                 stringResource(Res.string.update_history_first_install, entry.versionName)

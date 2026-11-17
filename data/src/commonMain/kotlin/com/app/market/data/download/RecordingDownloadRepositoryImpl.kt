@@ -9,10 +9,7 @@ import com.app.market.domain.model.history.InstallHistoryEntry
 import com.app.market.domain.model.update.UpdateHistoryEntry
 import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.InstallHistoryRepository
-<<<<<<< HEAD
-=======
 import com.app.market.domain.repository.InstallerPreferencesRepository
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 import com.app.market.domain.repository.PackageRepository
 import com.app.market.domain.repository.SavedPackageRepository
 import com.app.market.domain.repository.UpdateHistoryRepository
@@ -38,10 +35,6 @@ internal class RecordingDownloadRepositoryImpl(
     private val savedPackages: SavedPackageRepository,
     private val updatePrefs: UpdatePreferencesRepository,
     private val installLog: InstallHistoryRepository,
-<<<<<<< HEAD
-    private val scope: CoroutineScope,
-) : DownloadRepository by delegate {
-=======
     private val installerPrefs: InstallerPreferencesRepository,
     private val scope: CoroutineScope,
 ) : DownloadRepository by delegate {
@@ -49,7 +42,6 @@ internal class RecordingDownloadRepositoryImpl(
     private suspend fun currentInstallerMode(): String =
         runCatching { installerPrefs.mode().key }.getOrDefault("")
 
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     init {
         // 缓存最后一次看到的下载状态：安装广播到达时任务可能已被清理，
         // 靠它补回「应用名 / 图标 / 来源」，不再只能写包名且没有来源标签。
@@ -81,10 +73,7 @@ internal class RecordingDownloadRepositoryImpl(
                                             timestamp = nowEpochMillis(),
                                             source = st.source,
                                             appId = st.appId,
-<<<<<<< HEAD
-=======
                                             installerMode = currentInstallerMode(),
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                                         ),
                                     )
                                 }.onFailure { debugLog("InstallHistory") { "record download $pkg failed: $it" } }
@@ -119,10 +108,7 @@ internal class RecordingDownloadRepositoryImpl(
                                         detail = detail,
                                         source = st.source,
                                         appId = st.appId,
-<<<<<<< HEAD
-=======
                                             installerMode = currentInstallerMode(),
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                                     ),
                                 )
                             }.onFailure { debugLog("InstallHistory") { "record failure $pkg failed: $it" } }
@@ -152,10 +138,7 @@ internal class RecordingDownloadRepositoryImpl(
                             timestamp = nowEpochMillis(),
                             source = st?.source,
                             appId = st?.appId ?: 0L,
-<<<<<<< HEAD
-=======
                             installerMode = currentInstallerMode(),
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                         ),
                     )
                 }.onFailure { debugLog("InstallHistory") { "record install $packageName failed: $it" } }

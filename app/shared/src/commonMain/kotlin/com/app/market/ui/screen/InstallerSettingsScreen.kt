@@ -38,11 +38,8 @@ import com.app.market.resources.installer_dexopt_force_summary
 import com.app.market.resources.installer_dexopt_mode
 import com.app.market.resources.installer_delete_after_install
 import com.app.market.resources.installer_delete_after_install_summary
-<<<<<<< HEAD
-=======
 import com.app.market.resources.installer_manual_dexopt
 import com.app.market.resources.installer_manual_dexopt_summary
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 import com.app.market.resources.installer_mode_dhizuku
 import com.app.market.resources.installer_mode_dhizuku_summary
 import com.app.market.resources.installer_mode_default
@@ -150,15 +147,11 @@ fun InstallerSettingsScreen(
                     )
                     InstallerModeRow(
                         label = stringResource(Res.string.installer_mode_dhizuku),
-<<<<<<< HEAD
-                        summary = stringResource(Res.string.installer_mode_dhizuku_summary),
-=======
                         summary = if (privileges.dhizukuAvailable) {
                             "可用（Dhizuku）"
                         } else {
                             stringResource(Res.string.installer_mode_dhizuku_summary)
                         },
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                         selected = state.mode == InstallerMode.DHIZUKU,
                         onClick = { viewModel.setMode(InstallerMode.DHIZUKU) },
                     )
@@ -275,22 +268,6 @@ fun InstallerSettingsScreen(
                 Card(modifier = Modifier.fillMaxWidth()) {
                     // 「保存到 Download 目录」开关已移除（对系统安装器而言没有实际作用）；
                     // 只保留第三方安装器的「安装后删除安装包」
-<<<<<<< HEAD
-                    if (deleteAfterInstall) {
-                        SwitchPreference(
-                            title = stringResource(Res.string.installer_delete_after_install),
-                            summary = stringResource(Res.string.installer_delete_after_install_summary),
-                            checked = !state.saveToDownloads,
-                            onCheckedChange = { checked ->
-                                viewModel.setSaveToDownloads(!checked)
-                            },
-                        )
-                    }
-                    if (
-                        state.mode == InstallerMode.STANDARD &&
-                        state.userActionNotRequiredConfigurable
-                    ) {
-=======
                     val autoDeleteState = remember { mutableStateOf(true) }
                     LaunchedEffect(Unit) {
                         autoDeleteState.value = viewModel.deletePackageAfterInstall()
@@ -305,7 +282,6 @@ fun InstallerSettingsScreen(
                         },
                     )
                     if (deleteAfterInstall) {
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                         SwitchPreference(
                             title = stringResource(Res.string.installer_delete_after_install),
                             summary = stringResource(Res.string.installer_delete_after_install_summary),

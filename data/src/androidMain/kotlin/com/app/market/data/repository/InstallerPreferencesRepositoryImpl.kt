@@ -343,9 +343,6 @@ internal class InstallerPreferencesRepositoryImpl(
         const val DEFAULT_PART_MAX_RETRIES = 10
         val CONCURRENT_DOWNLOADS_RANGE = 1..8
         const val DEFAULT_CONCURRENT_DOWNLOADS = 3
-<<<<<<< HEAD
-}
-=======
         val DEXOPT_MODES = setOf("verify", "speed-profile", "speed", "everything")
         const val DEFAULT_DEXOPT_MODE = "speed-profile"
         val INSTALLER_SOURCE_MODES = setOf("default", "google_play", "custom")
@@ -355,5 +352,4 @@ internal class InstallerPreferencesRepositoryImpl(
         const val ROOT_DETECTION_PATH = "/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk/bin"
         val VERSION_REGEX = Regex("""\d+(?:\.\d+)+""")
     }
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 }

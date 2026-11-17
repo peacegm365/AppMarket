@@ -31,24 +31,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.history.InstallHistoryAction
-<<<<<<< HEAD
-=======
 import com.app.market.domain.model.market.AppSource
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 import com.app.market.domain.model.history.InstallHistoryEntry
 import com.app.market.ui.component.AppIcon
 import com.app.market.ui.component.AppTextButton
 import com.app.market.ui.component.CardSegmentContainer
-<<<<<<< HEAD
-import com.app.market.ui.component.HistoryRecordRow
-=======
 import com.app.market.ui.component.HistoryDetailDialog
 import com.app.market.ui.component.HistoryRecordRow
 import com.app.market.ui.component.LsposedModuleIconMarker
 import com.app.market.ui.component.SelfAppIconMarker
 import com.app.market.viewmodel.SELF_UPDATE_APP_ID
 import com.app.market.ui.component.installerModeLabel
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 import com.app.market.ui.component.MarketScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.SectionTitle
@@ -56,10 +49,7 @@ import com.app.market.ui.util.appDisplayName
 import com.app.market.ui.util.appSourceLabel
 import com.app.market.ui.util.appSourceBrandColor
 import com.app.market.ui.util.currentLocalDate
-<<<<<<< HEAD
-=======
 import com.app.market.ui.util.formatDateTimeFull
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 import com.app.market.ui.util.formatSize
 import com.app.market.ui.util.formatTimeHm
 import com.app.market.ui.util.localDateOf
@@ -91,11 +81,8 @@ fun InstallHistoryScreen(
 ) {
     val entries by viewModel.entries.collectAsStateWithLifecycle()
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
-<<<<<<< HEAD
-=======
     // 点卡片看这次记录的详情（对齐 InstallerX-Revived），不再直接跳应用详情页
     var detailEntry by remember { mutableStateOf<InstallHistoryEntry?>(null) }
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 
     MarketScaffold(
         title = "安装历史",
@@ -163,11 +150,7 @@ fun InstallHistoryScreen(
                         Column(
                             Modifier
                                 .fillMaxWidth()
-<<<<<<< HEAD
-                                .clickable { onOpenDetail(entry) },
-=======
                                 .clickable { detailEntry = entry },
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                         ) {
                             InstallHistoryRow(entry = entry)
                         }
@@ -201,8 +184,6 @@ fun InstallHistoryScreen(
             )
         }
     }
-<<<<<<< HEAD
-=======
 
     detailEntry?.let { entry ->
         val actionLabel = if (entry.action == InstallHistoryAction.INSTALL) "安装" else "下载"
@@ -227,7 +208,6 @@ fun InstallHistoryScreen(
             exportPrefix = "install",
         )
     }
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 }
 
 @Composable
@@ -248,9 +228,6 @@ private fun InstallHistoryRow(entry: InstallHistoryEntry) {
     }
     val statusLabel = if (entry.success) "${actionLabel}成功" else "${actionLabel}失败"
     HistoryRecordRow(
-<<<<<<< HEAD
-        icon = entry.icon,
-=======
         // LSPosed 模块在仓库里没有应用图标（取到的是作者头像 / README 首图），统一内置图标
         icon = when {
             // AppMarket 自己的记录（自更新）没有网络图标，用内置启动图标
@@ -258,7 +235,6 @@ private fun InstallHistoryRow(entry: InstallHistoryEntry) {
             entry.source == AppSource.LSPOSED -> LsposedModuleIconMarker
             else -> entry.icon
         },
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
         title = appDisplayName(entry.displayName, entry.source),
         //副标题给版本号 / 体积 / 详情；名字已经在标题上，别再重复包名
         subtitle = buildString {

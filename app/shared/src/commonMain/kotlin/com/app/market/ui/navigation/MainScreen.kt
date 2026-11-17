@@ -22,13 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import com.app.market.ui.component.DownloadStatusButton
-<<<<<<< HEAD
-=======
 import com.app.market.ui.component.FloatingBottomBar
 import com.app.market.ui.component.FloatingBottomBarItem
 import com.app.market.ui.component.TopRightSearchButton
 import com.app.market.ui.component.TopRightSelectAllButton
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -449,31 +446,6 @@ fun MainPage(
                             }
                         }
                     }
-<<<<<<< HEAD
-                    // 低版本（< Android 13）无 RenderEffect，玻璃栏不可用时回退经典栏
-                    if (!enableFloatingBottomBar || !isRuntimeShaderSupported()) {
-                        classicBar()
-                    } else {
-                        // OS4 glass 悬浮底栏（miuix-glass）：玻璃胶囊 + GlassMotion 动画；宽度按 tab 数收拢，不撑满全屏
-                        Box(
-                            modifier = Modifier.width(
-                                (if (tabs.size > 4) 56.dp else 76.dp) * tabs.size + 16.dp,
-                            ),
-                        ) {
-                            GlassNavigationBar(
-                            items = tabs.map { tab ->
-                                GlassNavigationItem(
-                                    icon = tab.icon,
-                                    label = stringResource(tab.labelRes),
-                                    contentDescription = stringResource(tab.labelRes),
-                                    badge = navigationBadge(tab, updatesState.updates.size),
-                                )
-                            },
-                            selectedIndex = mainPagerState.selectedPage,
-                            onSelect = { index -> onTabClick(index, tabs[index]) },
-                            backdrop = if (enableFloatingBottomBarBlur) glassBackdrop else null,
-                            )
-=======
                     // 多选模式：底栏变成「忽略本次 / 永久忽略」操作栏
                     if (multiSelectMode) {
                         Row(
@@ -547,7 +519,6 @@ fun MainPage(
                                     )
                                 }
                             }
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                         }
                     } else {
                         // 悬浮底栏本体不变：「液态玻璃」只换材质（Bionic 液态预设），高度与间距和 OS4 完全一致
@@ -596,21 +567,6 @@ fun MainPage(
                         ),
                     padding.calculateBottomPadding(),
                 )
-<<<<<<< HEAD
-                // 右上角下载入口（原底栏「下载」标签移到这里）：图标 + 环形进度 + 总速度
-                val downloadStates by downloadViewModel.downloadStates.collectAsStateWithLifecycle()
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .statusBarsPadding()
-                        // 整体再往上挪一点；右侧多留一点空间给速度文字
-                        .padding(top = 0.dp, bottom = 4.dp, start = 4.dp, end = 18.dp),
-                ) {
-                    DownloadStatusButton(
-                        states = downloadStates.values,
-                        onClick = { navigator.push(Route.DownloadingApps) },
-                    )
-=======
                 // 多选模式：右上角功能变为「全选」按钮
                 if (multiSelectMode) {
                     Box(
@@ -648,7 +604,6 @@ fun MainPage(
                         }
                     }
                 }
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                 }
             }
         }

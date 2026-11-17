@@ -339,27 +339,13 @@ fun AppActionButton(
         val downloads = koinInject<DownloadRepository>()
         var removeConfirmVisible by remember { mutableStateOf(false) }
         val percent = downloadState.progress
-        // 安装/等待确认没有进度可展示：隐藏左侧取消入口，但仍走同一个进度按钮，
-        // 这样宽度来源与「下载中」完全一致（否则会因 Button 的 minWidth 更宽）
-        val installing = downloadState.phase == DownloadPhase.INSTALLING ||
-                downloadState.phase == DownloadPhase.AWAITING_USER_ACTION
         Box(modifier = modifier) {
             var progressButtonWidthPx by remember { mutableIntStateOf(0) }
-<<<<<<< HEAD
-            Column(
-                horizontalAlignment = Alignment.End,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(ActionCancelGap, Alignment.End),
-                ) {
-=======
             var buttonHeightPx by remember { mutableIntStateOf(0) }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(ActionCancelGap, Alignment.End),
             ) {
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                     // 进度控件左侧：取消（移除任务）入口，需二次确认；无背景、图标小而灰，靠拢进度条
                     // 用 AnimatedVisibility 让「下载中 ↔ 安装中」切换时宽度变化走动画，按钮不瞬跳
                     AnimatedVisibility(
@@ -384,11 +370,7 @@ fun AppActionButton(
                         label = when (downloadState.phase) {
                             DownloadPhase.PAUSED -> "继续"
                             DownloadPhase.INSTALLING -> stringResource(Res.string.installing_short)
-<<<<<<< HEAD
-                            DownloadPhase.AWAITING_USER_ACTION -> stringResource(Res.string.waiting_install_confirmation)
-=======
                             DownloadPhase.AWAITING_USER_ACTION -> stringResource(Res.string.installing_short)
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                             else -> stringResource(Res.string.downloading_short)
                         },
                         percentMode = downloadState.phase == DownloadPhase.DOWNLOADING && percent != null,
@@ -405,33 +387,20 @@ fun AppActionButton(
                             }
                         },
                         progressColor = if (actionKind == AppActionKind.INSTALL) AppInstallGreen else MiuixTheme.colorScheme.primary,
-<<<<<<< HEAD
-                        modifier = Modifier.onSizeChanged { progressButtonWidthPx = it.width },
-=======
                         modifier = Modifier.onSizeChanged {
                             progressButtonWidthPx = it.width
                             buttonHeightPx = it.height
                         },
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                         minHeight = minHeight,
                         insideMargin = insideMargin,
                     )
                 }
-<<<<<<< HEAD
-                // 速度文本参与布局（不再 offset 悬浮），出现/消失时高度变化走动画，
-// 父行逐帧重排 → 下载框平滑平移上去，而不是瞬间跳位
-                AnimatedVisibility(
-                    visible = downloadState.phase == DownloadPhase.DOWNLOADING,
-                    enter = fadeIn(tween(200)) + expandVertically(tween(200)),
-                    exit = fadeOut(tween(150)) + shrinkVertically(tween(150)),
-=======
             // 速度文本走最顶层 Popup：绘制在所有内容之上，谁也盖不住；
             // 位置仍是按钮右下角正下方，不参与布局、按钮不偏移
             if (downloadState.phase == DownloadPhase.DOWNLOADING) {
                 Popup(
                     popupPositionProvider = remember { SpeedBelowAnchorProvider() },
                     properties = PopupProperties(focusable = false),
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                 ) {
                     Text(
                         text = if (downloadState.speedBps > 0L) formatSpeed(downloadState.speedBps) else "0 B/S",
@@ -489,11 +458,6 @@ fun AppActionButton(
         installing -> stringResource(Res.string.installing_short)
         // Downloaded and waiting for the user to install it.
         pendingInstall -> stringResource(Res.string.install)
-<<<<<<< HEAD
-        else -> actionText
-    }
-    val click: () -> Unit = if (pendingInstall) ({ onInstallDownloaded(packageName) }) else onAction
-=======
         // 「安装」入口改成「下载」：点击后下载并自动安装
         actionKind == AppActionKind.INSTALL -> stringResource(Res.string.download)
         else -> actionText
@@ -503,7 +467,6 @@ fun AppActionButton(
         pendingInstall -> ({ onInstallDownloaded(packageName) })
         else -> onAction
     }
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     // "Open" (already installed) keeps the neutral look; install/更新 use outline style
     // (colored border + colored text, no fill): install green, update primary blue.
     val isInstallAction = actionKind == AppActionKind.INSTALL || pendingInstall
@@ -566,14 +529,9 @@ private fun DownloadProgressButton(
     val shownFraction = animatedFraction.value
     Box(
         modifier = modifier
-<<<<<<< HEAD
-            // 百分比模式下按钮宽度写死：否则「9%」和「100%」内容宽度不同，框会随数字抖动
-            .then(if (percentMode) Modifier.width(ProgressButtonWidth) else Modifier)
-=======
             // 宽度统一写死：「下载中」「继续」「25%」同框，状态切换不跳；
             // 百分比数字抖动（9% vs 100%）也被固定宽度吸收
             .then(Modifier.width(ProgressButtonWidth))
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
             .widthIn(min = ButtonDefaults.MinWidth)
             .heightIn(min = minHeight)
             .squircleSurface(color = base, cornerRadius = 100.dp)
@@ -635,11 +593,7 @@ private fun DownloadProgressButton(
 private val ProgressLabelFixedWidth = 64.dp
 
 /** 进度按钮固定宽度：放得下「100%」，且不会随数字变化抖动。 */
-<<<<<<< HEAD
-private val ProgressButtonWidth = 68.dp
-=======
 internal val ProgressButtonWidth = 68.dp
->>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 /** 取消（✕）入口：视觉尺寸与颜色收紧，触控范围保持不变。 */
 private val ActionCancelIconSize = 14.dp
 private val ActionCancelTouchSize = 28.dp
