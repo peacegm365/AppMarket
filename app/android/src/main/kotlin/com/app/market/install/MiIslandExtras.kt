@@ -22,7 +22,7 @@ internal object MiIslandExtras {
      *
      * 超长的应用名会把整个胶囊撑宽，所以这里先压到固定预算内；剩下的部分由系统按需滚动。
      */
-    private const val CAPSULE_TEXT_BUDGET = 8f
+    private const val CAPSULE_TEXT_BUDGET = 6f
 
     private fun capsuleText(raw: String): String {
         val text = raw.trim()
@@ -75,25 +75,8 @@ internal object MiIslandExtras {
                             this.title = (capsuleStatus ?: content).ifEmpty { title }
                         }
                     }
-                    if (percent != null) {
-                        progressTextInfo {
-                            textInfo {
-                                this.title = percent.toString()
-                                this.content = "%"
-                            }
-                            progressInfo {
-                                isCCW = true
-                                progress = percent
-                            }
-                        }
-                    } else {
-                        imageTextInfoRight {
-                            type = 2
-                            textInfo {
-                                this.title = capsuleText(title)
-                            }
-                        }
-                    }
+                    // 岛宽度只跟「图标 + 状态文字」走：下载中的百分比交给展开态的进度条与通知正文，
+                    // 不再往岛里塞第二个环形组件（那会把整个岛撑到满宽）。
                 }
                 smallIslandArea {
                     picInfo {
