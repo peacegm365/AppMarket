@@ -133,7 +133,7 @@ internal class GooglePlayRepositoryImpl(
         // 于是一比就被当成「已是最新版」。这几条改用登录通道的 details 再核一次，取更大的一边。
         val suspects = byPackage.values.filter { record ->
             val local = installed[record.packageName.lowercase()] ?: return@filter false
-            isGoogleOwned(record.packageName) && record.versionCode <= local.versionCode
+            needsVersionRecheck(record.packageName) && record.versionCode <= local.versionCode
         }
         if (suspects.isNotEmpty()) {
             // 条数少（十几条），限制并发避免把详情通道打到限流
@@ -183,13 +183,20 @@ internal class GooglePlayRepositoryImpl(
             }
     }
 
-    /** Google 自家应用：这些在 Play 上存在 ABI / 账号维度的多分支发布，版本号需要复核。 */
-    private fun isGoogleOwned(packageName: String): Boolean {
+    /**
+     * 需要复核版本号的应用：这类在 Play 上按 ABI / 地区 / 账号多分支发布，
+     * 匿名批量接口给出的 versionCode 可能低于本机所装分支，会被误判成「已是最新版」。
+     */
+    private fun needsVersionRecheck(packageName: String): Boolean {
         val pkg = packageName.lowercase()
         return pkg.startsWith("com.google.") ||
             pkg.startsWith("com.android.chrome") ||
             pkg.startsWith("com.android.vending") ||
-            pkg.startsWith("com.android.gms")
+            pkg.startsWith("com.android.gms") ||
+            pkg.startsWith("com.twitter.android") ||
+            pkg.startsWith("com.facebook.") ||
+            pkg.startsWith("com.whatsapp") ||
+            pkg.startsWith("com.instagram.android")
     }
 
     private suspend fun buildMeta(local: MarketAppInfo): DownloadMeta {
