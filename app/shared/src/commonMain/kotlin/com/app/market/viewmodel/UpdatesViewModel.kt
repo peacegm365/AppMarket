@@ -379,6 +379,7 @@ class UpdatesViewModel(
             remainingCheckSources.clear()
             remainingCheckSources.addAll(onlySources)
         }
+        // 注意：这里只置 loading / 清进度，绝不清空 all —— 列表内容由下面的「按来源增量合并」决定
         _raw.update {
             it.copy(
                 loading = true,
@@ -391,10 +392,15 @@ class UpdatesViewModel(
         checkJob = viewModelScope.launch {
             // 本轮检查因超时被跳过的来源，检查结束后统一提示
             val timedOut = mutableListOf<AppSource>()
-            // 下拉刷新时列表里已有内容：中间结果先不往 UI 推（否则每来一个来源就把列表刷成一小撮，
-            // 用户看到的就是「缓存被清空了」），等全部来源跑完一次性替换。
-            val keepPrevious = _raw.value.all.isNotEmpty()
-            // 单来源结果推 UI：刷新中只更新内存里的最终值，不动列表
+            // 检查开始前列表里已有的内容（磁盘缓存 / 上一轮结果）。
+            // 整个检查过程都不清空它：只有「某个来源真的返回了结果」才用结果替换这个来源的旧条目，
+            // 拉取失败 / 超时 / 本轮没轮到的来源，旧条目原样保留（缓存不会被空结果或半截结果冲掉）。
+            val listBeforeCheck = _raw.value.all
+            val keepPrevious = listBeforeCheck.isNotEmpty()
+            // 本次真正拿到完整结果的来源；只有这些来源的条目允许被覆盖
+            val refreshedSources = linkedSetOf<AppSource>()
+            val perSourceResults = mutableMapOf<AppSource, List<MarketAppInfo>>()
+            // 没有缓存时才把中间结果推给 UI；有缓存时等全部跑完一次性替换（和下拉刷新一致）
             fun publish(list: List<MarketAppInfo>) {
                 if (keepPrevious) return
                 _raw.update { current ->
@@ -411,7 +417,6 @@ class UpdatesViewModel(
                     // 全部来源：并发检查，单源失败不拖垮整体，同一应用取最高版本号展示
                     val pendingSources = remainingCheckSources.toList()
                     _raw.update { it.copy(checkTotal = pendingSources.size, checkDone = 0) }
-                    val perSourceResults = mutableMapOf<AppSource, List<MarketAppInfo>>()
                     var succeededSources = 0
                     coroutineScope {
                         pendingSources.forEach { source ->
@@ -457,7 +462,11 @@ class UpdatesViewModel(
                                     if (cancelled) {
                                         // 切后台被打断：保留在待检查列表，回前台续跑，不算超时
                                     } else {
-                                        remainingCheckSources.remove(source)
+                                        synchronized(refreshedSources) {
+                                            remainingCheckSources.remove(source)
+                                            // 只有完整跑完的来源才允许覆盖旧条目
+                                            if (completed) refreshedSources.add(source)
+                                        }
                                         // 只有真正没跑完（超时）才计入「跳过」，空结果不算
                                         if (!completed && perSourceResults[source] == null) {
                                             synchronized(timedOut) { timedOut.add(source) }
@@ -495,6 +504,7 @@ class UpdatesViewModel(
                             // 切后台被打断：保留待检查，回前台续跑
                         } else {
                             remainingCheckSources.remove(selectedSource)
+                            if (completed) refreshedSources.add(selectedSource)
                             if (!completed && latestLiveUpdates == null) {
                                 synchronized(timedOut) { timedOut.add(selectedSource) }
                             }
@@ -505,21 +515,37 @@ class UpdatesViewModel(
                     }
                 }
                 checkRoundCompleted = remainingCheckSources.isEmpty()
-                val finalUpdates = latestLiveUpdates ?: _raw.value.all
-                // 列表顺序按「更新来源优先级」排：优先级高的来源排前面，同来源内按显示名。
-                // mergeByPriority 只负责同包名去重（保留优先级最高那条），不负责排序，
-                // 之前列表顺序完全取决于各来源检查完成的先后，看起来是乱的。
-                val orderedUpdates = orderByPriority(finalUpdates)
+                // 按来源增量合并：拿到完整结果的来源用新结果，其余来源（失败/超时/本轮未检查）
+                // 沿用检查前的条目 —— 不会因为某个来源没拉到，就把本地缓存里的条目删掉。
+                val keptFromBefore = listBeforeCheck.filter { it.source !in refreshedSources }
+                val orderedUpdates = if (refreshedSources.isEmpty()) {
+                    orderByPriority(listBeforeCheck)
+                } else {
+                    orderByPriority(
+                        mergeByPriority(
+                            (latestLiveUpdates ?: emptyList()) + keptFromBefore,
+                            prefs.updateSourcePriority.value,
+                        ),
+                    )
+                }
+                // 新结果一条都没有时，绝不用空列表覆盖已有缓存
+                val finalList = if (orderedUpdates.isEmpty() && listBeforeCheck.isNotEmpty()) {
+                    listBeforeCheck
+                } else {
+                    orderedUpdates
+                }
                 _raw.update {
                     it.copy(
                         loading = false,
                         checkFailed = false,
                         appListPermissionRequired = false,
-                        all = orderedUpdates,
+                        all = finalList,
                     )
                 }
-                // 结果落盘：下次进入应用直接展示这份结果，不再自动联网重查（见 startInitialCheck）
-                runCatchingCancellable { prefs.saveCachedUpdates(orderedUpdates) }
+                // 结果落盘：下次进入应用直接展示这份结果（见 startInitialCheck）
+                if (finalList.isNotEmpty()) {
+                    runCatchingCancellable { prefs.saveCachedUpdates(finalList) }
+                }
                 // 有来源因超时被跳过：提示用户（不阻断其他来源的检查结果）
                 if (timedOut.isNotEmpty()) {
                     _skippedSources.value = timedOut.distinct()
@@ -529,6 +555,7 @@ class UpdatesViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
+                // 整体失败：保留 listBeforeCheck（缓存）不动，只标记失败
                 _raw.update { it.copy(loading = false, checkFailed = true, appListPermissionRequired = false) }
             }
         }
