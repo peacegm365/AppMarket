@@ -30,6 +30,13 @@ internal data class RepositoryRelease(
     val icon: String, val assets: List<ReleaseAsset>,
 )
 
+/** 一条搜索命中：仓库引用 + 搜索接口已给出的简介与图标，用于省掉额外的 /repos 请求。 */
+internal data class ReleaseSearchHit(
+    val ref: ReleaseRepositoryRef,
+    val description: String = "",
+    val icon: String = "",
+)
+
 internal class ReleaseApi(
     private val client: HttpClient,
     /** 已登录的 GitHub 令牌；为空表示匿名访问（60 次/小时）。 */
@@ -66,7 +73,7 @@ internal class ReleaseApi(
         return core.fdjLong("remaining").toInt() to core.fdjLong("limit").toInt()
     }
 
-    suspend fun search(source: AppSource, keyword: String, page: Int): Pair<List<ReleaseRepositoryRef>, Boolean> {
+    suspend fun search(source: AppSource, keyword: String, page: Int): Pair<List<ReleaseSearchHit>, Boolean> {
         val root = if (source == AppSource.GITHUB) {
             get("https://api.github.com/search/repositories") {
                 parameter("q", "$keyword android"); parameter("per_page", PAGE_SIZE); parameter("page", page + 1)
@@ -79,8 +86,22 @@ internal class ReleaseApi(
             }
         }
         val entries = if (source == AppSource.GITHUB) root.fdjArray("items").orEmpty() else (root as? JsonArray).orEmpty()
-        val refs = entries.mapNotNull {
-            parseReleaseRepository(source, if (source == AppSource.GITHUB) it.fdjString("html_url") else it.fdjString("web_url"))
+        // 搜索接口本身就带 description 与 owner 头像：一并带回，后续解析仓库时就不必再请求 /repos/{path}
+        // （匿名额度只有 60 次/小时，每仓库省一次请求等于把可搜索仓库数翻倍）
+        val refs = entries.mapNotNull { entry ->
+            val ref = parseReleaseRepository(
+                source,
+                if (source == AppSource.GITHUB) entry.fdjString("html_url") else entry.fdjString("web_url"),
+            ) ?: return@mapNotNull null
+            ReleaseSearchHit(
+                ref = ref,
+                description = entry.fdjString("description"),
+                icon = if (source == AppSource.GITHUB) {
+                    entry.fdjObject("owner").fdjString("avatar_url")
+                } else {
+                    entry.fdjString("avatar_url")
+                },
+            )
         }
         val hasMore = if (source == AppSource.GITHUB) (page + 1) * PAGE_SIZE < root.fdjLong("total_count")
             else entries.size >= PAGE_SIZE
@@ -99,10 +120,21 @@ internal class ReleaseApi(
      * 只读第一页会误判成「没有 APK」。这里按 100 条一页往后翻，直到找到第一个可用的正式版
      * （[includePrereleases] 为 true 时不再排除 prerelease）。
      */
-    suspend fun latest(ref: ReleaseRepositoryRef, includePrereleases: Boolean = false): RepositoryRelease? {
+    suspend fun latest(
+        ref: ReleaseRepositoryRef,
+        includePrereleases: Boolean = false,
+        hit: ReleaseSearchHit? = null,
+    ): RepositoryRelease? {
         val project = if (ref.source == AppSource.GITHUB) "https://api.github.com/repos/${ref.path}"
             else "https://gitlab.com/api/v4/projects/${ref.path.encodeURLParameter()}"
-        val metadata = get(project) ?: return null
+        val summary = hit ?: get(project)?.let { metadata ->
+            ReleaseSearchHit(
+                ref = ref,
+                description = metadata.fdjString("description"),
+                icon = if (ref.source == AppSource.GITHUB) metadata.fdjObject("owner").fdjString("avatar_url")
+                else metadata.fdjString("avatar_url"),
+            )
+        } ?: return null
         var page = 1
         var release: JsonElement? = null
         while (release == null) {
@@ -125,9 +157,9 @@ internal class ReleaseApi(
             page++
         }
         return RepositoryRelease(
-            ref = ref, description = metadata.fdjString("description"),
+            ref = ref, description = summary.description,
             notes = release.fdjString(if (ref.source == AppSource.GITHUB) "body" else "description"),
-            icon = if (ref.source == AppSource.GITHUB) metadata.fdjObject("owner").fdjString("avatar_url") else metadata.fdjString("avatar_url"),
+            icon = summary.icon,
             assets = if (ref.source == AppSource.GITHUB) githubAssets(release) else gitlabAssets(release),
         )
     }
@@ -157,7 +189,9 @@ internal class ReleaseApi(
     }
 
     private companion object {
-        const val PAGE_SIZE = 30
+        // 每仓库在解析阶段要花 1 次 core 额度（releases 列表）；匿名额度 60 次/小时，
+        // 一页取 12 个既够填满屏幕，又不会一次搜索就把整小时额度打光。
+        const val PAGE_SIZE = 12
         const val RELEASE_PAGE_SIZE = 100
         const val GITHUB_API = "https://api.github.com"
     }

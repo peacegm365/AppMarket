@@ -7,6 +7,7 @@ import com.app.market.data.remote.releases.ReleaseApi
 import com.app.market.data.remote.releases.ReleaseApkInspector
 import com.app.market.data.remote.releases.ReleaseAsset
 import com.app.market.data.remote.releases.ReleaseRepositoryRef
+import com.app.market.data.remote.releases.ReleaseSearchHit
 import com.app.market.data.remote.releases.parseReleaseRepository
 import com.app.market.domain.exception.MarketException
 import com.app.market.domain.model.download.DownloadMeta
@@ -44,9 +45,9 @@ internal class ReleaseSourceRepository(
         if (keyword.trim().contains("://") && direct == null) throw MarketException("请填写该来源的公开仓库链接")
         val (refs, hasMore) = if (direct != null) {
             if (page > 0) return SearchPage(emptyList(), false)
-            listOf(direct) to false
+            listOf(ReleaseSearchHit(direct)) to false
         } else api.search(source, keyword, page)
-        val results = parallel(refs) { ref -> resolve(ref) }
+        val results = parallel(refs) { hit -> resolve(hit.ref, hit = hit) }
         val resolved = results.mapNotNull { it.getOrNull() }
         if (resolved.isEmpty()) results.firstOrNull { it.isFailure }?.getOrThrow()
         if (direct != null && resolved.isEmpty()) {
@@ -107,7 +108,12 @@ internal class ReleaseSourceRepository(
         ))
     }
 
-    private suspend fun resolve(ref: ReleaseRepositoryRef, expectedPackage: String? = null, refresh: Boolean = false): Resolved? {
+    private suspend fun resolve(
+        ref: ReleaseRepositoryRef,
+        expectedPackage: String? = null,
+        refresh: Boolean = false,
+        hit: ReleaseSearchHit? = null,
+    ): Resolved? {
         val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
         val cached = mutex.withLock { cache[ref] }
         if (!refresh && cached != null && now - cached.fetchedAt < 5 * 60_000 &&
@@ -115,7 +121,7 @@ internal class ReleaseSourceRepository(
         val includePrereleases = runCatching {
             preferences.read(com.app.market.data.local.preferences.UpdatePreferenceKeys.IncludePrereleaseUpdates)
         }.getOrDefault(false)
-        val release = api.latest(ref, includePrereleases) ?: return null
+        val release = api.latest(ref, includePrereleases, hit) ?: return null
         var firstFailure: Exception? = null
         for (asset in preferredReleaseAssets(release.assets, cpuArchitecture)) {
             val identity = try { inspector.inspect(asset.url, asset.size) }
