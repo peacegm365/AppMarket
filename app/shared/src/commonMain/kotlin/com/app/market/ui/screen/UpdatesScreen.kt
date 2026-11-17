@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -364,6 +365,14 @@ BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     val fillEndPx = with(density) {
                         (barWidth - 16.dp).coerceAtLeast(0.dp).toPx()
                     }
+                    // 右侧「全部更新 / 总大小」那列的左沿：量出来之后同样交给 ToneText 逐像素换色
+                    var rightColWidthPx by remember { mutableStateOf(0) }
+                    val rightStartDp = with(density) {
+                        (maxWidth.toPx() - 16.dp.toPx() - rightColWidthPx).coerceAtLeast(0f).toDp()
+                    }
+                    val rightFillEndPx = with(density) {
+                        (barWidth - rightStartDp).coerceAtLeast(0.dp).toPx()
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -405,7 +414,10 @@ BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                                 }
                             }
                         }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.onSizeChanged { rightColWidthPx = it.width },
+                        ) {
                             AppButton(
                                 text = stringResource(Res.string.update_all),
                                 onClick = { viewModel.downloadAll(updates) },
@@ -416,9 +428,12 @@ BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                             )
                             // 更新总大小：常显在「全部更新」下方（原来挂在检查进度里，检查完会消失）
                             if (totalUpdateSize > 0L) {
-                                Text(
+                                ToneText(
                                     text = formatSize(totalUpdateSize),
-                                    color = if (checking && batchProgress >= 0.7f) onFillColor else normalSubColor,
+                                    baseColor = normalSubColor,
+                                    fillColor = onFillColor,
+                                    fillEndPx = rightFillEndPx,
+                                    active = checking,
                                     style = MiuixTheme.textStyles.body2.copy(lineHeight = 14.sp),
                                     modifier = Modifier.padding(top = 6.dp),
                                 )

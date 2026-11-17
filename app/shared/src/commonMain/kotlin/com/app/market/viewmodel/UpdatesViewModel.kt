@@ -162,6 +162,8 @@ class UpdatesViewModel(
     private var latestPerSourceResults: Map<AppSource, List<MarketAppInfo>> = emptyMap()
     /** 检查更新过程中收到安装完成事件的「包名 → 已装版本号」，用于剔除被来源结果重新带回来的条目。 */
     private val installedDuringCheck = mutableMapOf<String, Long>()
+    /** 本轮检查的来源总数（续跑时用它算「已完成多少」，进度条不回退）。 */
+    private var roundTotal = 0
     /** 本轮检查因超时被跳过的来源；UI 消费后调 [clearSkippedSources] 复位。 */
     private val _skippedSources = MutableStateFlow<List<AppSource>>(emptyList())
     val skippedSources: StateFlow<List<AppSource>> = _skippedSources.asStateFlow()
@@ -362,9 +364,8 @@ class UpdatesViewModel(
         checkJob?.cancel()
         checkJob = null
         _skippedSources.value = emptyList()
-        _raw.update {
-            it.copy(loading = false, checkDone = 0, checkTotal = 0)
-        }
+        // 只暂停：进度（checkDone / checkTotal）原样保留，回前台从当前位置接着走
+        _raw.update { it.copy(loading = false) }
     }
 
     /**
@@ -411,18 +412,22 @@ class UpdatesViewModel(
             remainingCheckSources.clear()
             // 单一来源模式只跑那一个，否则会把整份来源列表当成〘未完成〙无限续跑
             remainingCheckSources.addAll(prefs.updateSource.value?.let { listOf(it) } ?: AppSource.UpdateSourceOptions)
+            roundTotal = remainingCheckSources.size
         } else {
             remainingCheckSources.clear()
             remainingCheckSources.addAll(onlySources)
+            if (roundTotal < onlySources.size) roundTotal = onlySources.size
         }
-        // 注意：这里只置 loading / 清进度，绝不清空 all —— 列表内容由下面的「按来源增量合并」决定
+        // 续跑时进度不回退：从「本轮已完成的来源数」接着走，而不是从 0 重来
+        val startDone = (roundTotal - remainingCheckSources.size).coerceIn(0, roundTotal)
+        // 注意：这里只置 loading / 进度，绝不清空 all —— 列表内容由下面的「按来源增量合并」决定
         _raw.update {
             it.copy(
                 loading = true,
                 checkFailed = false,
                 appListPermissionRequired = false,
-                checkDone = 0,
-                checkTotal = 0,
+                checkDone = startDone,
+                checkTotal = roundTotal,
             )
         }
         checkJob = viewModelScope.launch {
@@ -452,7 +457,6 @@ class UpdatesViewModel(
                 if (selectedSource == null) {
                     // 全部来源：并发检查，单源失败不拖垮整体，同一应用取最高版本号展示
                     val pendingSources = remainingCheckSources.toList()
-                    _raw.update { it.copy(checkTotal = pendingSources.size, checkDone = 0) }
                     var succeededSources = 0
                     coroutineScope {
                         pendingSources.forEach { source ->
@@ -519,7 +523,6 @@ class UpdatesViewModel(
                         throw IllegalStateException("All update sources failed")
                     }
                 } else {
-                    _raw.update { it.copy(checkTotal = 1, checkDone = 0) }
                     var completed = false
                     var cancelled = false
                     try {
