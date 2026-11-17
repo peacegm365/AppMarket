@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -71,7 +72,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -329,7 +329,9 @@ private fun UpdatesCardList(
                     .padding(bottom = 20.dp)
                     .fillMaxWidth(),
             ) {
-Box(Modifier.fillMaxWidth()) {
+BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    // 进度块只从左侧铺到 batchProgress 位置：这个宽度就是「蓝色已经盖到哪里」
+                    val barWidth = maxWidth * batchProgress.coerceIn(0f, 1f)
                     if (filling) {
                         Box(
                             Modifier
@@ -350,16 +352,11 @@ Box(Modifier.fillMaxWidth()) {
                         targetValue = if (checking) 0f else 1f,
                         animationSpec = tween(durationMillis = 400, easing = EaseInOutCubic),
                     )
-                    val titleColor = if (filling) Color.White else MiuixTheme.colorScheme.onSurface
-                    val subColor = if (filling) Color.White else MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    // 检查中蓝底只从左侧铺到进度位置，右侧（「全部更新」及其下方总大小）仍在白底上，
-                    // 所以这里不用「白字」这种固定色，而是差值混合（Difference）：白字叠在什么底色上
-                    // 就显示那个底色的反色，白底变黑字、蓝底变亮字，两段都能看清。
-                    val reverseModifier = if (filling) {
-                        Modifier.graphicsLayer { blendMode = BlendMode.Difference }
-                    } else {
-                        Modifier
-                    }
+                    // 文字颜色只做黑白两色：被蓝色进度块盖住的部分画白字，没盖住的部分画常规字色。
+                    // 具体哪些字被盖住由 ProgressToneText 按像素裁剪决定（不做补色混合）。
+                    val onFillColor = Color.White
+                    val normalColor = MiuixTheme.colorScheme.onSurface
+                    val normalSubColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -376,18 +373,26 @@ Box(Modifier.fillMaxWidth()) {
                             ) {
                                 // 居中组只含「待更新」标题 + 检查进度行：这两行的中间 = 内容区中心
                                 Column {
-                                    Text(
+                                    ProgressToneText(
                                         text = titleText,
-                                        color = titleColor,
-                                        modifier = reverseModifier,
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        lineHeight = 26.sp,
+                                        baseColor = normalColor,
+                                        fillColor = onFillColor,
+                                        barWidth = barWidth,
+                                        // Row 左右各 16dp，文字的左沿就在这里
+                                        startOffset = 16.dp,
+                                        style = TextStyle(
+                                            fontSize = 22.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            lineHeight = 26.sp,
+                                        ),
                                     )
                                     if (checking) {
-                                        Text(
+                                        ProgressToneText(
                                             text = stringResource(Res.string.update_check_progress, checkDone, checkTotal),
-                                            color = subColor,
+                                            baseColor = normalSubColor,
+                                            fillColor = onFillColor,
+                                            barWidth = barWidth,
+                                            startOffset = 16.dp,
                                             style = MiuixTheme.textStyles.body2.copy(lineHeight = 16.sp),
                                         )
                                     }
@@ -407,9 +412,9 @@ Box(Modifier.fillMaxWidth()) {
                             if (totalUpdateSize > 0L) {
                                 Text(
                                     text = formatSize(totalUpdateSize),
-                                    color = subColor,
+                                    color = if (batchProgress >= 0.7f) onFillColor else normalSubColor,
                                     style = MiuixTheme.textStyles.body2.copy(lineHeight = 14.sp),
-                                    modifier = Modifier.padding(top = 6.dp).then(reverseModifier),
+                                    modifier = Modifier.padding(top = 6.dp),
                                 )
                             }
                         }
@@ -999,5 +1004,40 @@ private fun AppListPermissionRequiredState(
             cornerRadius = 100.dp,
             colors = ButtonDefaults.buttonColorsPrimary(),
         )
+    }
+}
+
+/**
+ * 反色文字：文字被左侧进度块（宽 [barWidth]，从卡片左沿算起）盖住的像素画 [fillColor]，
+ * 其余像素画 [baseColor]。只做黑白切换，不用混合模式，所以不会出现补色。
+ */
+@Composable
+private fun ProgressToneText(
+    text: String,
+    baseColor: Color,
+    fillColor: Color,
+    barWidth: Dp,
+    startOffset: Dp,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier = modifier) {
+        // 完整的可用宽度（裁剪时要用，先取出来避免在嵌套 lambda 里拿不到 scope）
+        val fullWidth = maxWidth
+        // 相对本文字左沿，蓝色已经覆盖到的宽度
+        val covered = (barWidth - startOffset).coerceIn(0.dp, fullWidth)
+        Text(text = text, color = baseColor, style = style, maxLines = 1)
+        if (covered > 0.dp) {
+            Box(modifier = Modifier.width(covered).clipToBounds()) {
+                Text(
+                    text = text,
+                    color = fillColor,
+                    style = style,
+                    maxLines = 1,
+                    // 进度块只裁剪、不改变文字排版：白字这一层按完整宽度排版后裁到 covered
+                    modifier = Modifier.requiredWidth(fullWidth),
+                )
+            }
+        }
     }
 }
