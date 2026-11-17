@@ -71,12 +71,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -1017,13 +1023,12 @@ private fun AppListPermissionRequiredState(
 }
 
 /**
- * 逐像素反色文字：自己量出自己在窗口里的 x，与 [barEndX]（蓝块右缘的窗口 x）相减，
- * 得到「被蓝块盖住多少像素」，再用像素级的硬边界渐变刷字色：
- * 盖住的地方白，其余地方常规色。不依赖任何布局推算，所以不会错位。
+ * 逐像素反色文字：先按常规色画一遍，再把「被蓝块盖住的那段宽度」重新裁剪出来，
+ * 用 SrcIn 蒙版把字形染成纯白（只有字形的像素变白，背景不变）。
+ * 没有渐变、没有插值，所以不会出现淡灰/浅灰过渡。
  *
- * 用 BasicText 而不是 miuix 的 Text：后者会用 color 参数覆盖 style 里的 brush。
+ * 被盖住多少像素 = 蓝块右缘的窗口 x - 这段文字自己的窗口 x，两边都是实测值。
  */
-@OptIn(ExperimentalTextApi::class)
 @Composable
 private fun ToneText(
     text: String,
@@ -1035,32 +1040,29 @@ private fun ToneText(
     modifier: Modifier = Modifier,
 ) {
     var selfX by remember { mutableStateOf(0f) }
-    var textWidthPx by remember { mutableStateOf(0f) }
-    val fillPx = (barEndX - selfX)
-    val withBrush = active && textWidthPx > 0f && fillPx > 0f && fillPx < textWidthPx
-    val styled = when {
-        !active || fillPx <= 0f -> style.copy(color = baseColor)
-        fillPx >= textWidthPx -> style.copy(color = fillColor)
-        withBrush -> style.copy(
-            brush = Brush.horizontalGradient(
-                *arrayOf(
-                    0f to fillColor,
-                    (fillPx / textWidthPx).coerceIn(0f, 1f) to fillColor,
-                    (fillPx / textWidthPx).coerceIn(0f, 1f) to baseColor,
-                    1f to baseColor,
-                ),
-                // 显式给像素端点，避免渐变在比文字更宽的空间里插值而出现灰色过渡
-                startX = 0f,
-                endX = textWidthPx,
-            ),
-        )
-        else -> style.copy(color = baseColor)
-    }
     BasicText(
         text = text,
-        style = styled,
+        style = style.copy(color = baseColor),
         maxLines = 1,
-        modifier = modifier.onGloballyPositioned { selfX = it.localToWindow(Offset.Zero).x },
-        onTextLayout = { textWidthPx = it.size.width.toFloat() },
+        modifier = modifier
+            .onGloballyPositioned { selfX = it.localToWindow(Offset.Zero).x }
+            .drawWithContent {
+                val content = this
+                drawContent()
+                if (!active) return@drawWithContent
+                val right = (barEndX - selfX).coerceIn(0f, size.width)
+                if (right <= 0f) return@drawWithContent
+                clipRect(0f, 0f, right, size.height) {
+                    drawIntoCanvas { it.saveLayer(Rect(0f, 0f, right, size.height), Paint()) }
+                    content.drawContent()
+                    drawRect(
+                        color = fillColor,
+                        topLeft = Offset.Zero,
+                        size = Size(right, size.height),
+                        blendMode = BlendMode.SrcIn,
+                    )
+                    drawIntoCanvas { it.restore() }
+                }
+            },
     )
 }
