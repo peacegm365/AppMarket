@@ -34,9 +34,6 @@ class InstallForegroundService : Service(), KoinComponent {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // 先进入前台再校验，避免 startForegroundService 后不调 startForeground 触发 ANR 崩溃
-        notifications.foregroundUpdater = { updated ->
-            runCatching { startForeground(NOTIFICATION_ID, updated) }
-        }
         startForeground(NOTIFICATION_ID, notifications.foregroundNotification())
         notifications.onForegroundChanged(true)
         // 立刻按当前档位补发一次：解决「点下载后马上回桌面，岛不出现」
@@ -82,13 +79,11 @@ class InstallForegroundService : Service(), KoinComponent {
 
     private fun stopForegroundAndNotify() {
         // 让协调器接手后台兜底（终态 / 等待确认通知），并撤下前台进度条
-        notifications.foregroundUpdater = null
         notifications.onForegroundChanged(false)
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
     override fun onDestroy() {
-        notifications.foregroundUpdater = null
         notifications.onForegroundChanged(false)
         scope.cancel()
         super.onDestroy()

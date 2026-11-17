@@ -37,9 +37,13 @@ build-android:
         echo "未配置 SIGNING_KEY，改为 debug 构建（仅验证编译）"
         ./gradlew :app:android:assembleDebug --no-daemon --max-workers=2 --stacktrace
       fi
+    # 产物收敛到 out/ 并给个短名字，避免下载的压缩包里是长路径
+    - mkdir -p out
+    - cp app/android/build/outputs/apk/*/*.apk "out/AppMarket-v2.4.7-237.apk"
   artifacts:
+    name: "AppMarket-APK"
     paths:
-      - app/android/build/outputs/apk/**/*.apk
+      - out/*.apk
     expire_in: 1 week
   cache:
     key: gradle-$CI_COMMIT_REF_SLUG

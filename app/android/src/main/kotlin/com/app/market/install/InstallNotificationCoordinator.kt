@@ -62,16 +62,6 @@ internal class InstallNotificationCoordinator(
     @Volatile
     private var foregroundActive = false
 
-    /**
-     * 前台服务在 onStartCommand 里注入：把通知交回 startForeground 更新。
-     *
-     * 进度通知与 FGS 通知是同一个 id，用 notify 去替换「已经被 startForeground 注册过」的
-     * 那条通知，系统会连同附加载荷一起丢弃（现象：选了档却没有通知）。
-     */
-    @Volatile
-    var foregroundUpdater: ((Notification) -> Unit)? = null
-
-    // 档位缓存：设置改完立刻生效，但不必每帧都读一次存储
     @Volatile
     private var styleCache: NotificationStyle? = null
 
@@ -388,12 +378,8 @@ internal class InstallNotificationCoordinator(
             return
         }
         AppLog.log("Notify: id=$id bypass=$needsBypass fgs=$foregroundActive")
-        val updater = foregroundUpdater
-        if (id == InstallNotifications.ONGOING_ID && foregroundActive && updater != null) {
-            val updated = runCatching { updater(notification) }
-            if (updated.isSuccess) return
-            AppLog.log("Notify: startForeground 更新失败，回退 notify - ${updated.exceptionOrNull()?.message}")
-        }
+        // 注意：不要用 startForeground 去更新带焦点载荷的通知。
+        // 实测把岛载荷挂到 FGS 通知上，系统会判定类型变化并整条丢弃（现象：有 Ongoing/Focus 日志但没有通知）。
         if (needsBypass && firewall.available()) {
             firewall.blockDuring { notificationManager.notify(id, notification) }
         } else {
