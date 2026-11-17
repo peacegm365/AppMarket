@@ -464,47 +464,9 @@ fun AppDetailScreen(
                 onBack = onBack,
                 alwaysShowActions = true,
                 actions = {
-                    // 顶部右上角不再放下载/安装按钮：正文顶部的应用卡里已经有同一个操作按钮，
-                    // 两个按钮并排既重复又会被误点
+                    // 右上角只保留翻译入口
                     if (current != null) {
                         translationButton()
-                    }
-                    if (current != null && current.app.source in AppSource.RepositorySources) {
-                        Box(
-                            modifier = Modifier
-                                .padding(start = 8.dp)
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(100.dp))
-                                .clickable {
-                                    // GitHub 来源：直接打开仓库页；LSPosed 模块：指向 LSPosed 官方模块页
-                                    val url = if (current.app.source == AppSource.GITHUB) {
-                                        current.app.openLink.ifBlank { current.homepageUrl }
-                                    } else {
-                                        "https://modules.lsposed.org/module/" + current.app.packageName
-                                    }
-                                    if (url.isNotBlank()) runCatching { uriHandler.openUri(url) }
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Link,
-                                contentDescription = "打开主页",
-                                tint = MiuixTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(17.dp),
-                            )
-                        }
-                    }
-                    if (current != null && current.app.source !in AppSource.RepositorySources) {
-                        DetailMoreMenu(
-                            canOpenOtherAppStore = canOpenOtherAppStore,
-                            canRedownload = canRedownload,
-                            canCancelDownload = canCancelDownload,
-                            onShare = shareApp,
-                            onOpenOtherAppStore = { openInOtherAppStore(current.app.packageName) },
-                            onRedownload = { viewModel.redownload(current.app) },
-                            onClearDownload = { viewModel.clearDownload(current.app.packageName) },
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
                     }
                 },
                 expandedContent = {
