@@ -576,13 +576,8 @@ class UpdatesViewModel(
                         ),
                     )
                 }
-                // 「幽灵更新」靠上面的来源级合并解决：某来源成功跑完，它自己的旧条目就被新结果顶掉
-                // （来源撤下更新 → 条目自然消失），其它来源的旧条目原样保留。
-                // 但整体结果为空时不能无脑覆盖：来源失败/超时也会返回空，那样会把整份缓存清空，
-                // 表现为「除了某个源，其它来源的更新全没了」。
-                // 所以只有本轮所有来源都完整跑完、确实一条更新都没有时，才允许用空列表覆盖。
-                val roundFullySucceeded = timedOut.isEmpty() && remainingCheckSources.isEmpty()
-                val finalList = if (orderedUpdates.isEmpty() && listBeforeCheck.isNotEmpty() && !roundFullySucceeded) {
+                // 新结果一条都没有时，绝不用空列表覆盖已有缓存
+                val finalList = if (orderedUpdates.isEmpty() && listBeforeCheck.isNotEmpty()) {
                     listBeforeCheck
                 } else {
                     orderedUpdates
@@ -595,10 +590,8 @@ class UpdatesViewModel(
                         all = finalList,
                     )
                 }
-                // 结果落盘：下次进入应用直接展示这份结果（见 startInitialCheck）。
-                // 有内容就一定落盘；空列表只有在「所有来源都成功且确实没有更新」时才落盘（清空缓存），
-                // 部分来源失败时绝不拿空结果去覆盖缓存。
-                if (finalList.isNotEmpty() || roundFullySucceeded) {
+                // 结果落盘：下次进入应用直接展示这份结果（见 startInitialCheck）
+                if (finalList.isNotEmpty()) {
                     runCatchingCancellable { prefs.saveCachedUpdates(finalList) }
                 }
                 // 有来源因超时被跳过：提示用户（不阻断其他来源的检查结果）
@@ -643,12 +636,7 @@ class UpdatesViewModel(
                     sources.downloadUpdateMeta(app.source, app)
                 }
                     .onSuccess { downloads.start(it) }
-                    .onFailure { error ->
-                        uiPlatform.showToast(error.message ?: "Download failed")
-                        // 来源已经把这条更新撤下了（安装包拉不到）：直接从列表 + 磁盘缓存里摘掉，
-                        // 否则它永远留在更新页，点一次报一次错，用户也没法删。
-                        viewModelScope.launch { dropStaleUpdate(app) }
-                    }
+                    .onFailure { uiPlatform.showToast(it.message ?: "Download failed") }
             } finally {
                 pendingDownloads.remove(app.packageName)
             }
@@ -801,20 +789,6 @@ class UpdatesViewModel(
 
     fun installDownloaded(packageName: String) = downloads.install(packageName)
     fun cancelDownload(packageName: String) = downloads.cancel(packageName)
-
-    /** 拉不到安装包的条目：从当前列表和磁盘缓存里剔除，避免「点了报错又删不掉」。 */
-    private suspend fun dropStaleUpdate(app: MarketAppInfo) {
-        val before = _raw.value.all
-        val remaining = before.filterNot {
-            it.packageName == app.packageName && it.versionCode == app.versionCode
-        }
-        if (remaining.size == before.size) return
-        _raw.update { current -> current.copy(all = remaining) }
-        runCatchingCancellable { prefs.saveCachedUpdates(remaining) }
-        latestPerSourceResults = latestPerSourceResults.mapValues { (_, list) ->
-            list.filterNot { it.packageName == app.packageName && it.versionCode == app.versionCode }
-        }
-    }
 
     fun ignoreOnce(app: MarketAppInfo) = persist { prefs.ignoreOnce(app) }
     fun ignorePermanently(app: MarketAppInfo) = persist { prefs.ignorePermanently(app) }
