@@ -366,16 +366,11 @@ fun AppDetailScreen(
                     color = MiuixTheme.colorScheme.primary,
                 )
             } else {
-                val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
-                val iconWhite = if (darkTheme) Color.White else MiuixTheme.colorScheme.onSurface
-                // 翻译状态决定前后图层：未翻译 A 压中，翻译后中压 A
-                val icon = remember(darkTheme, iconWhite, translationActive) {
-                    translateIconVector(iconWhite, translationActive)
-                }
                 Icon(
-                    imageVector = icon,
+                    imageVector = translateIconVector(
+                        if (translationActive) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                    ),
                     contentDescription = if (translationActive) "显示原文" else "翻译",
-                    // 素材是彩色图：tint 会把它涂成单色，必须 Unspecified 保留原色
                     tint = Color.Unspecified,
                     modifier = Modifier.size(17.dp),
                 )
@@ -1423,9 +1418,20 @@ private fun PreviewAndIntroductionSection(
                         )
                     }
                 } else {
-                    IntroductionSummary(
-                        rawText = introduction,
-                    )
+                    // 普通来源的「应用介绍」：翻译开启时用译文替换
+                    val translatedIntro = LocalTranslatedReadme.current
+                    if (translatedIntro != null) {
+                        Text(
+                            text = translatedIntro,
+                            style = MiuixTheme.textStyles.body2.copy(lineHeight = 22.sp),
+                            color = MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 28.dp),
+                        )
+                    } else {
+                        IntroductionSummary(
+                            rawText = introduction,
+                        )
+                    }
                 }
             }
         }

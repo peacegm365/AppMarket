@@ -165,54 +165,36 @@ fun TranslationSettingsScreen(onBack: () -> Unit) {
                                 label = "翻译提示词（留空用默认，可自定义语气/术语）",
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                        }
-                    }
-                }
-            }
-            item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        AppTextButton(
-                            text = if (busy) "测试中…" else "测试连接",
-                            enabled = !busy,
-                            onClick = {
-                                busy = true
-                                testResult = ""
-                                testFailed = false
-                                scope.launch {
-                                    runCatching { translations.testConnection() }
-                                        .onSuccess { testResult = "可用：" + it.take(60) }
-                                        .onFailure {
-                                            testFailed = true
-                                            testResult = it.message ?: "测试失败"
-                                        }
-                                    busy = false
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (testResult.isNotBlank()) {
-                            Text(
-                                text = testResult,
-                                style = MiuixTheme.textStyles.body2,
-                                color = if (testFailed) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
+                            // 只有 AI 需要「测试连接」：URL/Key/模型都可能填错
+                            AppTextButton(
+                                text = if (busy) "测试中…" else "测试连接",
+                                enabled = !busy,
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                                onClick = {
+                                    busy = true
+                                    testResult = ""
+                                    testFailed = false
+                                    scope.launch {
+                                        runCatching { translations.testConnection() }
+                                            .onSuccess { testResult = "可用：" + it.take(60) }
+                                            .onFailure {
+                                                testFailed = true
+                                                testResult = it.message ?: "测试失败"
+                                            }
+                                        busy = false
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
                             )
+                            if (testResult.isNotBlank()) {
+                                Text(
+                                    text = testResult,
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = if (testFailed) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
+                                )
+                            }
                         }
                     }
-                }
-            }
-            item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "翻译结果只用于阅读：README 与 Releases 的正文会被翻成简体中文，" +
-                                "原文仍可随时在详情页查看。",
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceSecondary,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    )
                 }
             }
         }
