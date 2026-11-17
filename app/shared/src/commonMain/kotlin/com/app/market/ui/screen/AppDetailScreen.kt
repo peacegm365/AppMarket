@@ -123,7 +123,7 @@ import com.app.market.platform.ShareResult
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.download
 import com.app.market.domain.repository.TranslationRepository
-import com.app.market.ui.component.TranslateIconVector
+import com.app.market.ui.component.translateIconVector
 import com.app.market.ui.util.detailTranslationSource
 import com.app.market.ui.util.htmlToPlainText
 import com.app.market.resources.Res
@@ -365,14 +365,14 @@ fun AppDetailScreen(
                     color = MiuixTheme.colorScheme.primary,
                 )
             } else {
+                val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
+                val iconWhite = if (darkTheme) Color.White else MiuixTheme.colorScheme.onSurface
+                val icon = remember(darkTheme, iconWhite) { translateIconVector(iconWhite) }
                 Icon(
-                    imageVector = TranslateIconVector,
+                    imageVector = icon,
                     contentDescription = if (translationActive) "显示原文" else "翻译",
-                    tint = if (translationActive) {
-                        MiuixTheme.colorScheme.primary
-                    } else {
-                        MiuixTheme.colorScheme.onSurface
-                    },
+                    // 素材是彩色图：tint 会把它涂成单色，必须 Unspecified 保留原色
+                    tint = Color.Unspecified,
                     modifier = Modifier.size(17.dp),
                 )
             }
