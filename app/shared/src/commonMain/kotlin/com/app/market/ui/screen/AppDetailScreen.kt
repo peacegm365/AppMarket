@@ -330,14 +330,14 @@ fun AppDetailScreen(
                                 }
                             }
                         } else {
-                            val src = if (detail.introductionHtml.isNotBlank()) {
-                                htmlToPlainText(detail.introductionHtml)
-                            } else {
-                                listOf(detail.brief, detail.introduction, detail.changeLog)
-                                    .map { htmlToPlainText(it) }
-                                    .filter { it.isNotBlank() }
-                                    .joinToString("\n\n")
+                            // 只翻页面上那一块「应用介绍」：不要拼 brief（商店的一句话简介，
+                            // 有时是另一段无关文案）和 changeLog，否则会把没显示在页面上的文字也翻出来
+                            val raw = when {
+                                detail.introductionHtml.isNotBlank() -> detail.introductionHtml
+                                detail.introduction.isNotBlank() -> detail.introduction
+                                else -> detail.brief
                             }
+                            val src = htmlToPlainText(raw)
                             if (src.isNotBlank()) {
                                 translation = translation.copy(readme = translations.translate(src))
                             }
@@ -464,33 +464,8 @@ fun AppDetailScreen(
                 onBack = onBack,
                 alwaysShowActions = true,
                 actions = {
-                    // LSPosed 模块：顶部不再放大图标/打开按钮，安装与更新都放在「版本」页签里
-                    if (current != null && actionKind != null && current.app.source !in AppSource.RepositorySources) {
-                        DetailActionButton(
-                            packageName = current.app.packageName,
-                            actionText = actionText,
-                            actionKind = actionKind,
-                            downloadStateProvider = currentDownloadState,
-                            enabled = actionKind == AppActionKind.OPEN || !current.app.isDownloadBlocked(),
-                            onAction = {
-                                when (actionKind) {
-                                    AppActionKind.OPEN -> viewModel.openApp(current.app)
-                                    AppActionKind.INSTALL, AppActionKind.UPDATE -> viewModel.install(current.app)
-                                    AppActionKind.RESERVE -> Unit
-                                }
-                            },
-                            onResumeDownload = {
-                                when (actionKind) {
-                                    AppActionKind.OPEN -> viewModel.redownload(current.app)
-                                    AppActionKind.INSTALL, AppActionKind.UPDATE -> viewModel.install(current.app)
-                                    AppActionKind.RESERVE -> Unit
-                                }
-                            },
-                            onInstallDownloaded = viewModel::installDownloaded,
-                            onCancel = viewModel::cancelDownload,
-                            minHeight = 32.dp,
-                        )
-                    }
+                    // 顶部右上角不再放下载/安装按钮：正文顶部的应用卡里已经有同一个操作按钮，
+                    // 两个按钮并排既重复又会被误点
                     if (current != null) {
                         translationButton()
                     }
