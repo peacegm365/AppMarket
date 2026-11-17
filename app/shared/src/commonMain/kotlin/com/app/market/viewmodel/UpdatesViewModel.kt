@@ -148,6 +148,10 @@ class UpdatesViewModel(
     private val pendingDownloads = mutableSetOf<String>()
     private var initialCheckStarted = false
     private var checkJob: kotlinx.coroutines.Job? = null
+    /** 本轮尚未检查完的来源（切后台被打断时保留，回前台只补这些）。 */
+    private val remainingCheckSources = linkedSetOf<AppSource>()
+    /** 本轮是否已完整跑完（跑完后回前台不再重查）。 */
+    private var checkRoundCompleted = false
     /** 「全部」模式下最近一次分源检查结果；优先级变更时据此重合并，无需重新联网。 */
     private var latestPerSourceResults: Map<AppSource, List<MarketAppInfo>> = emptyMap()
     /** 检查更新过程中收到安装完成事件的「包名 → 已装版本号」，用于剔除被来源结果重新带回来的条目。 */
@@ -313,7 +317,13 @@ class UpdatesViewModel(
      */
     fun onEnterForeground() {
         startInitialCheck()
-        refresh()
+        when {
+            // 本轮没跑完：只补没检查过的来源
+            remainingCheckSources.isNotEmpty() -> runCheck(remainingCheckSources.toList())
+            // 已经完整跑过一轮：回来不重查
+            checkRoundCompleted -> Unit
+            else -> refresh()
+        }
     }
 
     /**
@@ -323,7 +333,7 @@ class UpdatesViewModel(
      * 算进超时，结果就是“一回到应用就弹某某来源超时”。取消掉本轮、回前台重新拉，
      * 既不会误报超时，也不会留下半截进度。
      */
-    fun cancelCheck() {
+    fun suspendCheck() {
         checkJob?.cancel()
         checkJob = null
         _skippedSources.value = emptyList()
@@ -352,8 +362,17 @@ class UpdatesViewModel(
         }
     }
 
-    private fun runCheck() {
+    private fun runCheck(onlySources: List<AppSource>? = null) {
         checkJob?.cancel()
+        if (onlySources == null) {
+            checkRoundCompleted = false
+            remainingCheckSources.clear()
+            // 单一来源模式只跑那一个，否则会把整份来源列表当成〘未完成〙无限续跑
+            remainingCheckSources.addAll(prefs.updateSource.value?.let { listOf(it) } ?: AppSource.UpdateSourceOptions)
+        } else {
+            remainingCheckSources.clear()
+            remainingCheckSources.addAll(onlySources)
+        }
         _raw.update {
             it.copy(
                 loading = true,
@@ -384,7 +403,7 @@ class UpdatesViewModel(
                 var latestLiveUpdates: List<MarketAppInfo>? = null
                 if (selectedSource == null) {
                     // 全部来源：并发检查，单源失败不拖垮整体，同一应用取最高版本号展示
-                    val pendingSources = AppSource.UpdateSourceOptions
+                    val pendingSources = remainingCheckSources.toList()
                     _raw.update { it.copy(checkTotal = pendingSources.size, checkDone = 0) }
                     val perSourceResults = mutableMapOf<AppSource, List<MarketAppInfo>>()
                     var succeededSources = 0
@@ -394,6 +413,7 @@ class UpdatesViewModel(
                                 // 「完成」和「超时」必须分开记：collect 正常结束但结果为空，
                                 // 或者来源自己抛异常，都不该显示成「检查超时」。
                                 var completed = false
+                                var cancelled = false
                                 try {
                                     // 卡住的来源（lsposed / GitHub / GitLab 等自建源常见）不能拖住整体：
                                     // 超时即视为该源失败，进度条推进，最后统一提示哪几个源跳过了。
@@ -418,6 +438,7 @@ class UpdatesViewModel(
                                     }
                                     }
                                 } catch (e: CancellationException) {
+                                    cancelled = true
                                     throw e
                                 } catch (e: InstalledPackagesUnavailableException) {
                                     throw e
@@ -427,9 +448,14 @@ class UpdatesViewModel(
                                         "UpdateCheck[$source] failed: ${e::class.simpleName}: ${e.message}",
                                     )
                                 } finally {
-                                    // 只有真正没跑完（超时）才计入「跳过」，空结果不算
-                                    if (!completed && perSourceResults[source] == null) {
-                                        synchronized(timedOut) { timedOut.add(source) }
+                                    if (cancelled) {
+                                        // 切后台被打断：保留在待检查列表，回前台续跑，不算超时
+                                    } else {
+                                        remainingCheckSources.remove(source)
+                                        // 只有真正没跑完（超时）才计入「跳过」，空结果不算
+                                        if (!completed && perSourceResults[source] == null) {
+                                            synchronized(timedOut) { timedOut.add(source) }
+                                        }
                                     }
                                     _raw.update { current ->
                                         current.copy(checkDone = (current.checkDone + 1).coerceAtMost(current.checkTotal))
@@ -444,6 +470,7 @@ class UpdatesViewModel(
                 } else {
                     _raw.update { it.copy(checkTotal = 1, checkDone = 0) }
                     var completed = false
+                    var cancelled = false
                     try {
                         withContext(Dispatchers.Default) {
                         withTimeoutOrNull(checkTimeoutMillis()) {
@@ -454,15 +481,24 @@ class UpdatesViewModel(
                         completed = true
                         }
                         }
+                    } catch (e: CancellationException) {
+                        cancelled = true
+                        throw e
                     } finally {
-                        if (!completed && latestLiveUpdates == null) {
-                            synchronized(timedOut) { timedOut.add(selectedSource) }
-                        }
-                        _raw.update { current ->
-                            current.copy(checkDone = (current.checkDone + 1).coerceAtMost(current.checkTotal))
+                        if (cancelled) {
+                            // 切后台被打断：保留待检查，回前台续跑
+                        } else {
+                            remainingCheckSources.remove(selectedSource)
+                            if (!completed && latestLiveUpdates == null) {
+                                synchronized(timedOut) { timedOut.add(selectedSource) }
+                            }
+                            _raw.update { current ->
+                                current.copy(checkDone = (current.checkDone + 1).coerceAtMost(current.checkTotal))
+                            }
                         }
                     }
                 }
+                checkRoundCompleted = remainingCheckSources.isEmpty()
                 val finalUpdates = latestLiveUpdates ?: _raw.value.all
                 // 列表顺序按「更新来源优先级」排：优先级高的来源排前面，同来源内按显示名。
                 // mergeByPriority 只负责同包名去重（保留优先级最高那条），不负责排序，

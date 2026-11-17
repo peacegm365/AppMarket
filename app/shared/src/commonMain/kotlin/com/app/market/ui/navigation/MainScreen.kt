@@ -226,7 +226,7 @@ fun MainPage(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> updatesViewModel.onEnterForeground()
-                Lifecycle.Event.ON_STOP -> updatesViewModel.cancelCheck()
+                Lifecycle.Event.ON_STOP -> updatesViewModel.suspendCheck()
                 else -> Unit
             }
         }
@@ -518,7 +518,7 @@ fun MainPage(
                         // 线性压缩：只有总宽超过「屏宽 - 48dp」才按溢出距离等比缩，每项最窄 68dp
                         // 布局宽度按缩放反算：放大时布局变小、视觉不变，绝不溢屏
                         val baseWidth = linearBottomBarWidth(maxWidth, tabs.size)
-                        val classicLayoutWidth = if (bottomBarScale > 1f) minOf(baseWidth, (maxWidth - 48.dp) / bottomBarScale) else baseWidth
+                        val classicLayoutWidth = baseWidth / bottomBarScale
                         Box(
                             modifier = Modifier.padding(
                                 // 底栏高度 = 距屏幕底部的距离
@@ -581,7 +581,7 @@ fun MainPage(
                         // 底栏宽度按内容给足，只有整条要碰到屏幕边缘时才压缩；大小/高度来自「底栏自定义」
                         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                         val os4BaseWidth = linearBottomBarWidth(maxWidth, tabs.size)
-                        val os4LayoutWidth = if (bottomBarScale > 1f) minOf(os4BaseWidth, (maxWidth - 48.dp) / bottomBarScale) else os4BaseWidth
+                        val os4LayoutWidth = os4BaseWidth / bottomBarScale
                         Box(
                             modifier = Modifier
                                 // 底栏高度 = 距屏幕底部的距离（基准 24dp）
