@@ -134,7 +134,7 @@ internal class TranslationRepositoryImpl(
         // 按段落逐段翻译：整篇丢给接口时，长文本经常只回来一部分译文（后面的段落原样返回）
         val parts = mutableListOf<String>()
         for (chunkText in chunk(content, MAX_CHUNK_CHARS)) {
-            val translated = runCatching {
+            val translated: String = runCatching<String> {
                 when (engine) {
                     TranslationProvider.GOOGLE -> google(chunkText)
                     TranslationProvider.MICROSOFT -> microsoft(chunkText)
@@ -142,7 +142,7 @@ internal class TranslationRepositoryImpl(
                 }
             }.getOrElse { error ->
                 // 第一段就失败：把原因抛给界面；后续段失败则保留原文继续
-                if (parts.isEmpty()) error else chunkText
+                if (parts.isEmpty()) throw error else chunkText
             }
             if (translated.isNotBlank()) parts += translated
         }
