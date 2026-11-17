@@ -278,6 +278,16 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
      */
     val ExtraSources: Set<AppSource> = setOf(GITHUB, GITLAB)
 
+    /** 以「仓库 release」为单位的来源：详情页按 README + 发布列表展示，不显示评分/下载量/大小。 */
+    val RepositorySources: Set<AppSource> = setOf(LSPOSED, GITHUB)
+
+    /**
+     * 不再作为商店来源暴露的条目。
+     * GitLab 只保留在枚举里给「App 自更新」标记来源用（自更新包走 GitLab Release），
+     * 不进入搜索/更新/今日任何下拉。
+     */
+    val HiddenSources: Set<AppSource> = setOf(GITLAB)
+
 
     /** 提供原生分区内容的来源，仅这些值在分区来源设置中有意义。 */
     val CategorySources: List<AppSource> = listOf(XIAOMI, TAPTAP, HUAWEI, OPPO, GOOGLE)
@@ -290,11 +300,11 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
     fun effectiveCommentSource(preferred: AppSource?, app: AppSource): AppSource =
         preferred ?: if (app.capabilities.supportsComments) app else XIAOMI
 
-    /** 搜索来源下拉的可选项：全量来源（含 GitHub / GitLab 这两个 Release 仓库源）。 */
-    val SearchSourceOptions: List<AppSource> = entries
+    /** 搜索来源下拉的可选项：全量来源，排除已下架的 GitLab。 */
+    val SearchSourceOptions: List<AppSource> = entries.filterNot { it in HiddenSources }
     /** 更新来源下拉的可选项：所有声明了 supportsUpdates 的来源。 */
     val UpdateSourceOptions: List<AppSource> =
-        entries.filter { it.capabilities.supportsUpdates }
+        entries.filter { it.capabilities.supportsUpdates && it !in HiddenSources }
         /** 更新来源默认值；须为声明了 [SourceCapabilities.supportsUpdates] 的源。 */
         val DefaultUpdateSource: AppSource = XIAOMI
 

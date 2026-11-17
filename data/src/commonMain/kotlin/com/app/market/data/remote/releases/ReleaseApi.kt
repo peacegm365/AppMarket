@@ -29,6 +29,8 @@ internal data class RepositoryRelease(
     val ref: ReleaseRepositoryRef, val description: String, val notes: String,
     val icon: String, val assets: List<ReleaseAsset>,
     val stars: Long = 0L, val updatedAt: String = "",
+    /** release 的 tag 名（版本号文本）。 */
+    val tagName: String = "",
 )
 
 /** 一条搜索命中：仓库引用 + 搜索接口已给出的简介与图标，用于省掉额外的 /repos 请求。 */
@@ -171,8 +173,53 @@ internal class ReleaseApi(
             icon = summary.icon,
             stars = summary.stars,
             updatedAt = summary.updatedAt,
+            tagName = release.fdjString("tag_name"),
             assets = if (ref.source == AppSource.GITHUB) githubAssets(release) else gitlabAssets(release),
         )
+    }
+
+    /** README 渲染后的 HTML（GitHub 用 vnd.github.html，直接是排好版的 HTML）；失败返回空串。 */
+    suspend fun readmeHtml(ref: ReleaseRepositoryRef): String {
+        val url = if (ref.source == AppSource.GITHUB) {
+            "$GITHUB_API/repos/${ref.path}/readme"
+        } else {
+            "https://gitlab.com/api/v4/projects/${ref.path.encodeURLParameter()}/repository/files/README.md/raw"
+        }
+        val token = if (url.startsWith(GITHUB_API)) tokens.token else ""
+        val response = runCatching {
+            client.get(url) {
+                header(HttpHeaders.UserAgent, "Trove")
+                header(
+                    HttpHeaders.Accept,
+                    if (ref.source == AppSource.GITHUB) "application/vnd.github.html" else "text/plain",
+                )
+                if (token.isNotBlank()) header(HttpHeaders.Authorization, "Bearer ${token.trim()}")
+            }
+        }.getOrNull() ?: return ""
+        if (response.status.value !in 200..299) return ""
+        return runCatching { response.bodyAsText() }.getOrDefault("")
+    }
+
+    /** 仓库的全部发布（最多 30 条），供详情页「版本」列表使用。 */
+    suspend fun releases(ref: ReleaseRepositoryRef): List<RepositoryRelease> {
+        val project = if (ref.source == AppSource.GITHUB) "$GITHUB_API/repos/${ref.path}"
+        else "https://gitlab.com/api/v4/projects/${ref.path.encodeURLParameter()}"
+        val array = get("$project/releases") {
+            parameter("per_page", 30); parameter("page", 1)
+        } as? JsonArray ?: return emptyList()
+        return array.mapNotNull { entry ->
+            val assets = if (ref.source == AppSource.GITHUB) githubAssets(entry) else gitlabAssets(entry)
+            if (assets.isEmpty()) return@mapNotNull null
+            RepositoryRelease(
+                ref = ref,
+                description = "",
+                notes = entry.fdjString(if (ref.source == AppSource.GITHUB) "body" else "description"),
+                icon = "",
+                assets = assets,
+                updatedAt = entry.fdjString("published_at"),
+                tagName = entry.fdjString("tag_name"),
+            )
+        }
     }
 
     private suspend fun get(url: String, configure: io.ktor.client.request.HttpRequestBuilder.() -> Unit = {}): JsonElement? {

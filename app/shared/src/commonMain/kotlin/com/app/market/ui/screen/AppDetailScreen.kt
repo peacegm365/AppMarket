@@ -366,10 +366,10 @@ fun AppDetailScreen(
             CollapsibleMarketScaffold(
                 title = collapsedTitle,
                 onBack = onBack,
-                alwaysShowActions = current?.app?.source == AppSource.LSPOSED,
+                alwaysShowActions = current?.app?.source in AppSource.RepositorySources,
                 actions = {
                     // LSPosed 模块：顶部不再放大图标/打开按钮，安装与更新都放在「版本」页签里
-                    if (current != null && actionKind != null && current.app.source != AppSource.LSPOSED) {
+                    if (current != null && actionKind != null && current.app.source !in AppSource.RepositorySources) {
                         DetailActionButton(
                             packageName = current.app.packageName,
                             actionText = actionText,
@@ -395,7 +395,7 @@ fun AppDetailScreen(
                             minHeight = 32.dp,
                         )
                     }
-                    if (current != null && current.app.source == AppSource.LSPOSED) {
+                    if (current != null && current.app.source in AppSource.RepositorySources) {
                         Box(
                             modifier = Modifier
                                 .padding(start = 8.dp)
@@ -418,7 +418,7 @@ fun AppDetailScreen(
                             )
                         }
                     }
-                    if (current != null && current.app.source != AppSource.LSPOSED) {
+                    if (current != null && current.app.source !in AppSource.RepositorySources) {
                         DetailMoreMenu(
                             canOpenOtherAppStore = canOpenOtherAppStore,
                             canRedownload = canRedownload,
@@ -432,7 +432,7 @@ fun AppDetailScreen(
                     }
                 },
                 expandedContent = {
-                    if (current != null && actionKind != null && current.app.source != AppSource.LSPOSED) {
+                    if (current != null && actionKind != null && current.app.source !in AppSource.RepositorySources) {
                         Box(Modifier.padding(bottom = 12.dp)) {
                             AppDetailHeading(
                                 detail = current,
@@ -649,8 +649,8 @@ private fun AppDetailContent(
     ) {
         // LSPosed 模块没有真实评分/下载量（仓库接口不提供），把这一行整体省掉，
         // 大小改到下面「应用信息」最底部显示
-        val isLsposedModule = current.app.source == AppSource.LSPOSED
-        if (isLsposedModule) {
+        val isRepositorySource = current.app.source in AppSource.RepositorySources
+        if (isRepositorySource) {
             item(key = "lspHeader") {
                 LsposedModuleHeader(current)
             }
@@ -658,7 +658,7 @@ private fun AppDetailContent(
                 LsposedModuleTabRow(selected = lspTab, onSelect = { lspTab = it })
             }
         }
-        if (!isLsposedModule) {
+        if (!isRepositorySource) {
         item(key = "stats") {
             AppDetailStatsRow(
                 rating = formatRating(current.app.ratingScore),
@@ -681,7 +681,7 @@ private fun AppDetailContent(
         }
 
         val showPromotionsSection = showPromotions && current.promotions.isNotEmpty()
-        val showReadmeTab = !isLsposedModule || lspTab == 0
+        val showReadmeTab = !isRepositorySource || lspTab == 0
         val openDocUrl = readmeDocUrl
         if (showReadmeTab && openDocUrl != null) {
             item(key = "readmeDoc") {
@@ -698,7 +698,7 @@ private fun AppDetailContent(
                     showPromotions = showPromotionsSection,
                     promotionsTitle = promotionsTitle,
                     screenshotsTitle = previewTitle,
-                    showFullIntroduction = current.app.source == com.app.market.domain.model.market.AppSource.LSPOSED,
+                    showFullIntroduction = current.app.source in com.app.market.domain.model.market.AppSource.RepositorySources,
                     screenshotRatios = screenshotRatios,
                     hiddenScreenshot = hiddenScreenshot,
                     onExpandScreenshot = onExpandScreenshot,
@@ -719,8 +719,8 @@ private fun AppDetailContent(
         }
 
         item(key = "appinfo") {
-            if (isLsposedModule && lspTab != 2) return@item
-            if (isLsposedModule) {
+            if (isRepositorySource && lspTab != 2) return@item
+            if (isRepositorySource) {
                 LsposedModuleInfo(
                     detail = current,
                     onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
@@ -771,11 +771,11 @@ private fun AppDetailContent(
                                 onValueClick = { onOpenHistory(current.app) },
                             )
                         }
-                        if (isLsposedModule) {
+                        if (isRepositorySource) {
                             // 模块详情不显示统计行，包大小放到应用信息最底下
                             InfoLine(appSizeLabel, formatSize(current.app.apkSize).ifBlank { "--" })
                         }
-                        if (isLsposedModule) {
+                        if (isRepositorySource) {
                             val assets by viewModel.moduleAssets.collectAsStateWithLifecycle()
                             val selectedAsset by viewModel.selectedAssetName.collectAsStateWithLifecycle()
                             if (assets.size > 1) {
@@ -806,7 +806,7 @@ private fun AppDetailContent(
             }
         }
 
-        if (isLsposedModule && lspTab == 1) {
+        if (isRepositorySource && lspTab == 1) {
             item(key = "lspVersions") {
                 val moduleAction = current.app.actionKind()
                 val moduleDownloadState = remember(current.app.packageName) {
@@ -837,7 +837,7 @@ private fun AppDetailContent(
             }
         }
 
-        if (isLsposedModule && lspTab == 1) {
+        if (isRepositorySource && lspTab == 1) {
             item(key = "lspHistory") {
                 LsposedReleaseHistory(viewModel = viewModel)
             }
@@ -1215,7 +1215,7 @@ private fun PreviewAndIntroductionSection(
         if (introduction.isNotBlank()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallTitle(
-                    text = if (current.app.source == com.app.market.domain.model.market.AppSource.LSPOSED) {
+                    text = if (current.app.source in com.app.market.domain.model.market.AppSource.RepositorySources) {
                         "\u6a21\u5757\u4ecb\u7ecd"
                     } else {
                         stringResource(Res.string.introduction)

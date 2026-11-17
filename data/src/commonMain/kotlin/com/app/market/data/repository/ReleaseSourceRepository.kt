@@ -15,6 +15,8 @@ import com.app.market.domain.model.download.DownloadPart
 import com.app.market.domain.model.market.AppDetail
 import com.app.market.domain.model.market.AppSource
 import com.app.market.domain.model.market.MarketAppInfo
+import com.app.market.domain.model.market.ModuleAsset
+import com.app.market.domain.model.market.ModuleRelease
 import com.app.market.domain.model.market.SearchPage
 import com.app.market.domain.model.update.ManualUpdateRequest
 import com.app.market.domain.model.update.ManualUpdateResult
@@ -65,7 +67,9 @@ internal class ReleaseSourceRepository(
             ?: throw MarketException("请先搜索应用或仓库链接以建立来源关联")
         val detail = resolve(ref, expectedPackage = packageName)?.detail ?: throw MarketException("该仓库没有对应应用的 APK")
         preferences.put(associationKey(source, packageName), ref.link)
-        return detail
+        // 详情页按仓库展示：项目简介 + README 原文（渲染后的 HTML）+ 仓库主页
+        val readme = runCatching { api.readmeHtml(ref) }.getOrDefault("")
+        return detail.copy(introductionHtml = readme, homepageUrl = ref.link)
     }
 
     suspend fun downloadMeta(source: AppSource, app: MarketAppInfo): DownloadMeta {
@@ -153,6 +157,24 @@ internal class ReleaseSourceRepository(
         }
         firstFailure?.let { throw MarketException("无法读取 Release APK 信息：${it.message}") }
         return null
+    }
+
+    /** 仓库的全部发布（详情页「版本」列表）。 */
+    suspend fun releases(source: AppSource, app: MarketAppInfo): List<ModuleRelease> {
+        val ref = parseReleaseRepository(source, app.openLink) ?: storedRef(source, app.packageName)
+            ?: return emptyList()
+        return api.releases(ref).map { release ->
+            ModuleRelease(
+                name = release.tagName.ifBlank { release.ref.path.substringAfterLast('/') },
+                tagName = release.tagName,
+                versionCode = 0L,
+                publishedAt = runCatching {
+                    kotlin.time.Instant.parse(release.updatedAt).toEpochMilliseconds()
+                }.getOrDefault(0L),
+                changeLog = release.notes,
+                assets = release.assets.map { ModuleAsset(it.name, it.url, it.size) },
+            )
+        }
     }
 
     private suspend fun storedRef(source: AppSource, packageName: String): ReleaseRepositoryRef? =

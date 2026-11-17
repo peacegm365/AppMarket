@@ -96,7 +96,11 @@ internal class MarketSourceRepositoryImpl(
         source: AppSource,
         app: MarketAppInfo,
     ): List<com.app.market.domain.model.market.ModuleRelease> =
-        if (source == AppSource.LSPOSED) lsposed.releases(app.packageName) else emptyList()
+        when (source) {
+            AppSource.LSPOSED -> lsposed.releases(app.packageName)
+            AppSource.GITHUB, AppSource.GITLAB -> releaseSource.releases(source, app)
+            else -> emptyList()
+        }
 
     override suspend fun categoryApps(
         source: AppSource,

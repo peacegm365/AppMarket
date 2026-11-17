@@ -586,8 +586,8 @@ fun AppRow(
     grouped: Boolean = false,
 ) {
     // LSPosed 是「模块仓库」，卡片信息跟应用商店不一样：
-    // GitHub / GitLab 是「仓库」，列表对齐 GitHub 搜索页：仓库名 / 简介 / 星数 + 更新时间 / 下载按钮
-    if (app.source == AppSource.GITHUB || app.source == AppSource.GITLAB) {
+    // GitHub 是「仓库」，列表对齐 GitHub 搜索页：仓库名 / 简介 / 星数 + 更新时间（下载在详情页）
+    if (app.source == AppSource.GITHUB) {
         GitHubRepoRow(
             app = app,
             modifier = modifier,
