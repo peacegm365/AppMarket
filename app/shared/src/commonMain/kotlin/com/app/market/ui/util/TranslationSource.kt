@@ -10,7 +10,17 @@ fun htmlToPlainText(html: String): String {
     var text = html
     text = text.replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
     text = text.replace(Regex("(?i)<br\\s*/?>"), "\n")
-    text = text.replace(Regex("(?i)</p>"), "\n")
+    // 保留结构标记：标题用 #，列表用 -，段落空行。
+    // 翻译只改文字，符号留着，译文再用 markdownToHtml 渲染回原来的层级/列表。
+    for (level in 1..6) {
+        text = text.replace(
+            Regex("(?is)<h$level[^>]*>\\s*(.*?)\\s*</h$level>"),
+            "\n\n" + "#".repeat(level) + " $1\n\n",
+        )
+    }
+    text = text.replace(Regex("(?i)<li[^>]*>\\s*"), "\n- ")
+    text = text.replace(Regex("(?i)</li>"), "")
+    text = text.replace(Regex("(?i)</(p|div|tr)>"), "\n\n")
     text = text.replace(Regex("(?s)<[^>]+>"), " ")
     text = text
         .replace("&nbsp;", " ")

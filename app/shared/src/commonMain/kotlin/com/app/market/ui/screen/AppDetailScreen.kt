@@ -1398,11 +1398,10 @@ private fun PreviewAndIntroductionSection(
                     // 按标题/列表/代码块的结构渲染，而不是拍平成一大段纯文本。
                     val translatedReadme = LocalTranslatedReadme.current
                     if (translatedReadme != null) {
-                        Text(
-                            text = translatedReadme,
-                            style = MiuixTheme.textStyles.body2.copy(lineHeight = 22.sp),
-                            color = MiuixTheme.colorScheme.onSurface,
+                        com.app.market.ui.component.ModuleReadmeText(
+                            html = markdownToHtml(translatedReadme),
                             modifier = Modifier.padding(horizontal = 28.dp),
+                            linkBaseUrl = readmeRawBaseUrl(current.app.openLink),
                         )
                     } else if (introductionHtml.isNotBlank()) {
                         com.app.market.ui.component.ModuleReadmeText(
@@ -2645,7 +2644,9 @@ private fun LsposedModuleVersions(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 12.dp)
+            // 页签行与卡片之间的间距比上面大一截：往上收 6dp 对齐
+            .offset(y = (-6).dp),
         cornerRadius = 16.dp,
         insideMargin = PaddingValues(16.dp),
     ) {
@@ -2693,10 +2694,9 @@ private fun LsposedModuleVersions(
                     color = MiuixTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(top = 6.dp),
                 )
-                Text(
-                    text = changeLogText,
-                    style = MiuixTheme.textStyles.body2.copy(lineHeight = 22.sp),
-                    color = MiuixTheme.colorScheme.onSurface,
+                com.app.market.ui.component.ModuleReadmeText(
+                    html = markdownToHtml(changeLogText),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             Box(
@@ -2831,10 +2831,9 @@ private fun LsposedReleaseHistory(viewModel: AppDetailViewModel, showBadges: Boo
                         val releaseLog = LocalTranslatedLogs.current[release.tagName.ifBlank { release.name }]
                             ?: release.changeLog
                         if (releaseLog.isNotBlank()) {
-                            Text(
-                                text = releaseLog,
-                                style = MiuixTheme.textStyles.body2.copy(lineHeight = 20.sp),
-                                color = MiuixTheme.colorScheme.onSurface,
+                            com.app.market.ui.component.ModuleReadmeText(
+                                html = markdownToHtml(releaseLog),
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                         release.assets.firstOrNull()?.let { asset ->
