@@ -344,14 +344,6 @@ fun SettingsCategoryScreen(
                                     updatesViewModel.setCheckTimeoutSeconds(timeoutOptions[index])
                                 },
                             )
-                            val receivePrerelease by updatesViewModel.receivePrerelease
-                                .collectAsStateWithLifecycle()
-                            SwitchPreference(
-                                title = stringResource(Res.string.receive_prerelease),
-                                summary = stringResource(Res.string.receive_prerelease_summary),
-                                checked = receivePrerelease,
-                                onCheckedChange = updatesViewModel::setReceivePrerelease,
-                            )
                             SwitchPreference(
                                 title = stringResource(Res.string.show_system_apps),
                                 summary = stringResource(Res.string.show_system_apps_summary),
@@ -529,13 +521,21 @@ fun SettingsCategoryScreen(
                                 if (installerState.focusNotificationSupported) {
                                     val styleValues = listOf("off", "normal", "live", "island")
                                     val styleLabels = listOf("关闭", "普通", "实时通知", "小米超级岛")
+                                    val styleIndex = styleValues
+                                        .indexOf(installerState.downloadNotificationStyle)
+                                        .coerceAtLeast(0)
+                                    // 副标题跟着当前选项走：岛那档沿用原来的白名单提示
+                                    val styleSummary = when (styleValues[styleIndex]) {
+                                        "off" -> "关闭下载与安装过程中的通知"
+                                        "normal" -> "普通进度通知"
+                                        "live" -> "安卓原生实时活动通知"
+                                        else -> stringResource(Res.string.xiaomi_island_optimization_summary)
+                                    }
                                     AppSpinnerPreference(
                                         title = "下载通知",
-                                        summary = "关闭 / 普通 / 实时通知 / 小米超级岛",
+                                        summary = styleSummary,
                                         items = styleLabels,
-                                        selectedIndex = styleValues
-                                            .indexOf(installerState.downloadNotificationStyle)
-                                            .coerceAtLeast(0),
+                                        selectedIndex = styleIndex,
                                         onSelectedIndexChange = {
                                             installerSettingsViewModel.setDownloadNotificationStyle(styleValues[it])
                                         },

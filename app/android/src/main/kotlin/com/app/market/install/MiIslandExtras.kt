@@ -10,17 +10,7 @@ import com.app.market.R
 import com.app.market.data.install.HyperOsFocusCapability.FocusMode
 import com.xzakota.hyper.notification.focus.FocusNotification
 
-/**
- * 超级岛 / 焦点通知载荷（miui.focus.param）。
- *
- * 结构取自「最初能正常显示」的那版，不要随意删组件：
- * - bigIslandArea：左侧 图文组件5（图标 + 短状态词），有进度时用 progressTextInfo 画环，
- *   无进度时右侧放短状态词；
- * - smallIslandArea：胶囊收缩态，缺了系统拿不到小岛形态；
- * - chatInfo：下拉展开的正文，缺了整条焦点通知会被判为不可渲染而丢弃。
- *
- * 模板编号：OS3 用 buildV3（带岛胶囊），OS2 用 buildV2（仅焦点通知）。
- */
+// 焦点通知 / 超级岛载荷；OS3 用模版21（含岛胶囊），OS2 回退模版7（多识别图形组件1）。
 internal object MiIslandExtras {
 
     data class Action(
@@ -28,6 +18,25 @@ internal object MiIslandExtras {
         val title: String,
         val pendingIntent: PendingIntent,
     )
+    /** 岛胶囊右侧文本预算：按显示宽度算（汉字/全角记 1，ASCII 记 0.5），约 8 个汉字。
+     *
+     * 超长的应用名会把整个胶囊撑宽，所以这里先压到固定预算内；剩下的部分由系统按需滚动。
+     */
+    private const val CAPSULE_TEXT_BUDGET = 8f
+
+    private fun capsuleText(raw: String): String {
+        val text = raw.trim()
+        if (text.isEmpty()) return text
+        var width = 0f
+        val out = StringBuilder()
+        for (ch in text) {
+            val w = if (ch.code < 128) 0.5f else 1f
+            if (width + w > CAPSULE_TEXT_BUDGET) break
+            width += w
+            out.append(ch)
+        }
+        return if (out.isEmpty()) text.take(1) else out.toString()
+    }
 
     fun build(
         context: Context,
@@ -35,17 +44,13 @@ internal object MiIslandExtras {
         title: String,
         content: String,
         percent: Int?,
-        capsuleStatus: String? = null,
-        float: Boolean = false,
+        float: Boolean,
         appIcon: Bitmap? = null,
+        capsuleStatus: String? = null,
         dismissAfterSeconds: Int? = null,
         actions: List<Action> = emptyList(),
     ): Bundle = when (mode) {
-        // 上游 focus-api（xzakota/HyperNotification，main 分支）只有两套模板：
-        // FocusTemplate(V2) 与 FocusTemplateV3(V3，继承 V2 全部字段并增加 iconTextInfo/
-        // multiProgressInfo/island 等)，没有 V4。OS4 的超级岛仍由 V3 模板承载，
-        // 但系统对胶囊/展开态解析更严格，所以单独标记模式，结构不做任何删减。
-        FocusMode.OS3, FocusMode.OS4 -> FocusNotification.buildV3 {
+        FocusMode.OS3 -> FocusNotification.buildV3 {
             val logo = createPicture("key_logo", Icon.createWithResource(context, R.drawable.ic_launcher))
             val avatar = appIcon?.let { createPicture("key_avatar", Icon.createWithBitmap(it)) } ?: logo
 
@@ -59,7 +64,7 @@ internal object MiIslandExtras {
                 islandProperty = 1
                 dismissAfterSeconds?.let { islandTimeout = it }
                 bigIslandArea {
-                    // 左侧：图标 + 短状态词（type=5 图文组件，picInfo type=4 为应用图标）
+                    // 图文组件5：应用图标 + 状态文字（type=5，picInfo type=4）
                     imageTextInfoLeft {
                         type = 5
                         picInfo {
@@ -71,7 +76,6 @@ internal object MiIslandExtras {
                         }
                     }
                     if (percent != null) {
-                        // 进度环 + 数字百分比：数字单独占一行，宽度固定，不会随位数抖动
                         progressTextInfo {
                             textInfo {
                                 this.title = percent.toString()
@@ -86,7 +90,7 @@ internal object MiIslandExtras {
                         imageTextInfoRight {
                             type = 2
                             textInfo {
-                                this.title = (capsuleStatus ?: content).ifEmpty { title }
+                                this.title = capsuleText(title)
                             }
                         }
                     }
@@ -99,15 +103,13 @@ internal object MiIslandExtras {
                 }
             }
 
-            // 展开态正文：缺这一块焦点通知不成立
             chatInfo {
                 this.title = title
                 this.content = content.ifEmpty { " " }
                 picProfile = avatar
                 picProfileDark = avatar
             }
-
-            // 进度组件与按钮组件互斥：有进度优先画进度，否则才挂按钮
+            // 进度组件与按钮组件在官方模版里互斥：有进度优先进度条，否则才挂按钮
             if (percent != null) {
                 multiProgressInfo {
                     progress = percent

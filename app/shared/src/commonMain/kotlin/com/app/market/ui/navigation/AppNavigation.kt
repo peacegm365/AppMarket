@@ -102,8 +102,8 @@ fun AppNavigation(
         NavSwipeDirection.LeftToRight
     }
 
-    // 每次进入应用自动检查新版本，命中后作为普通更新行出现在更新页
-    LaunchedEffect(Unit) { updatesViewModel.checkSelfUpdate(userInitiated = false) }
+    // 提示：自动检查新版本已移除（进入/切页/点通知进入都不再联网），
+    // 只在用户下拉刷新或手动点检查更新时顺带检查（见 UpdatesViewModel.refresh）。
     LaunchedEffect(externalDetailLink, externalDetailQuery) {
         val link = externalDetailLink ?: return@LaunchedEffect
         navigator.openMarketLink(link, externalDetailQuery)
@@ -121,6 +121,9 @@ fun AppNavigation(
     LaunchedEffect(externalOpenDownloads) {
         if (!externalOpenDownloads) return@LaunchedEffect
         if (navigator.current() != Route.DownloadingApps) {
+            // 直接打开下载页：先把栈收回到首页，避免叠在详情页/设置页上面
+            // （从通知进来时应看到下载管理，而不是「详情页 → 返回 → 下载页」）
+            navigator.popUntil { it is Route.Main }
             navigator.push(Route.DownloadingApps)
         }
         onExternalDownloadsConsumed()

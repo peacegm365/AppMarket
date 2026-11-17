@@ -49,7 +49,6 @@ internal const val SELF_UPDATE_APP_ID = -1L
 /** 版本段开头的数字部分：容忍 v2.4.5fix 这种带字母后缀的 tag 段。 */
 private val LeadingDigitsRegex = Regex("^" + "\\d+")
 
-
 @Immutable
 data class UpdatesUiState(
     val loading: Boolean = false,
@@ -302,14 +301,30 @@ class UpdatesViewModel(
     val receivePrerelease: StateFlow<Boolean> = prefs.receivePrerelease
     fun setReceivePrerelease(value: Boolean) = persist { prefs.setReceivePrerelease(value) }
 
-    /** 下拉刷新：重新跑一遍更新检查。 */
-    fun refresh() = runCheck()
+    /** 用户主动刷新（下拉 / 点检查更新）：只有这条路径会联网，并顺带检查自更新。 */
+    fun refresh() {
+        runCheck()
+        checkSelfUpdate(userInitiated = false)
+    }
 
+    /**
+     * 进入应用的初始化：只把上次的检查结果摆出来，不发起任何网络请求。
+     *
+     * 之前这里直接 runCheck() + checkSelfUpdate()，于是每次界面重建（切换页面、退出重进、
+     * 点通知进入、进程被回收后再点亮）都会重新检查一遍，更新列表跟着闪一下。
+     * 现在自动流程完全不联网：要刷新只能下拉 / 点检查更新（见 [refresh]）。
+     */
     fun startInitialCheck() {
         if (initialCheckStarted) return
         initialCheckStarted = true
-        runCheck()
-        checkSelfUpdate(userInitiated = false)
+        viewModelScope.launch {
+            val cached = runCatchingCancellable { sources.loadReconciledCachedUpdates() }.getOrDefault(emptyList())
+            _raw.update { current ->
+                // 已经拿到本次会话的结果（例如用户手动刷新过）就不要被缓存盖掉
+                if (current.all.isNotEmpty()) current
+                else current.copy(loading = false, checkFailed = false, all = orderByPriority(cached))
+            }
+        }
     }
 
     private fun runCheck() {
@@ -436,7 +451,8 @@ class UpdatesViewModel(
                         all = orderedUpdates,
                     )
                 }
-                // 更新缓存不再落盘：退出后缓存即失效，重进更新页从全新检查开始，不闪老结果
+                // 结果落盘：下次进入应用直接展示这份结果，不再自动联网重查（见 startInitialCheck）
+                runCatchingCancellable { prefs.saveCachedUpdates(orderedUpdates) }
                 // 有来源因超时被跳过：提示用户（不阻断其他来源的检查结果）
                 if (timedOut.isNotEmpty()) {
                     _skippedSources.value = timedOut.distinct()
@@ -720,21 +736,6 @@ class UpdatesViewModel(
             updates = visible,
         )
     }
-}
-
-internal fun mergeUpdateSources(
-    primary: List<MarketAppInfo>,
-    secondary: List<MarketAppInfo>,
-): List<MarketAppInfo> {
-    val merged = LinkedHashMap<String, MarketAppInfo>(primary.size + secondary.size)
-    primary.forEach { merged[it.packageName] = it }
-    secondary.forEach { incoming ->
-        val current = merged[incoming.packageName]
-        if (current == null || incoming.versionCode > current.versionCode) {
-            merged[incoming.packageName] = incoming
-        }
-    }
-    return merged.values.toList()
 }
 
 internal fun preserveKnownDeltaSizes(
