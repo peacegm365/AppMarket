@@ -619,7 +619,7 @@ private fun AppDetailContent(
     val onOpenReadmeLink: (String) -> Unit = remember(current.app.openLink) {
         { link ->
             // 仓库内的 .md 一律转成 raw 地址，在当前页内部渲染，不跳浏览器
-            val internal = resolveReadmeInternalUrl(current.app.openLink, link)
+            val internal = resolveReadmeInternalUrl(current.app.openLink, current.introductionHtml, link)
             if (internal != null) {
                 readmeDocUrl = internal
             } else {
@@ -1278,6 +1278,7 @@ private fun PreviewAndIntroductionSection(
                             html = introductionHtml,
                             modifier = Modifier.padding(horizontal = 28.dp),
                             onOpenLink = onOpenReadmeLink,
+                            linkBaseUrl = readmeRawBaseUrl(current.app.openLink),
                         )
                     } else {
                         Text(
@@ -2229,7 +2230,7 @@ private fun LsposedModuleTabRow(
  * 相对路径按当前仓库 main 分支补全；github.com/.../blob/... 转 raw.githubusercontent.com；
  * 其它外部链接返回 null（交给系统浏览器）。
  */
-private fun resolveReadmeInternalUrl(pageUrl: String, link: String): String? {
+private fun resolveReadmeInternalUrl(pageUrl: String, readmeHtml: String, link: String): String? {
     if (link.isBlank()) return null
     val isDoc = Regex("\\.(md|markdown|txt)(#.*)?$", RegexOption.IGNORE_CASE).containsMatchIn(link)
     if (link.startsWith("http://", true) || link.startsWith("https://", true)) {
@@ -2241,16 +2242,25 @@ private fun resolveReadmeInternalUrl(pageUrl: String, link: String): String? {
         return link
     }
     if (!isDoc) return null
-    // 相对路径：发到当前仓库
-    val repo = pageUrl.removeSuffix("/").removeSuffix(".git")
-    if (repo.isBlank()) return null
-    val branch = "main"
+    // 相对路径：按仓库 raw 根 + README 所在目录补全
+    val base = readmeRawBaseUrl(pageUrl).ifBlank { return null }
+    val docDir = Regex("(?is)data-path=\"([^\"]+)\"").find(readmeHtml)
+        ?.groupValues?.get(1)
+        ?.substringBeforeLast('/', "")
+        .orEmpty()
+    val dir = if (docDir.isBlank()) "" else "$docDir/"
     val relative = link.removePrefix("./").removePrefix("/")
+    return base + dir + relative
+}
+
+/** github.com/owner/repo → raw.githubusercontent.com/owner/repo/main/ */
+private fun readmeRawBaseUrl(openLink: String): String {
+    val repo = openLink.trimEnd('/').removeSuffix(".git")
+    if (repo.isBlank()) return ""
     if (repo.contains("github.com/")) {
-        val rawRepo = repo.replace("https://github.com/", "https://raw.githubusercontent.com/")
-        return "$rawRepo/$branch/$relative"
+        return repo.replace("https://github.com/", "https://raw.githubusercontent.com/") + "/main/"
     }
-    return "$repo/blob/$branch/$relative"
+    return ""
 }
 
 /** 详情页的轻量提示卡：加载失败时给一条可点的重试入口。 */
