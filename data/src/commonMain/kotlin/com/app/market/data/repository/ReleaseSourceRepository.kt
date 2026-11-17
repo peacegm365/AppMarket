@@ -49,7 +49,13 @@ internal class ReleaseSourceRepository(
         val results = parallel(refs) { ref -> resolve(ref) }
         val resolved = results.mapNotNull { it.getOrNull() }
         if (resolved.isEmpty()) results.firstOrNull { it.isFailure }?.getOrThrow()
-        if (direct != null && resolved.isEmpty()) throw MarketException("该仓库没有可用的正式版 APK Release")
+        if (direct != null && resolved.isEmpty()) {
+            if (!api.repoExists(direct)) throw MarketException("仓库 ${direct.path} 不存在，请检查 owner/仓库名拼写")
+            throw MarketException("该仓库没有可用的正式版 APK Release")
+        }
+        if (refs.isNotEmpty() && resolved.isEmpty()) {
+            throw MarketException("搜到的 ${refs.size} 个仓库都没有正式版 APK Release，换个关键词试试")
+        }
         return SearchPage(resolved.map { it.detail.app }, hasMore)
     }
 

@@ -87,6 +87,11 @@ internal class ReleaseApi(
         return refs to hasMore
     }
 
+    /** 仅用于判断 owner/repo 是否真实存在：仓库不存在时返回 null，限流等错误照常抛出。 */
+    suspend fun repoExists(ref: ReleaseRepositoryRef): Boolean = repoMetadata(ref) != null
+    private suspend fun repoMetadata(ref: ReleaseRepositoryRef): JsonElement? =
+        if (ref.source == AppSource.GITHUB) get("$GITHUB_API/repos/${ref.path}")
+        else get("https://gitlab.com/api/v4/projects/${ref.path.encodeURLParameter()}")
     suspend fun latest(ref: ReleaseRepositoryRef): RepositoryRelease? {
         val project = if (ref.source == AppSource.GITHUB) "https://api.github.com/repos/${ref.path}"
             else "https://gitlab.com/api/v4/projects/${ref.path.encodeURLParameter()}"
@@ -133,7 +138,7 @@ internal class ReleaseApi(
     }
 
     private companion object {
-        const val PAGE_SIZE = 8
+        const val PAGE_SIZE = 30
         const val GITHUB_API = "https://api.github.com"
     }
 }
