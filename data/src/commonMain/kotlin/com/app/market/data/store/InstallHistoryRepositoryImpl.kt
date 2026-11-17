@@ -90,6 +90,10 @@ internal class InstallHistoryRepositoryImpl(
                 apkSize = o.num("apkSize"),
                 source = AppSource.fromToken(o.str("source")),
                 appId = o.num("appId"),
+<<<<<<< HEAD
+=======
+                installerMode = o.str("installerMode"),
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
             )
         }
     }
@@ -108,6 +112,10 @@ internal class InstallHistoryRepositoryImpl(
                         put("timestamp", e.timestamp)
                         put("detail", e.detail)
                         e.source?.let { put("source", it.token) }
+<<<<<<< HEAD
+=======
+                        if (e.installerMode.isNotBlank()) put("installerMode", e.installerMode)
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                         if (e.apkSize > 0L) put("apkSize", e.apkSize)
                         if (e.appId != 0L) put("appId", e.appId)
                     },

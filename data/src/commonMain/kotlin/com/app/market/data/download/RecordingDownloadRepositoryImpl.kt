@@ -9,6 +9,10 @@ import com.app.market.domain.model.history.InstallHistoryEntry
 import com.app.market.domain.model.update.UpdateHistoryEntry
 import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.InstallHistoryRepository
+<<<<<<< HEAD
+=======
+import com.app.market.domain.repository.InstallerPreferencesRepository
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 import com.app.market.domain.repository.PackageRepository
 import com.app.market.domain.repository.SavedPackageRepository
 import com.app.market.domain.repository.UpdateHistoryRepository
@@ -34,8 +38,18 @@ internal class RecordingDownloadRepositoryImpl(
     private val savedPackages: SavedPackageRepository,
     private val updatePrefs: UpdatePreferencesRepository,
     private val installLog: InstallHistoryRepository,
+<<<<<<< HEAD
     private val scope: CoroutineScope,
 ) : DownloadRepository by delegate {
+=======
+    private val installerPrefs: InstallerPreferencesRepository,
+    private val scope: CoroutineScope,
+) : DownloadRepository by delegate {
+    /** 记录当时的安装方式（ROOT / SHIZUKU / ...）：历史里只存 key，展示时再翻成中文。 */
+    private suspend fun currentInstallerMode(): String =
+        runCatching { installerPrefs.mode().key }.getOrDefault("")
+
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     init {
         // 缓存最后一次看到的下载状态：安装广播到达时任务可能已被清理，
         // 靠它补回「应用名 / 图标 / 来源」，不再只能写包名且没有来源标签。
@@ -67,6 +81,10 @@ internal class RecordingDownloadRepositoryImpl(
                                             timestamp = nowEpochMillis(),
                                             source = st.source,
                                             appId = st.appId,
+<<<<<<< HEAD
+=======
+                                            installerMode = currentInstallerMode(),
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                                         ),
                                     )
                                 }.onFailure { debugLog("InstallHistory") { "record download $pkg failed: $it" } }
@@ -101,6 +119,10 @@ internal class RecordingDownloadRepositoryImpl(
                                         detail = detail,
                                         source = st.source,
                                         appId = st.appId,
+<<<<<<< HEAD
+=======
+                                            installerMode = currentInstallerMode(),
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                                     ),
                                 )
                             }.onFailure { debugLog("InstallHistory") { "record failure $pkg failed: $it" } }
@@ -130,6 +152,10 @@ internal class RecordingDownloadRepositoryImpl(
                             timestamp = nowEpochMillis(),
                             source = st?.source,
                             appId = st?.appId ?: 0L,
+<<<<<<< HEAD
+=======
+                            installerMode = currentInstallerMode(),
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                         ),
                     )
                 }.onFailure { debugLog("InstallHistory") { "record install $packageName failed: $it" } }
@@ -203,6 +229,14 @@ internal class RecordingDownloadRepositoryImpl(
         val installed = packages.installedVersionCodes(pending.map { it.packageName })
         pending.forEach { entry ->
             val installedCode = installed[entry.packageName] ?: return@forEach
+            // 自更新来自 GitLab tag，tag 里通常不带 versionCode，记录下来就是 0，
+            // 拿 0 去比会被判定成「已装版本更高 → 陈旧 pending」直接删掉，于是更新历史里
+            // 永远没有 AppMarket 自己的记录。这时改用版本名判断是否已装到目标版本。
+            val installedName = if (entry.versionCode > 0L) {
+                ""
+            } else {
+                runCatching { packages.installedVersionName(entry.packageName) }.getOrNull().orEmpty()
+            }
             when {
                 installedCode == entry.versionCode ->
                     // 同版本重下载型 pending 无法区分「死进程期间真装了」与「从未安装」，宁可不记也不造假条目。
@@ -211,6 +245,9 @@ internal class RecordingDownloadRepositoryImpl(
                     } else {
                         history.commitPending(entry.packageName)
                     }
+
+                entry.versionCode <= 0L && installedName.isNotBlank() &&
+                    installedName == entry.versionName -> history.commitPending(entry.packageName)
 
                 installedCode > entry.versionCode -> history.removePending(entry.packageName)
             }

@@ -629,6 +629,7 @@ class SearchViewModel(
                         sources.downloadMeta(app.source, app, _uiState.value.keyword)
                     }
                 }
+                    // 下载完成即自动安装
                     .onSuccess { downloads.start(it) }
                     .onFailure { uiPlatform.showToast(it.message ?: "Download failed") }
             } finally {

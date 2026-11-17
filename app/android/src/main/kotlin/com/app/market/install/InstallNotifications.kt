@@ -15,13 +15,22 @@ import com.app.market.R
 import com.app.market.domain.model.download.DownloadPhase
 import com.app.market.domain.model.download.DownloadState
 
-// 通道管理与各形态通知构建；发出与节流由 InstallNotificationCoordinator 负责。
+/**
+ * 通知构建层：只负责「长什么样」，不负责「什么时候发」（那是 Coordinator 的事）。
+ *
+ * 渠道说明：进度/超级岛一律走 [PROGRESS_CHANNEL_ID]（"package_install"，系统里显示为
+ * 「下载与安装进度」）。最初能出超级岛的版本就是这条渠道，不要为了「提高重要性」再换 id：
+ * 换 id 会在设置里多出一个同名类别，而旧类别上的用户授权也不会跟过去。
+ */
 internal object InstallNotifications {
     const val ONGOING_ID = 4101
     const val PROGRESS_CHANNEL_ID = "package_install"
     const val ALERT_CHANNEL_ID = "install_alerts"
 
-    // 成功/下载完成态 3 秒后自动隐藏（通知超时 + 岛 islandTimeout 双保险）
+    /** 历史遗留渠道 id：出现过就不该再出现在通知设置里，启动时清掉。 */
+    private val LEGACY_PROGRESS_CHANNEL_IDS = listOf("package_install_live", "package_install_v3")
+
+    // 成功 / 下载完成态 3 秒后自动隐藏（通知超时 + 岛 islandTimeout 双保险）
     const val AUTO_HIDE_SECONDS = 3
     private const val AUTO_HIDE_MS = AUTO_HIDE_SECONDS * 1000L
 
@@ -31,12 +40,15 @@ internal object InstallNotifications {
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
+        LEGACY_PROGRESS_CHANNEL_IDS.forEach { legacy ->
+            runCatching { manager.deleteNotificationChannel(legacy) }
+        }
         manager.createNotificationChannel(
             NotificationChannel(
                 PROGRESS_CHANNEL_ID,
                 context.getString(R.string.install_channel_name),
                 NotificationManager.IMPORTANCE_LOW,
-            )
+            ).apply { setShowBadge(false) }
         )
         manager.createNotificationChannel(
             NotificationChannel(
@@ -63,20 +75,28 @@ internal object InstallNotifications {
         val installing: Boolean,
         val cancelablePackage: String?,
         val iconUrl: String,
+        /** 岛/胶囊上的短状态词（2~3 字），超宽会被系统截断，故不用长句。 */
         val capsuleStatus: String,
         val packageName: String,
         val multiple: Boolean = false,
     ) {
-        val shortText: String get() = percent?.let { "$it%" } ?: text
+        /** 百分比文本；没有百分比时退回状态词。 */
+        val percentText: String get() = percent?.let { "$it%" } ?: text
+
+        /** Live Update 胶囊左侧短文本。 */
+        val shortText: String get() = percentText
     }
 
     fun ongoingContent(context: Context, active: List<DownloadState>): OngoingContent {
         val single = active.singleOrNull()
         if (single != null) {
+            val percent = single.progress
+                ?.takeIf { single.phase != DownloadPhase.INSTALLING }
+                ?.toInt()
             return OngoingContent(
                 title = single.displayName,
-                text = phaseLabel(context, single.phase),
-                percent = single.progress?.takeIf { single.phase != DownloadPhase.INSTALLING },
+                text = phaseText(context, single.phase, percent),
+                percent = percent,
                 installing = single.phase == DownloadPhase.INSTALLING,
                 cancelablePackage = single.packageName.takeIf {
                     single.phase in setOf(DownloadPhase.QUEUED, DownloadPhase.DOWNLOADING)
@@ -89,10 +109,13 @@ internal object InstallNotifications {
         // 多任务：以下载最接近完成的应用为代表，附 x/N 完成计数
         val representative = active.maxByOrNull { downloadRank(it) } ?: active.first()
         val completed = active.count { downloadRank(it) >= 100 }
+        val percent = representative.progress
+            ?.takeIf { representative.phase != DownloadPhase.INSTALLING }
+            ?.toInt()
         return OngoingContent(
             title = representative.displayName,
             text = context.getString(R.string.notif_multi_progress, completed, active.size),
-            percent = representative.progress?.takeIf { representative.phase != DownloadPhase.INSTALLING },
+            percent = percent,
             installing = representative.phase == DownloadPhase.INSTALLING,
             cancelablePackage = null,
             iconUrl = representative.icon,
@@ -102,10 +125,26 @@ internal object InstallNotifications {
         )
     }
 
+<<<<<<< HEAD
     private fun downloadRank(state: DownloadState): Float =
         if (state.phase == DownloadPhase.INSTALLING) 100f else state.progress ?: 0f
+=======
+    /** 正文带实时百分比：只写状态词会让用户看到「进度过半还在下载中」。 */
+    private fun phaseText(context: Context, phase: DownloadPhase, percent: Int?): String {
+        val label = phaseLabel(context, phase)
+        return if (percent != null) "$label · $percent%" else label
+    }
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 
-    // promoteLiveUpdate=false 时走普通进度条：与超级岛互斥，避免两套胶囊机制并存打架。
+    private fun downloadRank(state: DownloadState): Int =
+        if (state.phase == DownloadPhase.INSTALLING) 100 else state.progress?.toInt() ?: 0
+
+    /**
+     * 进度通知。
+     *
+     * @param promoteLiveUpdate true 走 Android 16 Live Update（实时通知）；
+     *        false 走普通进度条——挂超级岛载荷时必须为 false，两套胶囊机制不能并存。
+     */
     fun ongoing(
         context: Context,
         content: OngoingContent,
@@ -219,7 +258,7 @@ internal object InstallNotifications {
         else -> context.getString(R.string.install_notification_text)
     }
 
-    // 岛胶囊左侧用的短状态（3 字），与右侧百分比宽度平衡
+    /** 岛胶囊用的短状态（2~3 字），宽度可控。 */
     private fun shortPhaseLabel(context: Context, phase: DownloadPhase): String = when (phase) {
         DownloadPhase.QUEUED -> context.getString(R.string.notif_phase_short_queued)
         DownloadPhase.DOWNLOADING -> context.getString(R.string.notif_phase_short_downloading)
@@ -248,7 +287,6 @@ internal object InstallNotifications {
             )
             .setStyledByProgress(true)
         when {
-            // 提交安装后没有进度回调：停在安装段中点，chip 保持活动感
             content.installing -> style.setProgress(SEGMENT_DOWNLOAD + SEGMENT_INSTALL / 2)
             content.percent != null -> style.setProgress((content.percent * SEGMENT_DOWNLOAD / 100).toInt())
             else -> style.setProgressIndeterminate(true)
@@ -278,21 +316,14 @@ internal object InstallNotifications {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-    // 多任务下载时跳「下载中的应用」页；复用 MainActivity 的 market://downloads 深链
     private fun downloadsIntent(context: Context): PendingIntent =
         PendingIntent.getActivity(
             context,
             "downloads".hashCode(),
-            Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse("market://downloads"),
-                context,
-                MainActivity::class.java,
-            ),
+            Intent(Intent.ACTION_VIEW, Uri.parse("market://downloads"), context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-    // 点通知/岛跳转到该应用详情页；复用 MainActivity 的 market://details 深链
     private fun detailIntent(context: Context, packageName: String): PendingIntent {
         if (packageName.isBlank()) return openAppIntent(context)
         val intent = Intent(

@@ -18,6 +18,12 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.util.concurrent.ConcurrentHashMap
 
+/**
+ * 下载/安装任务的前台服务，同时是「进度通知」的宿主。
+ *
+ * 关键点：进度通知就是前台服务通知（同 id），必须通过 startForeground 更新；
+ * 用 NotificationManager.notify 去改一条已注册为 FGS 的通知，系统会连同载荷一起丢弃。
+ */
 class InstallForegroundService : Service(), KoinComponent {
     private val processor: InstallTaskProcessor by inject()
     private val notifications: InstallNotificationCoordinator by inject()
@@ -28,8 +34,14 @@ class InstallForegroundService : Service(), KoinComponent {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // 先进入前台再校验，避免 startForegroundService 后不调 startForeground 触发 ANR 崩溃
+        notifications.foregroundUpdater = { updated ->
+            runCatching { startForeground(NOTIFICATION_ID, updated) }
+        }
         startForeground(NOTIFICATION_ID, notifications.foregroundNotification())
         notifications.onForegroundChanged(true)
+        // 立刻按当前档位补发一次：解决「点下载后马上回桌面，岛不出现」
+        scope.launch { runCatching { notifications.refreshOngoing() } }
+
         val taskId = intent?.getStringExtra(EXTRA_TASK_ID) ?: run {
             stopForegroundAndNotify()
             stopSelfResult(startId)
@@ -70,11 +82,13 @@ class InstallForegroundService : Service(), KoinComponent {
 
     private fun stopForegroundAndNotify() {
         // 让协调器接手后台兜底（终态 / 等待确认通知），并撤下前台进度条
+        notifications.foregroundUpdater = null
         notifications.onForegroundChanged(false)
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
     override fun onDestroy() {
+        notifications.foregroundUpdater = null
         notifications.onForegroundChanged(false)
         scope.cancel()
         super.onDestroy()

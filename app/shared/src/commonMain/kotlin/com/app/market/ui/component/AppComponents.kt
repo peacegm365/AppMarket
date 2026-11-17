@@ -79,6 +79,7 @@ import com.app.market.resources.collapse_change_log
 import com.app.market.resources.expand_change_log
 import com.app.market.resources.ic_coolapk
 import com.app.market.resources.ic_launcher
+import com.app.market.resources.ic_lsposed
 import com.app.market.resources.ignore_once
 import com.app.market.resources.ignore_permanent
 import com.app.market.resources.no_change_log
@@ -226,6 +227,26 @@ fun AppIcon(
             contentScale = ContentScale.Crop,
             modifier = iconModifier,
         )
+<<<<<<< HEAD
+=======
+    } else if (url == LsposedModuleIconMarker) {
+        // LSPosed 模块在仓库里没有真正的应用图标：图标字段要么是作者头像、要么是
+        // README 里第一张图。统一换成内置的 LSPosed 图标，下载/安装/更新历史一致。
+        Image(
+            painter = painterResource(Res.drawable.ic_lsposed),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = iconModifier,
+        )
+    } else if (url == SelfAppIconMarker) {
+        // AppMarket 自身的任务（自更新、自身历史记录）没有网络图标，用内置启动图标
+        Image(
+            painter = painterResource(Res.drawable.ic_launcher),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = iconModifier,
+        )
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     } else {
         AppAsyncImage(
             url = url,
@@ -239,6 +260,15 @@ fun AppIcon(
 /** 酷安（com.coolapk.market）自身图标的图床资源标识，命中即用本地内置图标。 */
 private const val CoolapkSelfIconMarker = "icon_10401327_1611306222"
 
+<<<<<<< HEAD
+=======
+/** LSPosed 模块统一图标标记：命中即用内置 LSPosed 图标，不显示作者头像/README 首图。 */
+const val LsposedModuleIconMarker = "lsposed://module"
+
+/** AppMarket 自身（自更新任务、自身历史记录）的图标标记：命中即用内置启动图标。 */
+const val SelfAppIconMarker = "appmarket://self"
+
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 @Composable
 fun RelatedAppsList(
     apps: List<MarketAppInfo>,

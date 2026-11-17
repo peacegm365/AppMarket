@@ -1,6 +1,9 @@
 package com.app.market.ui.screen
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
@@ -11,12 +14,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,7 +31,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
@@ -36,6 +47,15 @@ import com.app.market.resources.home_page_downloads
 import com.app.market.resources.home_page_games
 import com.app.market.resources.home_page_settings
 import com.app.market.resources.home_page_summary
+<<<<<<< HEAD
+=======
+import com.app.market.resources.theme_top_right_action
+import com.app.market.resources.theme_top_right_action_summary
+import com.app.market.resources.theme_top_right_action_page_summary
+import com.app.market.resources.top_right_action_download
+import com.app.market.resources.top_right_action_off
+import com.app.market.resources.top_right_action_search
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 import com.app.market.resources.theme_section_startup
 import com.app.market.domain.model.theme.BottomBarTab
 import com.app.market.domain.model.theme.DownloadSourceBadge
@@ -56,6 +76,7 @@ import com.app.market.resources.nav_ranking
 import com.app.market.resources.nav_downloads
 import com.app.market.resources.nav_games
 import com.app.market.resources.nav_search
+import com.app.market.resources.nav_settings
 import com.app.market.resources.nav_today
 import com.app.market.resources.nav_updates
 import com.app.market.resources.theme
@@ -116,6 +137,17 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.ColorFilter
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.basic.ArrowRight
+import com.app.market.resources.liquid_style_off
+import com.app.market.resources.liquid_style_classic
+import com.app.market.resources.liquid_style_os4
 
 private const val DEFAULT_SEED_COLOR = 0xFF4285F4L
 
@@ -127,6 +159,20 @@ fun ThemeSettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val hiddenTabs by viewModel.hiddenTabs.collectAsStateWithLifecycle()
+<<<<<<< HEAD
+=======
+    val bottomBarTabOrder by viewModel.bottomBarTabOrder.collectAsStateWithLifecycle()
+    val topRightFunctions by viewModel.topRightFunctions.collectAsStateWithLifecycle()
+    // 右上角功能开启的入口自动隐藏对应底栏标签
+    val functionHiddenTabs = remember(topRightFunctions) {
+        buildSet {
+            if (topRightFunctions.values.any { it == "search" }) add(BottomBarTab.SEARCH.key)
+            if (topRightFunctions.values.any { it == "download" }) add(BottomBarTab.DOWNLOADS.key)
+        }
+    }
+    // 右上角功能弹框展开态；长按拖动底栏标签时自动收起
+    var topRightExpanded by remember { mutableStateOf(false) }
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     val homePage by viewModel.homePage.collectAsStateWithLifecycle()
     ThemeSettingsContent(
         state = state,
@@ -136,9 +182,16 @@ fun ThemeSettingsScreen(
         onHomePageChange = viewModel::setHomePage,
         onEnableBlur = viewModel::setEnableBlur,
         onEnableFloatingBottomBar = viewModel::setEnableFloatingBottomBar,
-        onEnableFloatingBottomBarBlur = viewModel::setEnableFloatingBottomBarBlur,
+        onLiquidBottomBarStyleChange = viewModel::setLiquidBottomBarStyle,
+        topRightFunctions = topRightFunctions,
+        onTopRightFunctionChange = viewModel::setTopRightFunction,
+        functionHiddenTabs = functionHiddenTabs,
+        topRightExpanded = topRightExpanded,
+        onTopRightExpandedChange = { topRightExpanded = it },
         onEnableNavigationBadge = viewModel::setEnableNavigationBadge,
         onTabHidden = viewModel::setTabHidden,
+        bottomBarTabOrder = bottomBarTabOrder,
+        onBottomBarTabOrderChange = viewModel::setBottomBarTabOrder,
         onEnablePredictiveBack = viewModel::setEnablePredictiveBack,
         onPageScale = viewModel::setPageScale,
         onColorMode = viewModel::setColorMode,
@@ -152,6 +205,137 @@ fun ThemeSettingsScreen(
         predictiveBackSupported = isPredictiveBackSupported(),
         modifier = modifier,
     )
+}
+
+/**
+ * 底栏标签：开关显隐 + 长按拖动排序。
+ * 拖起的行浮在最上、其余行按目标位置上下挤压让位；松手落位并持久化顺序。
+ */
+@Composable
+private fun ReorderableBottomBarTabs(
+    order: List<String>,
+    hiddenTabs: Set<String>,
+    functionHiddenTabs: Set<String>,
+    topRightFunctions: Map<String, String>,
+    onTopRightFunctionChange: (String, String) -> Unit,
+    onTabHidden: (String, Boolean) -> Unit,
+    onOrderChange: (List<String>) -> Unit,
+    onDragStart: () -> Unit = {},
+) {
+    // 外部顺序为空 = 默认顺序；拖动期间用本地状态，松手后一次性提交
+    var tabs by remember(order, functionHiddenTabs) {
+        mutableStateOf(
+            BottomBarTab.entries
+                .filterNot { it.key in functionHiddenTabs }
+                .sortedBy { tab ->
+                    order.indexOf(tab.key).takeIf { it >= 0 } ?: Int.MAX_VALUE
+                },
+        )
+    }
+    var draggingIndex by remember { mutableStateOf<Int?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var rowHeightPx by remember { mutableFloatStateOf(1f) }
+    val lastIndex = tabs.lastIndex
+    Column {
+        tabs.forEachIndexed { index, tab ->
+            val from = draggingIndex
+            val dragging = index == from
+            val to = from?.let { start ->
+                (start + (dragOffsetY / rowHeightPx).roundToInt()).coerceIn(0, lastIndex)
+            }
+            val shiftPx = if (dragging) {
+                dragOffsetY
+            } else if (from != null && to != null && ((index > from && index <= to) || (index < from && index >= to))) {
+                if (index > from) -rowHeightPx else rowHeightPx
+            } else {
+                0f
+            }
+            Box(
+                Modifier
+                    .zIndex(if (dragging) 1f else 0f)
+                    .graphicsLayer { translationY = shiftPx }
+                    .onSizeChanged { rowHeightPx = it.height.toFloat().coerceAtLeast(1f) }
+                    .pointerInput(tab.key) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                onDragStart()
+                                draggingIndex = index
+                                dragOffsetY = 0f
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                dragOffsetY += amount.y
+                            },
+                            onDragEnd = {
+                                val from = draggingIndex
+                                val to = from?.let { start ->
+                                    (start + (dragOffsetY / rowHeightPx).roundToInt()).coerceIn(0, lastIndex)
+                                }
+                                if (from != null && to != null && from != to) {
+                                    val mutable = tabs.toMutableList()
+                                    val moved = mutable.removeAt(from)
+                                    mutable.add(to, moved)
+                                    tabs = mutable
+                                    onOrderChange(mutable.map { it.key })
+                                }
+                                draggingIndex = null
+                                dragOffsetY = 0f
+                            },
+                            onDragCancel = {
+                                draggingIndex = null
+                                dragOffsetY = 0f
+                            },
+                        )
+                    },
+            ) {
+                CardSegmentContainer(
+                    isFirst = false,
+                    isLast = false,
+                    horizontalPadding = 0.dp,
+                ) {
+                    Column {
+                        SwitchPreference(
+                            title = bottomBarTabTitle(tab),
+                            checked = tab.key !in hiddenTabs,
+                            onCheckedChange = { onTabHidden(tab.key, !it) },
+                        )
+                        // 右上角功能设置拆分到各底栏条目下方（下载无右上角功能）
+                        val pageKey = topRightPageKey(tab)
+                        if (pageKey != null) {
+                            val values = listOf("off", "search", "download")
+                                .filterNot { it == "search" && pageKey == "search" }
+                            val labels = values.map { value ->
+                                stringResource(
+                                    when (value) {
+                                        "search" -> Res.string.top_right_action_search
+                                        "download" -> Res.string.top_right_action_download
+                                        else -> Res.string.top_right_action_off
+                                    },
+                                )
+                            }
+                            AppSpinnerPreference(
+                                items = labels,
+                                selectedIndex = values
+                                    .indexOf(topRightFunctions[pageKey] ?: "off")
+                                    .coerceAtLeast(0),
+                                title = stringResource(Res.string.theme_top_right_action),
+                                onSelectedIndexChange = { i ->
+                                    onTopRightFunctionChange(pageKey, values[i])
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+private fun topRightPageKey(tab: BottomBarTab): String? = when (tab) {
+    BottomBarTab.TODAY -> "today"
+    BottomBarTab.RANKING -> "ranking"
+    BottomBarTab.UPDATES -> "updates"
+    BottomBarTab.SEARCH -> "search"
+    BottomBarTab.DOWNLOADS -> null
 }
 
 @Composable
@@ -172,9 +356,16 @@ private fun ThemeSettingsContent(
     onHomePageChange: (HomePage) -> Unit,
     onEnableBlur: (Boolean) -> Unit,
     onEnableFloatingBottomBar: (Boolean) -> Unit,
-    onEnableFloatingBottomBarBlur: (Boolean) -> Unit,
+    onLiquidBottomBarStyleChange: (String) -> Unit,
+    topRightFunctions: Map<String, String>,
+    onTopRightFunctionChange: (String, String) -> Unit,
+    functionHiddenTabs: Set<String>,
+    topRightExpanded: Boolean,
+    onTopRightExpandedChange: (Boolean) -> Unit,
     onEnableNavigationBadge: (Boolean) -> Unit,
     onTabHidden: (String, Boolean) -> Unit,
+    bottomBarTabOrder: List<String>,
+    onBottomBarTabOrderChange: (List<String>) -> Unit,
     onEnablePredictiveBack: (Boolean) -> Unit,
     onPageScale: (Float) -> Unit,
     onColorMode: (ThemeColorMode) -> Unit,
@@ -220,7 +411,13 @@ private fun ThemeSettingsContent(
             }
             item(key = "home-page") {
                 val homePageOptions = HomePage.entries
+<<<<<<< HEAD
                     .filterNot { it.barTabKey() in hiddenTabs }
+=======
+                    // 手动隐藏 / 右上角功能接管的标签不作为可选首页
+                    .filterNot { it.barTabKey() in hiddenTabs }
+                    .filterNot { it.barTabKey() in functionHiddenTabs }
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                 CardSegmentContainer(isFirst = true, isLast = true, horizontalPadding = 0.dp) {
                     AppSpinnerPreference(
                         items = homePageOptions.map { stringResource(it.labelRes) },
@@ -296,8 +493,13 @@ private fun ThemeSettingsContent(
                     )
                 }
             }
-            if (monetEnabled) {
+
                 item(key = "palette-style") {
+                AnimatedVisibility(
+                    visible = monetEnabled,
+                    enter = expandVertically(tween(200)) + fadeIn(tween(200)),
+                    exit = shrinkVertically(tween(150)) + fadeOut(tween(150)),
+                ) {
                     CardSegmentContainer(isFirst = false, isLast = false, horizontalPadding = 0.dp) {
                         AppSpinnerPreference(
                             items = ThemePaletteStyle.entries.map { stringResource(paletteStyleRes(it)) },
@@ -309,8 +511,15 @@ private fun ThemeSettingsContent(
                             },
                         )
                     }
+                
                 }
+            }
                 item(key = "color-spec") {
+                AnimatedVisibility(
+                    visible = monetEnabled,
+                    enter = expandVertically(tween(200)) + fadeIn(tween(200)),
+                    exit = shrinkVertically(tween(150)) + fadeOut(tween(150)),
+                ) {
                     CardSegmentContainer(isFirst = false, isLast = false, horizontalPadding = 0.dp) {
                         AppSpinnerPreference(
                             items = listOf(
@@ -330,8 +539,15 @@ private fun ThemeSettingsContent(
                             },
                         )
                     }
+                
                 }
+            }
                 item(key = "accent-color") {
+                AnimatedVisibility(
+                    visible = monetEnabled,
+                    enter = expandVertically(tween(200)) + fadeIn(tween(200)),
+                    exit = shrinkVertically(tween(150)) + fadeOut(tween(150)),
+                ) {
                     val seedColor = state.seedColor
                     CardSegmentContainer(isFirst = false, isLast = false, horizontalPadding = 0.dp) {
                         ArrowPreference(
@@ -347,8 +563,10 @@ private fun ThemeSettingsContent(
                             onClick = { showColorPicker = true },
                         )
                     }
+                
                 }
             }
+            
             if (blurSupported) {
                 item(key = "blur") {
                     CardSegmentContainer(
@@ -383,19 +601,30 @@ private fun ThemeSettingsContent(
                 item(key = "floating-bottom-bar-glass") {
                     AnimatedVisibility(
                         visible = state.enableFloatingBottomBar,
-                        enter = expandVertically(),
-                        exit = shrinkVertically(),
+                        enter = expandVertically(tween(200)) + fadeIn(tween(200)),
+                        exit = shrinkVertically(tween(150)) + fadeOut(tween(150)),
                     ) {
                         CardSegmentContainer(
                             isFirst = false,
                             isLast = false,
                             horizontalPadding = 0.dp,
                         ) {
-                            SwitchPreference(
+                            // 液态底栏从开关改为三档选项：关闭 / 经典 / OS4
+                            val liquidValues = listOf("off", "classic", "os4")
+                            AppSpinnerPreference(
+                                items = listOf(
+                                    stringResource(Res.string.liquid_style_off),
+                                    stringResource(Res.string.liquid_style_classic),
+                                    stringResource(Res.string.liquid_style_os4),
+                                ),
+                                selectedIndex = liquidValues
+                                    .indexOf(state.liquidBottomBarStyle)
+                                    .coerceAtLeast(0),
                                 title = stringResource(Res.string.theme_enable_glass),
                                 summary = stringResource(Res.string.theme_enable_glass_summary),
-                                checked = state.enableFloatingBottomBarBlur,
-                                onCheckedChange = onEnableFloatingBottomBarBlur,
+                                onSelectedIndexChange = { i ->
+                                    onLiquidBottomBarStyleChange(liquidValues[i])
+                                },
                             )
                         }
                     }
@@ -418,17 +647,44 @@ private fun ThemeSettingsContent(
             item(key = "section-bottom-bar") {
                 SectionTitle(text = stringResource(Res.string.theme_bottom_bar))
             }
-            BottomBarTab.entries.forEachIndexed { index, tab ->
-                item(key = "bottom-bar-${tab.key}") {
+            item(key = "bottom-bar-tabs") {
+                Column {
+                ReorderableBottomBarTabs(
+                    order = bottomBarTabOrder,
+                    hiddenTabs = hiddenTabs,
+                    functionHiddenTabs = functionHiddenTabs,
+                    topRightFunctions = topRightFunctions,
+                    onTopRightFunctionChange = onTopRightFunctionChange,
+                    onTabHidden = onTabHidden,
+                    onOrderChange = onBottomBarTabOrderChange,
+                    onDragStart = { onTopRightExpandedChange(false) },
+                )
+                    // 设置不在可排序标签里，其右上角功能固定挂在末尾
                     CardSegmentContainer(
-                        isFirst = index == 0,
-                        isLast = index == BottomBarTab.entries.lastIndex,
+                        isFirst = false,
+                        isLast = true,
                         horizontalPadding = 0.dp,
                     ) {
-                        SwitchPreference(
-                            title = bottomBarTabTitle(tab),
-                            checked = tab.key !in hiddenTabs,
-                            onCheckedChange = { onTabHidden(tab.key, !it) },
+                        val settingsValues = listOf("off", "search", "download")
+                        AppSpinnerPreference(
+                            items = settingsValues.map { value ->
+                                stringResource(
+                                    when (value) {
+                                        "search" -> Res.string.top_right_action_search
+                                        "download" -> Res.string.top_right_action_download
+                                        else -> Res.string.top_right_action_off
+                                    },
+                                )
+                            },
+                            selectedIndex = settingsValues
+                                .indexOf(topRightFunctions["settings"] ?: "off")
+                                .coerceAtLeast(0),
+                            // 主标题=设置，副标题=右上角功能
+                            title = stringResource(Res.string.nav_settings),
+                            summary = stringResource(Res.string.theme_top_right_action),
+                            onSelectedIndexChange = { i ->
+                                onTopRightFunctionChange("settings", settingsValues[i])
+                            },
                         )
                     }
                 }

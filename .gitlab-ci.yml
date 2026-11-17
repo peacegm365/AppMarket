@@ -1,3 +1,53 @@
+<<<<<<< HEAD
+=======
+# GitLab CI：Pages 发布 + Android 构建
+stages:
+  - build
+  - deploy
+
+# 编译 Android（签名材料从 CI 变量读取；缺省时退化为 debug 构建，确保 job 仍能验证编译）
+build-android:
+  stage: build
+  image: eclipse-temurin:21-jdk
+  variables:
+    ANDROID_SDK_ROOT: "$CI_PROJECT_DIR/.android-sdk"
+    ANDROID_HOME: "$CI_PROJECT_DIR/.android-sdk"
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-home"
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends wget unzip > /dev/null
+    - mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+    - wget -q https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -O /tmp/t.zip
+    - unzip -q /tmp/t.zip -d "$ANDROID_SDK_ROOT/cmdline-tools"
+    - mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+    - yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+    - "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+  script:
+    - chmod +x gradlew
+    - |
+      if [ -n "${SIGNING_KEY:-}" ]; then
+        printf '%s' "$SIGNING_KEY" | tr -d '\r' | base64 -d > "$CI_PROJECT_DIR/keystore.jks"
+        export KEYSTORE_PATH="$CI_PROJECT_DIR/keystore.jks"
+        export KEYSTORE_PASS="$KEY_STORE_PASSWORD"
+        export KEY_ALIAS="$ALIAS"
+        export KEY_PASSWORD="$KEY_PASSWORD"
+        ./gradlew :app:android:assembleRelease --no-daemon --max-workers=2 --stacktrace
+      else
+        echo "未配置 SIGNING_KEY，改为 debug 构建（仅验证编译）"
+        ./gradlew :app:android:assembleDebug --no-daemon --max-workers=2 --stacktrace
+      fi
+  artifacts:
+    paths:
+      - app/android/build/outputs/apk/**/*.apk
+    expire_in: 1 week
+  cache:
+    key: gradle-$CI_COMMIT_REF_SLUG
+    paths:
+      - .gradle
+      - .gradle-home/caches
+      - .gradle-home/wrapper
+
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 # 把 website/ 发布到 GitLab Pages
 pages:
   stage: deploy

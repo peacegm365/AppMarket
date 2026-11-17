@@ -36,6 +36,7 @@ import com.app.market.ui.screen.AboutScreen
 import com.app.market.ui.screen.AppDetailScreen
 import com.app.market.ui.screen.DeviceProfileScreen
 import com.app.market.ui.screen.DownloadingAppsScreen
+import com.app.market.ui.screen.SearchTab
 import com.app.market.ui.screen.HistoricalVersionsScreen
 import com.app.market.ui.screen.IgnoredAppsScreen
 import com.app.market.ui.screen.InstallerSettingsScreen
@@ -301,6 +302,24 @@ fun AppNavigation(
                         )
                     },
                     onBack = { navigator.pop() },
+                )
+            }
+            entry<Route.Search>(swipeDismiss = swipeBackDirection) {
+                SearchTab(
+                    viewModel = searchViewModel,
+                    updatesViewModel = updatesViewModel,
+                    bottomPadding = 0.dp,
+                    onOpenDetail = {
+                        navigator.push(
+                            Route.AppDetail(
+                                it.appId,
+                                it.packageName,
+                                it.displayName,
+                                source = it.source,
+                            ),
+                        )
+                    },
+                    isCurrentPage = true,
                 )
             }
             entry<Route.InstallerSettings>(swipeDismiss = swipeBackDirection) {

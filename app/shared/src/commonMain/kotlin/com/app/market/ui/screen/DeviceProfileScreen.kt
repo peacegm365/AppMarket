@@ -19,6 +19,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -118,6 +119,7 @@ fun DeviceProfileScreen(
     val templates by viewModel.templates.collectAsStateWithLifecycle()
     val showSaveTemplateDialog by viewModel.showSaveTemplateDialog.collectAsStateWithLifecycle()
     var deleteTemplateSource by remember { mutableStateOf<AppSource?>(null) }
+    var showGoogleTemplateDialog by remember { mutableStateOf(false) }
     val savedMsg = stringResource(Res.string.saved)
     val customLabel = stringResource(Res.string.profile_source_custom)
     val presetLabel = stringResource(Res.string.profile_source_preset)
@@ -173,10 +175,15 @@ fun DeviceProfileScreen(
                     selectedIndex = pagerState.currentPage,
                     onTabSelected = { index ->
                         coroutineScope.launch {
-                            pagerState.animateScrollToPage(
-                                page = index,
-                                animationSpec = com.app.market.ui.navigation.PagerNavigationSpringSpec,
-                            )
+                            // 相邻页滑动切换；跨页直接跳（否则动画会穿过中间页，如小米→OPPO 闪一下 vivo）
+                            if (kotlin.math.abs(index - pagerState.currentPage) > 1) {
+                                pagerState.scrollToPage(index)
+                            } else {
+                                pagerState.animateScrollToPage(
+                                    page = index,
+                                    animationSpec = com.app.market.ui.navigation.PagerNavigationSpringSpec,
+                                )
+                            }
                         }
                     },
                 )
@@ -194,6 +201,16 @@ fun DeviceProfileScreen(
                     viewModel = viewModel,
                     modifier = backdropModifier,
                     innerPadding = innerPadding,
+<<<<<<< HEAD
+=======
+                    scrollBehavior = scrollBehavior,
+                    onSave = { uiPlatform.showToast(savedMsg) },
+                    onSaveTemplate = { showGoogleTemplateDialog = true },
+                    onRequestDeleteTemplate = { name ->
+                        viewModel.deleteGoogleTemplate(name)
+                        uiPlatform.showToast(savedMsg)
+                    },
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                 )
                 return@HorizontalPager
             }
@@ -240,6 +257,16 @@ fun DeviceProfileScreen(
         onDismiss = { viewModel.setShowSaveTemplateDialog(null) },
         onSave = { name ->
             showSaveTemplateDialog?.let { viewModel.saveTemplate(name, it) }
+            uiPlatform.showToast(savedMsg)
+        },
+    )
+    SaveTemplateDialog(
+        show = showGoogleTemplateDialog,
+        defaultName = "Google Play 设备信息",
+        onDismiss = { showGoogleTemplateDialog = false },
+        onSave = { name ->
+            viewModel.saveGoogleTemplate(name)
+            showGoogleTemplateDialog = false
             uiPlatform.showToast(savedMsg)
         },
     )
@@ -293,12 +320,38 @@ private fun GoogleIdentityPage(
     viewModel: DeviceProfileViewModel,
     modifier: Modifier,
     innerPadding: PaddingValues,
+<<<<<<< HEAD
+=======
+    scrollBehavior: ScrollBehavior,
+    onSave: () -> Unit,
+    onSaveTemplate: () -> Unit,
+    onRequestDeleteTemplate: (String) -> Unit,
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val gsfId = viewModel.googleGsfId.value
     var draft by remember(gsfId) { mutableStateOf(gsfId) }
+<<<<<<< HEAD
     LazyColumn(
         modifier = Modifier.fillMaxSize().then(modifier),
+=======
+    val overrides by viewModel.googleDeviceOverrides.collectAsStateWithLifecycle()
+    val deviceSource by viewModel.googleDeviceSource.collectAsStateWithLifecycle()
+    val snapshot = remember(overrides, deviceSource) { viewModel.googleDeviceSnapshot() }
+    val templates by viewModel.googleDeviceTemplates.collectAsStateWithLifecycle()
+    val matchedTemplate = remember(overrides, templates) {
+        templates.firstOrNull { it.second == overrides }?.first
+    }
+    val presetLabel = stringResource(Res.string.profile_source_preset)
+    val deviceLabel = stringResource(Res.string.profile_source_device)
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(modifier)
+            .scrollEndHaptic()
+            .overScrollVertical()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(
             start = innerPadding.calculateStartPadding(layoutDirection) + 12.dp,
@@ -307,6 +360,7 @@ private fun GoogleIdentityPage(
             bottom = innerPadding.calculateBottomPadding() + PageVerticalPadding,
         ),
     ) {
+<<<<<<< HEAD
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -359,6 +413,102 @@ private fun GoogleIdentityPage(
                         text = "身份 ID 是 Google Play 识别设备的编号，决定能看到哪些应用",
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onSurfaceSecondary,
+=======
+        item(key = "google-source") {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                // 来源下拉：预置信息 / 从设备获取 / 已保存的模板（模板名直接列进来，选中即套用）
+                val templateNames = templates.map { it.first }
+                val items = listOf(presetLabel, deviceLabel) + templateNames
+                val selectedIndex = when {
+                    matchedTemplate != null -> 2 + templateNames.indexOf(matchedTemplate)
+                    deviceSource -> 1
+                    else -> 0
+                }
+                AppSpinnerPreference(
+                    title = stringResource(Res.string.profile_source),
+                    items = items,
+                    selectedIndex = selectedIndex,
+                    onSelectedIndexChange = { itemIndex ->
+                        when {
+                            itemIndex == 0 -> {
+                                viewModel.replaceGoogleDeviceOverrides(emptyMap())
+                                viewModel.setGoogleDeviceSource(false)
+                            }
+                            itemIndex == 1 -> viewModel.setGoogleDeviceSource(true)
+                            else -> templateNames.getOrNull(itemIndex - 2)?.let(viewModel::applyGoogleTemplate)
+                        }
+                    },
+                )
+            }
+        }
+        item(key = "google-gsf") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TextField(
+                        value = draft,
+                        onValueChange = {
+                            draft = it
+                            viewModel.setGoogleGsfId(it)
+                        },
+                        label = "Google 身份 ID（GSF）",
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    val loading = viewModel.googleGsfIdLoading.value
+                    Text(
+                        text = if (loading) "获取中…" else "重新获取",
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(enabled = !loading) { viewModel.resetGoogleIdentity() }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        style = MiuixTheme.textStyles.body2,
+                        color = if (loading) {
+                            MiuixTheme.colorScheme.onSurfaceSecondary
+                        } else {
+                            MiuixTheme.colorScheme.primary
+                        },
+                    )
+                }
+                val gsfError = viewModel.googleGsfIdError.value
+                if (gsfError.isNotBlank()) {
+                    Text(
+                        text = gsfError,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
+        items(GOOGLE_DEVICE_FIELD_KEYS, key = { it }) { name ->
+            TextField(
+                // 显示当前生效值：没有覆盖时回落到默认画像/本机值
+                value = overrides[name] ?: snapshot[name].orEmpty(),
+                onValueChange = { viewModel.setGoogleDeviceOverride(name, it) },
+                label = name,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        item(key = "google-save") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppTextButton(
+                    text = stringResource(Res.string.profile_save_template),
+                    onClick = onSaveTemplate,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (matchedTemplate != null) {
+                    AppTextButton(
+                        text = stringResource(Res.string.delete),
+                        colors = ButtonDefaults.textButtonColors(
+                            textColor = MiuixTheme.colorScheme.error,
+                        ),
+                        onClick = { onRequestDeleteTemplate(matchedTemplate) },
+                        modifier = Modifier.fillMaxWidth(),
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                     )
                 }
             }
@@ -413,19 +563,17 @@ private fun DeviceProfileSourcePage(
             Card(modifier = Modifier.fillMaxWidth()) {
                 val templateNamesForSource = templates.map { it.name }
                 val sourceItems = buildList {
-                    add(customLabel)
                     add(presetLabel)
                     addAll(templateNamesForSource)
                     if (canUseDevice) add(deviceLabel)
                 }
                 val selectedTemplateIndex = selectedTemplate?.let { name ->
-                    templateNamesForSource.indexOf(name).takeIf { it >= 0 }?.plus(2)
+                    templateNamesForSource.indexOf(name).takeIf { it >= 0 }?.plus(1)
                 }
                 val selectedIndex = when {
-                    hasCustomRequestContext || overridden.isNotEmpty() -> 0
                     selectedTemplateIndex != null -> selectedTemplateIndex
                     source == ProfileSource.DEVICE && canUseDevice -> sourceItems.lastIndex
-                    else -> 1
+                    else -> 0
                 }
                 AppSpinnerPreference(
                     title = stringResource(Res.string.profile_source),
@@ -433,10 +581,9 @@ private fun DeviceProfileSourcePage(
                     selectedIndex = selectedIndex,
                     onSelectedIndexChange = { itemIndex ->
                         when {
-                            itemIndex == 0 -> viewModel.useCustom(appSource)
-                            itemIndex == 1 -> viewModel.setSource(ProfileSource.PRESET, appSource)
-                            itemIndex in 2 until 2 + templateNamesForSource.size ->
-                                viewModel.applyTemplate(templateNamesForSource[itemIndex - 2], appSource)
+                            itemIndex == 0 -> viewModel.setSource(ProfileSource.PRESET, appSource)
+                            itemIndex in 1 until 1 + templateNamesForSource.size ->
+                                viewModel.applyTemplate(templateNamesForSource[itemIndex - 1], appSource)
 
                             canUseDevice && itemIndex == sourceItems.lastIndex ->
                                 viewModel.setSource(ProfileSource.DEVICE, appSource)
@@ -618,3 +765,14 @@ private fun DeleteTemplateDialog(
         }
     }
 }
+
+
+/** Google Play 设备信息可编辑字段（含身份与下发定向；Features/GL.Extensions 等长列表不开放）。 */
+private val GOOGLE_DEVICE_FIELD_KEYS = listOf(
+    "Build.BRAND", "Build.MANUFACTURER", "Build.MODEL", "Build.DEVICE", "Build.PRODUCT",
+    "Build.ID", "Build.FINGERPRINT", "Build.HARDWARE", "Build.BOOTLOADER",
+    "Build.VERSION.SDK_INT", "Build.VERSION.RELEASE",
+    "Platforms", "Screen.Width", "Screen.Height", "Screen.Density", "ScreenLayout",
+    "Locales", "GL.Version", "TouchScreen", "Keyboard", "Navigation", "Client",
+    "UserReadableName",
+)

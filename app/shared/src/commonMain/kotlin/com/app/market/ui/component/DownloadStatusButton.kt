@@ -38,6 +38,11 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Download
+<<<<<<< HEAD
+=======
+import top.yukonga.miuix.kmp.icon.extended.Search
+import top.yukonga.miuix.kmp.icon.extended.SelectAll
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -143,4 +148,71 @@ private val ActivePhases = listOf(
     DownloadPhase.PAUSED,
     DownloadPhase.INSTALLING,
     DownloadPhase.AWAITING_USER_ACTION,
+<<<<<<< HEAD
 )
+=======
+)
+
+
+/**
+ * 顶栏右上角的搜索入口：与下载入口同尺寸的无水波纹图标按钮。
+ */
+@Composable
+fun TopRightSearchButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            // 点击时不出现灰色水波纹遮罩，与下载入口一致
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .width(48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            imageVector = MiuixIcons.Search,
+            contentDescription = "搜索",
+            tint = MiuixTheme.colorScheme.onSurface,
+            modifier = Modifier.size(28.dp),
+        )
+    }
+}
+
+
+/**
+ * 多选模式右上角的「全选」图标按钮：与搜索入口同规格的无水波纹图标按钮。
+ */
+@Composable
+fun TopRightSelectAllButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    active: Boolean = false,
+) {
+    Column(
+        modifier = modifier
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .width(48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            imageVector = MiuixIcons.SelectAll,
+            contentDescription = "全选",
+            // 未全选用普通色，全部选中后才变主题蓝
+            tint = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantActions,
+            modifier = Modifier.size(28.dp),
+        )
+    }
+}
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)

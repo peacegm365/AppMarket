@@ -409,12 +409,15 @@ private fun AboutContent(
                         ),
                     ) {
                         LicenseRow(
+<<<<<<< HEAD
                             name = "Clash Meta",
                             intro = "内置 Clash 内核",
                             license = "GPL-3.0",
                             onClick = { onOpenUrl("https://github.com/MetaCubeX/mihomo") },
                         )
                         LicenseRow(
+=======
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                             name = "miuix",
                             intro = stringResource(Res.string.about_license_intro_miuix),
                             license = "Apache-2.0",

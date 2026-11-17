@@ -11,14 +11,26 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+<<<<<<< HEAD
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.AnimatedVisibility
+=======
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.Animatable
+<<<<<<< HEAD
+=======
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.EaseInOutCubic
@@ -114,6 +126,7 @@ import com.app.market.resources.pull_refresh_refreshing
 import com.app.market.resources.pull_refresh_release
 import com.app.market.resources.no_updates
 import com.app.market.resources.num_updates_pending
+import com.app.market.resources.test_version
 import com.app.market.resources.update
 import com.app.market.resources.update_all
 import com.app.market.resources.update_check_failed
@@ -160,6 +173,13 @@ import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.state.ToggleableState
+import top.yukonga.miuix.kmp.basic.Checkbox
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateDpAsState
 
 @Composable
 fun UpdatesTab(
@@ -295,6 +315,14 @@ private fun UpdatesCardList(
     }
     val sourceBadge = rememberDownloadSourceBadge()
     val sourceBranded = sourceBadge == DownloadSourceBadge.BRAND
+<<<<<<< HEAD
+=======
+    val multiSelectMode by viewModel.multiSelect.collectAsStateWithLifecycle()
+    val multiSelected by viewModel.multiSelected.collectAsStateWithLifecycle()
+    // 自更新卡片是否来自 GitLab 预发布（Upcoming Release）：是的话打「测试版」标签
+    val selfUpdateUi by viewModel.selfUpdateState.collectAsStateWithLifecycle()
+    val selfUpdatePrerelease = selfUpdateUi.update?.prerelease == true
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     LazyColumn(
         state = listState,
         modifier = modifier,
@@ -311,7 +339,11 @@ private fun UpdatesCardList(
                     .padding(bottom = 20.dp)
                     .fillMaxWidth(),
             ) {
+<<<<<<< HEAD
                 Box(Modifier.fillMaxWidth()) {
+=======
+Box(Modifier.fillMaxWidth()) {
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                     if (filling) {
                         Box(
                             Modifier
@@ -442,7 +474,16 @@ private fun UpdatesCardList(
                     onInstallDownloaded = viewModel::installDownloaded,
                     showSource = sourceBranded,
                     sourceBranded = sourceBranded,
+<<<<<<< HEAD
                     sourceLabelTag = if (sourceBadge == DownloadSourceBadge.PLAIN) {
+=======
+                    // 自更新拿到的是 GitLab 预发布 → 打黄色「测试版」标签
+                    testVersion = app.appId == SELF_UPDATE_APP_ID && selfUpdatePrerelease,
+                    // 自更新不属于任何商店来源，不能打「小米」这类来源标签
+                    sourceLabelTag = if (app.appId == SELF_UPDATE_APP_ID) {
+                        null
+                    } else if (sourceBadge == DownloadSourceBadge.PLAIN) {
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                         appSourceLabel(app.source)
                     } else {
                         null
@@ -451,6 +492,16 @@ private fun UpdatesCardList(
                     onIgnoreOnce = { viewModel.ignoreOnce(app) },
                     onIgnorePermanent = { viewModel.ignorePermanently(app) },
                     actionText = updateActionText,
+                    multiSelectMode = multiSelectMode,
+                    multiSelected = app.packageName in multiSelected,
+                    onToggleSelect = { viewModel.toggleMultiSelected(app.packageName) },
+                    onLongPress = {
+                        if (!multiSelectMode) {
+                            viewModel.enterMultiSelect(app.packageName)
+                        } else {
+                            viewModel.toggleMultiSelected(app.packageName)
+                        }
+                    },
                 )
             }
         }
@@ -498,9 +549,19 @@ private fun UpdatesHeader(onBack: () -> Unit) {
 }
 
 // 也被更新历史页复用：折叠态把日志空白压平成单行
+<<<<<<< HEAD
 /** 更新卡片展开/收起的统一动画：正文高度变化与操作行出入场共用一个时长。 */
 private val changeLogExpandSpec = tween<IntSize>(durationMillis = 220)
 private val changeLogFadeSpec = tween<Float>(durationMillis = 220)
+=======
+/** 更新卡片展开动画：正文高度变化与操作行出入场共用一个时长。 */
+private val changeLogExpandSpec = tween<IntSize>(durationMillis = 200)
+private val changeLogFadeSpec = tween<Float>(durationMillis = 200)
+
+/** 收起只有一段：卡片高度从「忽略」那一行起平滑向上收缩，不再有第二次跳变。 */
+private val changeLogCollapseSpec = tween<IntSize>(durationMillis = 260, easing = FastOutSlowInEasing)
+private val changeLogCollapseFadeSpec = tween<Float>(durationMillis = 200)
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 
 internal val WhitespaceRegex = Regex("\\s+")
 
@@ -515,11 +576,27 @@ private fun UpdateItemRow(
     onCancel: (String) -> Unit,
     onIgnoreOnce: () -> Unit,
     onIgnorePermanent: () -> Unit,
+<<<<<<< HEAD
     showSource: Boolean = true,
     sourceBranded: Boolean = true,
     sourceLabelTag: String? = null,
 ) {
     var expanded by remember(app.packageName, app.versionCode) { mutableStateOf(false) }
+=======
+    multiSelectMode: Boolean = false,
+    multiSelected: Boolean = false,
+    onToggleSelect: () -> Unit = {},
+    onLongPress: () -> Unit = {},
+    showSource: Boolean = true,
+    sourceBranded: Boolean = true,
+    sourceLabelTag: String? = null,
+    /** 该条目是测试版（GitLab 预发布自更新）：应用名右侧打黄色「测试版」标签。 */
+    testVersion: Boolean = false,
+) {
+    var expanded by remember(app.packageName, app.versionCode) { mutableStateOf(false) }
+    // 测试版标签的黄色：浅色主题用深黄保对比度，深色主题用亮黄
+    val testVersionTagColor = if (isSystemInDarkTheme()) Color(0xFFFDD663) else Color(0xFFB06000)
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     val changeLog = app.changeLog.toPlainStoreText().ifBlank { stringResource(Res.string.no_change_log) }
     // 折叠态把换行等空白压平成单行连续文字，避免首行只是「新增」之类的小标题
     val collapsedChangeLog = remember(changeLog) {
@@ -611,11 +688,28 @@ private fun UpdateItemRow(
             }
         }
         }
+<<<<<<< HEAD
+=======
+    // 多选模式下收紧行内边距：卡片本体缩小时卡片间距也一起缩
+    val rowPadding by animateDpAsState(
+        targetValue = if (multiSelectMode) 10.dp else 16.dp,
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        label = "rowPadding",
+    )
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpenDetail)
-            .padding(16.dp),
+            // 长按进入多选；多选模式下点击卡片即勾选
+            .combinedClickable(
+                onClick = { if (multiSelectMode) onToggleSelect() else onOpenDetail() },
+                onLongClick = onLongPress,
+            )
+            .padding(rowPadding)
+            // 整张卡的高度统一由这一处动画驱动：正文与操作行不再各自动高度互相抢
+            .animateContentSize(
+                animationSpec = if (expanded) changeLogExpandSpec else changeLogCollapseSpec,
+            ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
@@ -645,6 +739,18 @@ private fun UpdateItemRow(
                                 lineHeight = 22.sp,
                             ),
                         )
+<<<<<<< HEAD
+=======
+                        if (testVersion) {
+                            Spacer(Modifier.width(6.dp))
+                            // 测试版标签：和来源标签同一套胶囊样式，黄色区分
+                            SourceTag(
+                                text = stringResource(Res.string.test_version),
+                                color = testVersionTagColor,
+                                modifier = Modifier.widthIn(max = 72.dp),
+                            )
+                        }
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                         if (!sourceLabelTag.isNullOrBlank()) {
                             Spacer(Modifier.width(6.dp))
                             // 来源标签自己限宽+省略，绝不把应用名挤掉
@@ -683,6 +789,7 @@ private fun UpdateItemRow(
                     )
                 }
             }
+<<<<<<< HEAD
             AppActionButton(
                 packageName = app.packageName,
                 actionText = actionText,
@@ -706,6 +813,46 @@ private fun UpdateItemRow(
             SelectionContainer(modifier = Modifier.fillMaxWidth()) {
                 if (isSelfUpdate && expanded) {
                     // 自更新日志一般就是 .md 写的发布说明：展开后按 Markdown 渲染
+=======
+            if (multiSelectMode) {
+                // 多选模式：更新按钮变成勾选框
+                Checkbox(
+                    state = if (multiSelected) ToggleableState.On else ToggleableState.Off,
+                    onClick = { onToggleSelect() },
+                    modifier = Modifier.padding(end = 16.dp),
+                )
+            } else {
+                AppActionButton(
+                    packageName = app.packageName,
+                    actionText = actionText,
+                    actionKind = AppActionKind.UPDATE,
+                    downloadState = downloadState,
+                    onAction = onAction,
+                    onResumeDownload = onAction,
+                    onInstallDownloaded = onInstallDownloaded,
+                    onCancel = onCancel,
+                    minHeight = 34.dp,
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
+        }
+        // 展开有动画；收起是瞬时的，不等正文淡出，卡片白底立刻收掉
+        Box(Modifier.fillMaxWidth()) {
+            Crossfade(
+                targetState = expanded,
+                // 正文切换要瞬时：一是收起时不能先淡出（淡出期间高度不变 = 分段感），
+                // 二是高度统一由根布局的 animateContentSize 驱动，只剩一段平滑收缩
+                animationSpec = if (expanded) {
+                    tween(durationMillis = 200, easing = FastOutSlowInEasing)
+                } else {
+                    snap()
+                },
+                label = "changeLogContent",
+            ) { isExpanded ->
+                // 不加 SelectionContainer：长按卡片应该进多选，不该弹出选词/选择文本
+                if (isSelfUpdate && isExpanded) {
+                    // 只有展开后才按 Markdown 渲染整篇发布说明；收起时和普通卡片一样只留一行
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                     ModuleReadmeText(
                         html = remember(changeLog) { markdownToHtml(changeLog) },
                         modifier = Modifier
@@ -715,11 +862,19 @@ private fun UpdateItemRow(
                     )
                 } else {
                     Text(
+<<<<<<< HEAD
                         text = if (expanded) changeLog else collapsedChangeLog,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(end = 44.dp),
                         maxLines = if (expanded) Int.MAX_VALUE else 1,
+=======
+                        text = if (isExpanded) changeLog else collapsedChangeLog,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = 44.dp),
+                        maxLines = if (isExpanded) Int.MAX_VALUE else 1,
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
                         overflow = TextOverflow.Clip,
                         color = MiuixTheme.colorScheme.onSurfaceSecondary,
                         style = changeLogStyle,
@@ -746,10 +901,16 @@ private fun UpdateItemRow(
         }
         AnimatedVisibility(
             visible = expanded,
+<<<<<<< HEAD
             enter = expandVertically(animationSpec = changeLogExpandSpec, expandFrom = Alignment.Top) +
                 fadeIn(animationSpec = changeLogFadeSpec),
             exit = shrinkVertically(animationSpec = changeLogExpandSpec, shrinkTowards = Alignment.Top) +
                 fadeOut(animationSpec = changeLogFadeSpec),
+=======
+            enter = fadeIn(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)),
+            // 退出必须瞬时：fadeOut 期间这一行仍占高度，卡片要等它结束才能收缩 → 就是那个「分段」
+            exit = ExitTransition.None,
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

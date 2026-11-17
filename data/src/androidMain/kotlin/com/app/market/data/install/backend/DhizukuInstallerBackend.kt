@@ -28,7 +28,11 @@ internal class DhizukuInstallerBackend(
 
     override val mode: InstallerMode = InstallerMode.DHIZUKU
 
+<<<<<<< HEAD
     override suspend fun open(): PackageInstallerAccess {
+=======
+    override suspend fun open(installerPackageName: String?): PackageInstallerAccess {
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
         val ready = runCatching { Dhizuku.init(context) }.getOrDefault(false)
         if (!ready) {
             throw InstallPipelineException(

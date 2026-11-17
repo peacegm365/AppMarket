@@ -13,6 +13,9 @@ interface ThemePreferencesRepository {
     val enableBlur: StateFlow<Boolean>
     val enableFloatingBottomBar: StateFlow<Boolean>
     val enableFloatingBottomBarBlur: StateFlow<Boolean>
+    val liquidBottomBarStyle: StateFlow<String>
+    /** 每个页面的右上角功能：pageKey -> off / search / download。 */
+    val topRightFunctions: StateFlow<Map<String, String>>
     val enableNavigationBadge: StateFlow<Boolean>
     val navRailExpanded: StateFlow<Boolean>
     val enablePredictiveBack: StateFlow<Boolean>
@@ -29,9 +32,13 @@ interface ThemePreferencesRepository {
 
     /** 处于隐藏状态的底栏标签 key（见 BottomBarTab）。 */
     val hiddenTabs: StateFlow<Set<String>>
+    /** 底栏标签顺序（BottomBarTab key 列表；空 = 默认顺序）。 */
+    val bottomBarTabOrder: StateFlow<List<String>>
     suspend fun setEnableBlur(value: Boolean)
     suspend fun setEnableFloatingBottomBar(value: Boolean)
     suspend fun setEnableFloatingBottomBarBlur(value: Boolean)
+    suspend fun setLiquidBottomBarStyle(value: String) {}
+    suspend fun setTopRightFunction(pageKey: String, value: String)
     suspend fun setEnableNavigationBadge(value: Boolean)
     suspend fun setNavRailExpanded(value: Boolean)
     suspend fun setEnablePredictiveBack(value: Boolean)
@@ -44,4 +51,5 @@ interface ThemePreferencesRepository {
     suspend fun setAmoledDark(value: Boolean)
     suspend fun setDownloadSourceBadge(value: DownloadSourceBadge)
     suspend fun setTabHidden(key: String, hidden: Boolean)
+    suspend fun setBottomBarTabOrder(order: List<String>)
 }

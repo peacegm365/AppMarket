@@ -119,6 +119,7 @@ import com.app.market.domain.model.market.isReservation
 import com.app.market.platform.ImageSaveResult
 import com.app.market.platform.ShareResult
 import com.app.market.platform.UiPlatform
+import com.app.market.resources.download
 import com.app.market.resources.Res
 import com.app.market.resources.age_rating
 import com.app.market.resources.app_detail
@@ -163,6 +164,7 @@ import com.app.market.resources.view_more
 import com.app.market.resources.view_offer
 import com.app.market.ui.widget.DropdownWithStartMarginProvider
 import com.app.market.ui.component.AppActionButton
+import com.app.market.ui.component.ProgressButtonWidth
 import com.app.market.ui.component.AppAsyncImage
 import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.AppIcon
@@ -1722,7 +1724,8 @@ private fun DetailActionButton(
     val downloadState = downloadStateProvider.value
     if (downloadState == null) {
         AppButton(
-            text = actionText,
+            // 「安装」入口统一显示「下载」（与 AppActionButton 的文案一致）
+            text = if (actionKind == AppActionKind.INSTALL) stringResource(Res.string.download) else actionText,
             onClick = onAction,
             enabled = enabled && actionKind != AppActionKind.RESERVE,
             colors = if (actionKind == AppActionKind.OPEN || actionKind == AppActionKind.RESERVE) {
@@ -1733,7 +1736,8 @@ private fun DetailActionButton(
             cornerRadius = 100.dp,
             minHeight = minHeight,
             insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-            modifier = modifier,
+            // 与进度按钮同宽：空闲 → 下载中 切换不跳框
+            modifier = modifier.width(ProgressButtonWidth),
         )
     } else {
         AppActionButton(

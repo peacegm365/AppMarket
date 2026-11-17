@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.app.market.domain.exception.InstalledPackagesUnavailableException
 import com.app.market.domain.diagnostic.AppLog
 import com.app.market.domain.model.download.DownloadMeta
+import com.app.market.domain.model.download.DownloadPhase
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.market.AppSource
 import com.app.market.domain.model.market.MarketAppInfo
@@ -45,6 +46,12 @@ import org.jetbrains.compose.resources.getString
 /** 自更新行的虚拟 appId（自更新不来自任何市场源）。 */
 internal const val SELF_UPDATE_APP_ID = -1L
 
+<<<<<<< HEAD
+=======
+/** 版本段开头的数字部分：容忍 v2.4.5fix 这种带字母后缀的 tag 段。 */
+private val LeadingDigitsRegex = Regex("^" + "\\d+")
+
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 
 @Immutable
 data class UpdatesUiState(
@@ -196,6 +203,29 @@ class UpdatesViewModel(
             }
         }
         viewModelScope.launch {
+            // 安装被系统拒绝（典型：VERSION_DOWNGRADE，已装版本比待装版本高）后，这条更新
+            // 已经不可能装上，继续留在更新页只会反复点、反复失败：直接移除该行，
+            // 并把已装版本登记下来，后续检查结果再带回来也会被 dropAlreadyInstalled 剔掉。
+            downloads.states.collect { states ->
+                states.values.forEach { state ->
+                    if (state.phase != DownloadPhase.FAILED) return@forEach
+                    val message = state.errorMessage
+                    val downgradeBlocked = message.contains("低于已安装版本") ||
+                        message.contains("VERSION_DOWNGRADE")
+                    if (!downgradeBlocked) return@forEach
+                    val installed = runCatching {
+                        packages.freshInstalledVersionCode(state.packageName)
+                    }.getOrNull()
+                    if (installed != null) {
+                        installedDuringCheck[state.packageName] = installed
+                    }
+                    AppLog.log("UpdateDropped: ${state.packageName} ${message.take(120)}")
+                    removeUpdateRow(state.packageName)
+                }
+            }
+        }
+
+        viewModelScope.launch {
             var activeSource = prefs.updateSource.value
             prefs.updateSource.collect { nextSource ->
                 if (nextSource == activeSource) return@collect
@@ -243,6 +273,19 @@ class UpdatesViewModel(
     /** 单来源检查超时毫秒数；卡死的源超过该时长即跳过。 */
     private fun checkTimeoutMillis(): Long = prefs.checkTimeoutSeconds.value.coerceAtLeast(1) * 1000L
 
+<<<<<<< HEAD
+=======
+    /** 从更新列表里移除某个应用（安装被系统拒绝后，这条更新已经没有意义）。 */
+    private fun removeUpdateRow(packageName: String) {
+        _raw.update { raw ->
+            raw.copy(
+                all = raw.all.filterNot { it.packageName == packageName },
+                selfUpdate = raw.selfUpdate?.takeUnless { it.packageName == packageName },
+            )
+        }
+    }
+
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     /** 剔除已装版本已追平/超过目标版本的条目（检查更新进行中安装完成时，来源结果会把它重新带回来）。 */
     private fun dropAlreadyInstalled(apps: List<MarketAppInfo>): List<MarketAppInfo> =
         apps.filterNot { app ->
@@ -261,6 +304,13 @@ class UpdatesViewModel(
     val showUpdateSource: StateFlow<Boolean> = prefs.showUpdateSource
     fun setShowUpdateSource(value: Boolean) = persist { prefs.setShowUpdateSource(value) }
 
+<<<<<<< HEAD
+=======
+    /** 是否把 GitLab 预发布（Upcoming Release）也算作自更新候选。 */
+    val receivePrerelease: StateFlow<Boolean> = prefs.receivePrerelease
+    fun setReceivePrerelease(value: Boolean) = persist { prefs.setReceivePrerelease(value) }
+
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     /** 下拉刷新：重新跑一遍更新检查。 */
     fun refresh() = runCheck()
 
@@ -428,6 +478,7 @@ class UpdatesViewModel(
                             size = app.apkSize,
                             changeLog = app.changeLog,
                             requestHeaders = selfUpdateRepository.authHeaders,
+                            source = AppSource.GITLAB,
                         ),
                     )
                     return@launch
@@ -522,7 +573,7 @@ class UpdatesViewModel(
                 if (userInitiated) uiPlatform.showToast(getString(Res.string.check_update_failed))
                 return@launch
             }
-            val update = latest?.takeIf { isSelfUpdateNewer(it.tag) }
+            val update = latest?.takeIf { isSelfUpdateNewer(it) }
             latestSelfUpdate = update
             _selfUpdateState.update { it.copy(checking = false, update = update) }
             _raw.update { it.copy(selfUpdate = update?.toMarketApp()) }
@@ -549,21 +600,48 @@ class UpdatesViewModel(
         changeLog = notes,
         installedVersionName = VersionInfo.VERSION_NAME,
         installedVersionCode = VersionInfo.VERSION_CODE.toLong(),
+        // 自更新来自 GitLab Release，不填会被 MarketAppInfo 的默认值当成「小米」
+        source = AppSource.GITLAB,
     )
 
+<<<<<<< HEAD
     private fun isSelfUpdateNewer(tag: String): Boolean {
         val remote = parseSelfUpdateTag(tag) ?: return false
         // 用本机实际版本做基准，避免发版时漏改常量导致同版本反复推送
         val current = parseSelfUpdateTag(VersionInfo.VERSION_NAME) ?: return false
         for (index in remote.indices) {
             if (remote[index] != current[index]) return remote[index] > current[index]
+=======
+    private fun isSelfUpdateNewer(update: SelfUpdate): Boolean {
+        // 版本名、versionCode 任意一个更高就推送：
+        // - 版本名牌（tag）更高 → 正常的新版本
+        // - 版本名不变或更低、但代号更高 → 补丁式发版（如 v2.4.5fix 这种 tag）
+        val codeNewer = update.versionCode > 0L && update.versionCode > VersionInfo.VERSION_CODE
+        val remote = parseSelfUpdateTag(update.tag)
+        // 用本机实际版本做基准，避免发版时漏改常量导致同版本反复推送
+        val current = parseSelfUpdateTag(VersionInfo.VERSION_NAME)
+        val nameNewer = if (remote != null && current != null) {
+            var result = false
+            for (index in remote.indices) {
+                if (remote[index] != current[index]) {
+                    result = remote[index] > current[index]
+                    break
+                }
+            }
+            result
+        } else {
+            false
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
         }
-        return false
+        return codeNewer || nameNewer
     }
 
     private fun parseSelfUpdateTag(tag: String): List<Int>? {
         val body = tag.trim().removePrefix("v")
-        val numbers = body.substringBefore('-').split('.').map { it.toIntOrNull() ?: return null }
+        // 容忍后缀字母（如 v2.4.5fix）：每段只取开头的数字
+        val numbers = body.substringBefore('-').split('.').map { part ->
+            LeadingDigitsRegex.find(part)?.value?.toIntOrNull() ?: return null
+        }
         if (numbers.size != 3) return null
         val suffix = body.substringAfter('-', "").removePrefix("mt").toIntOrNull() ?: 0
         return numbers + suffix
@@ -574,6 +652,47 @@ class UpdatesViewModel(
 
     fun ignoreOnce(app: MarketAppInfo) = persist { prefs.ignoreOnce(app) }
     fun ignorePermanently(app: MarketAppInfo) = persist { prefs.ignorePermanently(app) }
+
+    // ===== 更新列表多选模式（长按进入） =====
+    private val _multiSelect = MutableStateFlow(false)
+    val multiSelect: StateFlow<Boolean> = _multiSelect.asStateFlow()
+    private val _multiSelected = MutableStateFlow<Set<String>>(emptySet())
+    val multiSelected: StateFlow<Set<String>> = _multiSelected.asStateFlow()
+
+    fun enterMultiSelect(packageName: String) {
+        _multiSelect.value = true
+        _multiSelected.value = setOf(packageName)
+    }
+
+    fun toggleMultiSelected(packageName: String) {
+        _multiSelected.value = _multiSelected.value
+            .let { current -> if (packageName in current) current - packageName else current + packageName }
+    }
+
+    /** 全选/取消全选切换。 */
+    fun toggleMultiSelectAll() {
+        val all = uiState.value.updates.map { it.packageName }
+        _multiSelected.value = if (all.isNotEmpty() && _multiSelected.value.containsAll(all)) {
+            emptySet()
+        } else {
+            all.toSet()
+        }
+    }
+
+    fun exitMultiSelect() {
+        _multiSelect.value = false
+        _multiSelected.value = emptySet()
+    }
+
+    fun ignoreSelectedOnce() {
+        uiState.value.updates.filter { it.packageName in _multiSelected.value }.forEach { ignoreOnce(it) }
+        exitMultiSelect()
+    }
+
+    fun ignoreSelectedPermanent() {
+        uiState.value.updates.filter { it.packageName in _multiSelected.value }.forEach { ignorePermanently(it) }
+        exitMultiSelect()
+    }
 
     private fun persist(block: suspend () -> Unit) {
         viewModelScope.launch { block() }

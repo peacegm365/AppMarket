@@ -8,6 +8,10 @@ object ThemePreferenceKeys {
     val EnableBlur = BooleanPreferenceKey(NS, "enable_blur")
     val EnableFloatingBottomBar = BooleanPreferenceKey(NS, "enable_floating_bottom_bar")
     val EnableFloatingBottomBarBlur = BooleanPreferenceKey(NS, "enable_floating_bottom_bar_blur")
+    /** 液态底栏三档：off=关闭 / classic=经典玻璃 / os4=OS4 液态玻璃。 */
+    val LiquidBottomBarStyle = StringPreferenceKey(NS, "liquid_bottom_bar_style")
+    /** 每个页面的右上角功能：pageKey -> off/search/download，序列化 key:value 逗号分隔。 */
+    val TopRightFunctions = StringPreferenceKey(NS, "top_right_functions")
     val EnableNavigationBadge = BooleanPreferenceKey(NS, "enable_navigation_badge", true)
     val NavRailExpanded = BooleanPreferenceKey(NS, "nav_rail_expanded")
     val EnablePredictiveBack = BooleanPreferenceKey(NS, "enable_predictive_back")
@@ -19,5 +23,10 @@ object ThemePreferenceKeys {
     val ColorSpec = StringPreferenceKey(NS, "color_spec")
     val AmoledDark = BooleanPreferenceKey(NS, "amoled_dark")
     val HiddenTabs = StringPreferenceKey(NS, "hidden_tabs")
+<<<<<<< HEAD
+=======
+    /** 底栏标签顺序（BottomBarTab key 逗号分隔，空 = 默认顺序）。 */
+    val BottomBarTabOrder = StringPreferenceKey(NS, "bottom_bar_tab_order")
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
     val DownloadSourceBadge = StringPreferenceKey(NS, "download_source_badge")
 }

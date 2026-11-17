@@ -23,6 +23,11 @@ data class DownloadState(
     val changeLog: String = "",
     val apkSize: Long = 0L,
     val installedVersionName: String = "",
+<<<<<<< HEAD
+=======
+    /** 下载完成后是否自动安装；「安装」两段式（先下载后安装）为 false。 */
+    val installAfterDownload: Boolean = true,
+>>>>>>> 4fd553c (fix: 通知常驻（前台也发，退出即刻有胶囊/岛）+ OS4 支持 + 依赖同步（未发版）)
 ) {
     val isComplete: Boolean get() = phase == DownloadPhase.DOWNLOADED && savedPackageId != null
     val isPaused: Boolean get() = phase == DownloadPhase.PAUSED
