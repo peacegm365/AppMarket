@@ -273,14 +273,17 @@ fun UpdateSourceSelectionPicker(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Start,
                         ) {
+                            // 字号/字重与原生下拉项一致（DropdownImpl 用 headline1 + Medium），
+                            // 选中项文字取主题色，和系统下拉的选中态完全一样
                             Text(
                                 text = appSourceLabel(source),
-                                fontSize = MiuixTheme.textStyles.body1.fontSize,
+                                fontSize = MiuixTheme.textStyles.headline1.fontSize,
                                 fontWeight = FontWeight.Medium,
-                                color = colors.contentColor,
+                                color = if (checked) MiuixTheme.colorScheme.primary else colors.contentColor,
                             )
                         }
-                        // 尾部勾选槽位与 DropdownImpl 的 Check 图标同规格
+                        // 尾部勾选槽位与 DropdownImpl 的 Check 图标同规格：
+                        // 用主题色画勾（两条圆头线），避免「✓」字体在不同机型上大小/基线乱跳
                         Box(
                             modifier = Modifier
                                 .padding(start = DropdownDefaults.CheckIconStartPadding)
@@ -288,12 +291,26 @@ fun UpdateSourceSelectionPicker(
                             contentAlignment = Alignment.Center,
                         ) {
                             if (checked) {
-                                Text(
-                                    text = "✓",
-                                    fontSize = MiuixTheme.textStyles.body1.fontSize,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MiuixTheme.colorScheme.primary,
-                                )
+                                val checkColor = MiuixTheme.colorScheme.primary
+                                androidx.compose.foundation.Canvas(Modifier.size(DropdownDefaults.CheckIconSize)) {
+                                    val w = size.width
+                                    val h = size.height
+                                    val stroke = w * 0.11f
+                                    val path = androidx.compose.ui.graphics.Path().apply {
+                                        moveTo(w * 0.20f, h * 0.52f)
+                                        lineTo(w * 0.42f, h * 0.74f)
+                                        lineTo(w * 0.80f, h * 0.28f)
+                                    }
+                                    drawPath(
+                                        path = path,
+                                        color = checkColor,
+                                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                            width = stroke,
+                                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                            join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }
