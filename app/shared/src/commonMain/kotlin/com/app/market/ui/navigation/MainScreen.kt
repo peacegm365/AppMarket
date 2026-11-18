@@ -654,9 +654,14 @@ fun MainPage(
                     }
                 } else {
                 // 右上角功能按当前页面配置显示：下载（图标 + 环形进度 + 总速度）/ 搜索 / 关闭
-                val currentTopRight = tabs.getOrNull(mainPagerState.selectedPage)
+                val currentTab = tabs.getOrNull(mainPagerState.selectedPage)
+                val currentTopRight = currentTab
                     ?.let { topRightFunctions[it.topRightKey()] } ?: "off"
-                if (currentTopRight == "download" || currentTopRight == "search") {
+                // 下载管理页自己也有一份速度（每个任务按钮下方），顶栏再画一个就成了两个速度，
+                // 所以下载 tab 上不显示顶栏下载入口
+                if ((currentTopRight == "download" || currentTopRight == "search") &&
+                    currentTab != MainTab.Downloads
+                ) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)

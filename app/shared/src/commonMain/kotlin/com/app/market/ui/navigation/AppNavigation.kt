@@ -220,7 +220,8 @@ fun AppNavigation(
                 IgnoredAppsScreen(
                     viewModel = vm,
                     onOpenDetail = {
-                        val activeSource = updatesViewModel.updateSource.value ?: AppSource.DefaultUpdateSource
+                        val activeSource = updatesViewModel.updateSources.value.firstOrNull()
+                            ?: AppSource.DefaultUpdateSource
                         navigator.push(ignoredDetailRoute(it, activeSource))
                     },
                     onBack = { navigator.pop() },
@@ -254,7 +255,7 @@ fun AppNavigation(
                                 it.packageName,
                                 it.displayName,
                                 source = it.source
-                                    ?: updatesViewModel.updateSource.value
+                                    ?: updatesViewModel.updateSources.value.firstOrNull()
                                     ?: AppSource.DefaultUpdateSource,
                             )
                         )
@@ -273,7 +274,7 @@ fun AppNavigation(
                                 it.packageName,
                                 it.displayName,
                                 source = it.source
-                                    ?: updatesViewModel.updateSource.value
+                                    ?: updatesViewModel.updateSources.value.firstOrNull()
                                     ?: AppSource.DefaultUpdateSource,
                             )
                         )

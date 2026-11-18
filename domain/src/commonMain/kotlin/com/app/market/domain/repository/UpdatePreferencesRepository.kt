@@ -52,8 +52,8 @@ interface UpdatePreferencesRepository {
     val appCategorySource: StateFlow<AppSource>
     /** 游戏页内容来源；与 [appCategorySource] 解耦，各页独立设置。 */
     val gameCategorySource: StateFlow<AppSource>
-    /** 更新来源；null 表示「全部」（并发检查所有支持更新的来源，取最高版本号）。 */
-    val updateSource: StateFlow<AppSource?>
+    /** 更新来源（多选）：勾选的来源并发检查，默认全选。 */
+    val updateSources: StateFlow<Set<AppSource>>
     /** 更新来源为「全部」时在更新卡片上显示应用来源。 */
     val showUpdateSource: StateFlow<Boolean>
     /** 单来源检查更新超时（秒）；卡死的源超过该时长即跳过。 */
@@ -94,7 +94,7 @@ interface UpdatePreferencesRepository {
     suspend fun setCategorySource(value: AppSource)
     suspend fun setAppCategorySource(value: AppSource)
     suspend fun setGameCategorySource(value: AppSource)
-    suspend fun setUpdateSource(value: AppSource?)
+    suspend fun setUpdateSources(value: Set<AppSource>)
     suspend fun setShowUpdateSource(value: Boolean)
 
     suspend fun setReceivePrerelease(value: Boolean) = Unit

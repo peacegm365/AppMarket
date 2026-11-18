@@ -122,6 +122,7 @@ import com.app.market.ui.component.GitHubLoginDialog
 import com.app.market.ui.component.MarketScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.UpdateSourcePriorityPicker
+import com.app.market.ui.component.UpdateSourceSelectionPicker
 import com.app.market.ui.util.appSourceLabel
 import com.app.market.viewmodel.InstallerSettingsViewModel
 import com.app.market.viewmodel.UpdatesViewModel
@@ -189,11 +190,12 @@ fun SettingsCategoryScreen(
     val showPromotions by updatesViewModel.showPromotions.collectAsStateWithLifecycle()
     // 名称精简/剪贴板识别/精确搜索/日志 四个开关已挪到「杂项」二级页
     val selectedSource = AppSource.entries.firstOrNull { it in searchSources } ?: AppSource.Default.first()
-    val selectedUpdateSource by updatesViewModel.updateSource.collectAsStateWithLifecycle()
+    val selectedUpdateSources by updatesViewModel.updateSources.collectAsStateWithLifecycle()
     val showUpdateSource by updatesViewModel.showUpdateSource.collectAsStateWithLifecycle()
-    // 「全部」= 任一支持更新的来源命中增量能力即展示对应开关
-    val updateSourceSupportsDelta = selectedUpdateSource?.capabilities?.supportsDeltaUpdates
-        ?: AppSource.entries.any { it.capabilities.supportsUpdates && it.capabilities.supportsDeltaUpdates }
+    // 多选：勾选的来源里任一命中增量能力即展示对应开关；一个都没勾时按全部支持更新的来源判断
+    val updateSourceSupportsDelta = selectedUpdateSources
+        .ifEmpty { AppSource.UpdateSourceOptions.toSet() }
+        .any { it.capabilities.supportsDeltaUpdates }
     // 能力取「全部选中源」的并集：开关不因当前首个源不支持而消失
     val searchCapabilities = searchSources
         .map { it.capabilities }
@@ -228,6 +230,17 @@ fun SettingsCategoryScreen(
                             // 更新来源：含 GitHub / GitLab（Release 仓库源，能参与更新比对）
                             val updateSourceOptions =
                                 AppSource.UpdateSourceOptions
+                            // 更新来源是多选：点行弹出勾选面板，勾中的来源并发参与检查
+                            var updateSourcesPickerVisible by remember { mutableStateOf(false) }
+                            var updateSourcesRowBounds by remember {
+                                mutableStateOf(androidx.compose.ui.geometry.Rect.Zero)
+                            }
+                            val orderedSelectedUpdateSources =
+                                updateSourceOptions.filter { it in selectedUpdateSources }
+                            // appSourceLabel 是 @Composable，标签要在这里先算好，
+                            // 不能塞进 joinToString 的 transform
+                            val orderedSelectedUpdateSourceLabels =
+                                orderedSelectedUpdateSources.map { appSourceLabel(it) }
                             // 评论来源：提供评论接口的来源，可选「跟随应用来源」（null）
                             val commentSourceOptions = AppSource.CommentSources
                             // 下拉首项固定为「跟随应用来源」；索引用可变状态，点选即时反馈
@@ -255,26 +268,28 @@ fun SettingsCategoryScreen(
                                 onSelectedIndexChange = { updatesViewModel.setTodaySource(todaySourceOptions[it]) },
                             )
                             if (appManagementSupported) {
-                                val updateSourceItems = listOf(stringResource(Res.string.update_source_all)) +
-                                    updateSourceOptions.map { appSourceLabel(it) }
-                                AppSpinnerPreference(
+                                AppPreferenceRow(
                                     title = stringResource(Res.string.update_source),
                                     summary = stringResource(Res.string.update_source_summary),
-                                    items = updateSourceItems,
-                                    selectedIndex = if (selectedUpdateSource == null) {
-                                        0
+                                    value = if (orderedSelectedUpdateSources.size == updateSourceOptions.size) {
+                                        stringResource(Res.string.update_source_all)
                                     } else {
-                                        updateSourceOptions.indexOf(selectedUpdateSource).coerceAtLeast(0) + 1
+                                        orderedSelectedUpdateSourceLabels.joinToString("、") 
                                     },
-                                    onSelectedIndexChange = { index ->
-                                        updatesViewModel.setUpdateSource(
-                                            if (index == 0) null else updateSourceOptions[index - 1]
-                                        )
-                                    },
+                                    onRowClick = { updateSourcesPickerVisible = true },
+                                    onBoundsChanged = { updateSourcesRowBounds = it },
                                 )
-                                // 更新来源为「全部」时可设置来源优先级：
+                                UpdateSourceSelectionPicker(
+                                    show = updateSourcesPickerVisible,
+                                    options = updateSourceOptions,
+                                    selected = selectedUpdateSources,
+                                    anchorBounds = updateSourcesRowBounds,
+                                    onCommit = updatesViewModel::setUpdateSources,
+                                    onDismissRequest = { updateSourcesPickerVisible = false },
+                                )
+                                // 勾了多个来源时可设置来源优先级：
                                 // 同一应用有多个来源提供更新时，排更前的来源胜出展示
-                                if (selectedUpdateSource == null) {
+                                if (selectedUpdateSources.size > 1) {
                                     val updateSourcePriority by updatesViewModel.updateSourcePriority
                                         .collectAsStateWithLifecycle()
                                     val priorityOrder = updateSourcePriority.filter { it in updateSourceOptions } +

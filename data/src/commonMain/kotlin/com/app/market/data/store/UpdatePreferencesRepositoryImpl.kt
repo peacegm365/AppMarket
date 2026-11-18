@@ -91,8 +91,8 @@ internal class UpdatePreferencesRepositoryImpl(
     // 应用 / 游戏来源已合并成一个设置，两者都指向同一个 categorySource
     override val appCategorySource: StateFlow<AppSource> = categorySource
     override val gameCategorySource: StateFlow<AppSource> = categorySource
-    private val _updateSource = MutableStateFlow<AppSource?>(AppSource.DefaultUpdateSource)
-    override val updateSource: StateFlow<AppSource?> = _updateSource.asStateFlow()
+    private val _updateSources = MutableStateFlow(AppSource.UpdateSourceOptions.toSet())
+    override val updateSources: StateFlow<Set<AppSource>> = _updateSources.asStateFlow()
     private val _showUpdateSource = MutableStateFlow(UpdatePreferenceKeys.ShowUpdateSource.default)
     override val showUpdateSource: StateFlow<Boolean> = _showUpdateSource.asStateFlow()
     private val _receivePrerelease = MutableStateFlow(UpdatePreferenceKeys.ReceivePrerelease.default)
@@ -182,8 +182,17 @@ internal class UpdatePreferencesRepositoryImpl(
             observe("categorySource", preferences.observe(UpdatePreferenceKeys.CategorySource)) {
                 _categorySource.value = AppSource.fromToken(it).categoryOrDefault()
             },
-            observe("updateSource", preferences.observe(UpdatePreferenceKeys.UpdateSource)) {
-                _updateSource.value = if (it == "all") null else AppSource.fromToken(it) ?: AppSource.DefaultUpdateSource
+            observe("updateSources", preferences.observe(UpdatePreferenceKeys.UpdateSource)) {
+                // 多选：逗号分隔的 token 列表；"all"/空值 = 全选（兼容旧版本写的单值）
+                val parsed = it?.split(',')
+                    ?.mapNotNull { token -> AppSource.fromToken(token.trim()) }
+                    ?.toSet()
+                    .orEmpty()
+                _updateSources.value = if (it == null || it.isBlank() || it == "all" || parsed.isEmpty()) {
+                    AppSource.UpdateSourceOptions.toSet()
+                } else {
+                    parsed
+                }
             },
             observe("updateSourcePriority", preferences.observe(UpdatePreferenceKeys.UpdateSourcePriority)) {
                 // 优先级是有序列表：按逗号顺序逐 token 解析。AppSource.parse 是
@@ -389,8 +398,13 @@ internal class UpdatePreferencesRepositoryImpl(
 
     override suspend fun setGameCategorySource(value: AppSource) = setCategorySource(value)
 
-    override suspend fun setUpdateSource(value: AppSource?) =
-        preferences.put(UpdatePreferenceKeys.UpdateSource, value?.token ?: "all")
+    override suspend fun setUpdateSources(value: Set<AppSource>) =
+        // 全选写 "all"（旧格式，任何版本都能读回全选）；否则写逗号分隔的 token 列表
+        preferences.put(
+            UpdatePreferenceKeys.UpdateSource,
+            if (value.containsAll(AppSource.UpdateSourceOptions)) "all"
+            else value.joinToString(",") { it.token },
+        )
     override suspend fun setShowUpdateSource(value: Boolean) =
         preferences.put(UpdatePreferenceKeys.ShowUpdateSource, value)
 

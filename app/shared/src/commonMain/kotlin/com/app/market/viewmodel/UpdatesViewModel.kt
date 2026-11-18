@@ -111,7 +111,7 @@ class UpdatesViewModel(
     val categorySource: StateFlow<AppSource> = prefs.categorySource
     val appCategorySource: StateFlow<AppSource> = prefs.appCategorySource
     val gameCategorySource: StateFlow<AppSource> = prefs.gameCategorySource
-    val updateSource: StateFlow<AppSource?> = prefs.updateSource
+    val updateSources: StateFlow<Set<AppSource>> = prefs.updateSources
     val updateSourcePriority: StateFlow<List<AppSource>> = prefs.updateSourcePriority
 
     // App-detail display toggles; consumed by the detail screen, surfaced here for the settings UI.
@@ -235,10 +235,10 @@ class UpdatesViewModel(
         }
 
         viewModelScope.launch {
-            var activeSource = prefs.updateSource.value
-            prefs.updateSource.collect { nextSource ->
-                if (nextSource == activeSource) return@collect
-                activeSource = nextSource
+            var activeSources = prefs.updateSources.value
+            prefs.updateSources.collect { nextSources ->
+                if (nextSources == activeSources) return@collect
+                activeSources = nextSources
                 // Source-owned IDs, refs and delta metadata cannot survive a source switch.
                 _raw.value = RawUpdates(loading = initialCheckStarted)
                 if (initialCheckStarted) runCheck()
@@ -318,7 +318,7 @@ class UpdatesViewModel(
     fun setGameCategorySource(value: AppSource) = persist { prefs.setGameCategorySource(value) }
     fun setTodaySource(value: AppSource) = persist { prefs.setTodaySource(value) }
     fun setCommentSource(value: AppSource?) = persist { prefs.setCommentSource(value) }
-    fun setUpdateSource(value: AppSource?) = persist { prefs.setUpdateSource(value) }
+    fun setUpdateSources(value: Set<AppSource>) = persist { prefs.setUpdateSources(value) }
     fun setUpdateSourcePriority(value: List<AppSource>) = persist { prefs.setUpdateSourcePriority(value) }
     /** 更新页卡片来源角标（更新来源为「全部」时显示）。 */
     val showUpdateSource: StateFlow<Boolean> = prefs.showUpdateSource
@@ -387,29 +387,18 @@ class UpdatesViewModel(
         if (initialCheckStarted) return
         initialCheckStarted = true
         cacheLoadJob = viewModelScope.launch {
-            // 第一步：先把磁盘缓存原样铺到列表上（纯 JSON 解析，毫秒级），保证打开更新页第一眼就是列表，
-            // 而不是居中的检查进度圈。
-            val raw = runCatchingCancellable { sources.loadRawCachedUpdates() }.getOrDefault(emptyList())
-            if (raw.isEmpty()) return@launch
-            val orderedRaw = orderByPriority(raw)
+            // 直接读「对过账」的缓存：先把已装版本算出来，再铺列表。
+            // 之前是先铺原始缓存、再异步对账，于是「刚更新完的应用」会先以更新行闪一下，
+            // 过一两秒才消失 —— 用户看到的就是「更新完缓存还在，过会又没了」。
+            // 扫描包列表要一两秒，期间 loading 仍为 true，页面显示进度圈而不是幽灵行。
+            val reconciled = runCatchingCancellable { sources.loadReconciledCachedUpdates() }
+                .getOrDefault(emptyList())
+            val list = dropAlreadyInstalled(reconciled)
+            if (list.isEmpty()) return@launch
+            val ordered = orderByPriority(list)
             _raw.update { current ->
                 if (current.all.isNotEmpty()) current
-                else current.copy(loading = false, checkFailed = false, all = orderedRaw)
-            }
-            // 第二步：与本地已安装版本对账（要扫描包列表，可能要一两秒），
-            // 单独开一个协程跑，不占着 cacheLoadJob —— 否则联网检查要等对账完才开始，
-            // 卡片顶部的进度条就会迟迟不出现。
-            viewModelScope.launch {
-                val reconciled = runCatchingCancellable { sources.loadReconciledCachedUpdates() }
-                    .getOrDefault(raw)
-                // 数量没变就没必要覆盖（避免一次无意义的列表重排/闪烁）
-                if (reconciled.size == raw.size) return@launch
-                val orderedReconciled = orderByPriority(reconciled)
-                _raw.update { current ->
-                    // 只有在列表还没被本轮检查结果改写时才用对账结果覆盖
-                    if (current.all != orderedRaw && current.all.isNotEmpty()) current
-                    else current.copy(all = orderedReconciled)
-                }
+                else current.copy(loading = false, checkFailed = false, all = ordered)
             }
         }
     }
@@ -420,7 +409,9 @@ class UpdatesViewModel(
             checkRoundCompleted = false
             remainingCheckSources.clear()
             // 单一来源模式只跑那一个，否则会把整份来源列表当成〘未完成〙无限续跑
-            remainingCheckSources.addAll(prefs.updateSource.value?.let { listOf(it) } ?: AppSource.UpdateSourceOptions)
+            remainingCheckSources.addAll(
+                prefs.updateSources.value.ifEmpty { AppSource.UpdateSourceOptions.toSet() }
+            )
             roundTotal = remainingCheckSources.size
         } else {
             remainingCheckSources.clear()
@@ -461,7 +452,11 @@ class UpdatesViewModel(
                 }
             }
             try {
-                val selectedSource = prefs.updateSource.value
+                // 多选：只勾了一路时走单源分支（保留原有的单源提示/对账行为），
+                // 勾了多路就走并发合并分支
+                val selectedSource = prefs.updateSources.value.ifEmpty {
+                    AppSource.UpdateSourceOptions.toSet()
+                }.singleOrNull()
                 var latestLiveUpdates: List<MarketAppInfo>? = null
                 if (selectedSource == null) {
                     // 全部来源：并发检查，单源失败不拖垮整体，同一应用取最高版本号展示

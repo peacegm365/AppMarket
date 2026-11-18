@@ -147,7 +147,7 @@ private class FakePreferences(
     override val categorySource = MutableStateFlow(AppSource.XIAOMI)
     override val appCategorySource = MutableStateFlow(AppSource.XIAOMI)
     override val gameCategorySource = MutableStateFlow(AppSource.XIAOMI)
-    override val updateSource = MutableStateFlow<AppSource?>(AppSource.XIAOMI)
+    override val updateSources = MutableStateFlow(setOf(AppSource.XIAOMI))
     override val permanentIgnores: StateFlow<List<IgnoredUpdate>> = MutableStateFlow(emptyList())
     override val onceIgnores: StateFlow<List<IgnoredUpdate>> = MutableStateFlow(emptyList())
 
@@ -217,8 +217,8 @@ private class FakePreferences(
         todaySource.value = value
     }
 
-    override suspend fun setUpdateSource(value: AppSource?) {
-        updateSource.value = value
+    override suspend fun setUpdateSources(value: Set<AppSource>) {
+        updateSources.value = value
     }
 
     override fun isIgnored(app: MarketAppInfo): Boolean = false

@@ -14,6 +14,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
@@ -213,6 +214,87 @@ fun UpdateSourcePriorityPicker(
                                 fontWeight = FontWeight.Medium,
                                 color = colors.summaryColor,
                             )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+/**
+ * 更新来源多选面板。
+ *
+ * 与 [UpdateSourcePriorityPicker] 共用同一套玻璃弹层外壳与行样式，
+ * 只是尾部的拖动柄换成勾选标记：点一行即切换该来源是否参与更新检查，关闭面板时提交。
+ */
+@Composable
+fun UpdateSourceSelectionPicker(
+    show: Boolean,
+    options: List<AppSource>,
+    selected: Set<AppSource>,
+    anchorBounds: Rect,
+    onCommit: (Set<AppSource>) -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    val localSelected = remember(show) { mutableStateListOf<AppSource>().apply { addAll(selected) } }
+    GlassWindowListPopup(
+        show = show,
+        anchorBounds = anchorBounds,
+        onDismissRequest = {
+            // 至少保留一个来源，否则更新检查没有可跑的源
+            onCommit(localSelected.toSet().ifEmpty { selected })
+            onDismissRequest()
+        },
+    ) {
+        ListPopupColumn {
+            options.forEach { source ->
+                key(source) {
+                    val checked = source in localSelected
+                    val colors = DropdownDefaults.dropdownColors()
+                    val topPadding =
+                        if (source == options.first()) DropdownDefaults.FirstLastVerticalPadding
+                        else DropdownDefaults.MiddleVerticalPadding
+                    val bottomPadding =
+                        if (source == options.last()) DropdownDefaults.FirstLastVerticalPadding
+                        else DropdownDefaults.MiddleVerticalPadding
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .clickable {
+                                if (checked) localSelected.remove(source) else localSelected.add(source)
+                            }
+                            .drawBehind { drawRect(colors.containerColor) }
+                            .padding(horizontal = DropdownDefaults.InsideHorizontalPadding)
+                            .padding(top = topPadding, bottom = bottomPadding),
+                    ) {
+                        Row(
+                            modifier = Modifier.widthIn(max = DropdownDefaults.MaxItemTextWidth),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Start,
+                        ) {
+                            Text(
+                                text = appSourceLabel(source),
+                                fontSize = MiuixTheme.textStyles.body1.fontSize,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.contentColor,
+                            )
+                        }
+                        // 尾部勾选槽位与 DropdownImpl 的 Check 图标同规格
+                        Box(
+                            modifier = Modifier
+                                .padding(start = DropdownDefaults.CheckIconStartPadding)
+                                .size(DropdownDefaults.CheckIconSize),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (checked) {
+                                Text(
+                                    text = "✓",
+                                    fontSize = MiuixTheme.textStyles.body1.fontSize,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MiuixTheme.colorScheme.primary,
+                                )
+                            }
                         }
                     }
                 }

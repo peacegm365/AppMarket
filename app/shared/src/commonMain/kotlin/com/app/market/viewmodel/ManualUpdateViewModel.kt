@@ -67,7 +67,8 @@ class ManualUpdateViewModel(
         viewModelScope.launch {
             runCatchingCancellable {
                 sources.checkManualUpdate(
-                    source = prefs.updateSource.value ?: AppSource.DefaultUpdateSource, request = ManualUpdateRequest(
+                    source = prefs.updateSources.value.firstOrNull() ?: AppSource.DefaultUpdateSource,
+                    request = ManualUpdateRequest(
                         packageName = packageName,
                         versionCode = versionCode,
                     )
