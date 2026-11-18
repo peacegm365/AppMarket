@@ -189,6 +189,7 @@
     <string name="game_category_runner">Runner</string>
     <string name="update_source">Update source</string>
     <string name="update_source_all">All</string>
+    <string name="update_source_aggregate">Aggregated</string>
     <string name="app_search_source">App source</string>
     <string name="app_search_source_summary">Source used when searching apps</string>
     <string name="game_search_source">Game source</string>
@@ -220,12 +221,6 @@
     <string name="historical_versions_title">%1$s versions</string>
     <string name="no_historical_versions">No historical versions</string>
     <string name="retry">Retry</string>
-    <string name="show_app_comments">Show user reviews</string>
-    <string name="show_app_comments_summary">Shown on detail pages when the current search source provides reviews</string>
-    <string name="show_same_developer">Show same developer</string>
-    <string name="show_same_developer_summary">Shown on detail pages when the current search source provides same-developer apps</string>
-    <string name="show_promotions">Show featured offers</string>
-    <string name="show_promotions_summary">Shown on detail pages when the current search source provides featured offers</string>
     <string name="manual_update">Manual update check</string>
     <string name="manual_update_summary">Check a single app by package name and version code</string>
     <string name="manual_update_package">Package name</string>
@@ -317,7 +312,6 @@
     <string name="video_mute">Mute</string>
     <string name="video_unmute">Unmute</string>
     <string name="video_load_failed">Failed to play video</string>
-    <string name="featured_offers">Featured offers</string>
     <string name="view_offer">View offer</string>
     <string name="open_link_failed">Failed to open link</string>
     <string name="module_introduction">Module introduction</string>
@@ -332,7 +326,6 @@
     <string name="tap_to_open">Tap to open</string>
     <string name="comments_and_scores">Comments and scores</string>
     <string name="num_comments">%1$d comments</string>
-    <string name="same_developer">From the same developer</string>
     <string name="app_version">Version</string>
     <string name="app_update_time">Updated</string>
     <string name="app_size">Size</string>
@@ -374,6 +367,7 @@
     <string name="comment_source">Comment source</string>
     <string name="comment_source_summary">Which source app detail comments are taken from by default</string>
     <string name="comment_source_follow_app">Follow app source</string>
+    <string name="comment_source_off">Off</string>
     <string name="download_queue_title">Download manager</string>
     <string name="downloading_apps_empty">No download tasks at the moment</string>
     <string name="download_ready">Ready to install</string>

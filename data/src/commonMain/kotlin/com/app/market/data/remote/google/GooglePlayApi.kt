@@ -296,17 +296,7 @@ suspend fun getItems(packages: List<String>, fillSizes: Boolean = true): List<Go
                 com.app.market.domain.diagnostic.AppLog.log(
                     "GoogleItems empty: req=${chunk.size} bytes=${bytes.size} head=${headHex(bytes)}",
                 )
-                com.app.market.domain.diagnostic.AppLog.log(
-                    "GoogleItemsDump: " + B64.encode(
-                        bytes.copyOfRange(0, minOf(1500, bytes.size)),
-                        urlSafe = false,
-                        pad = true,
-                    ),
-                )
             } else {
-                com.app.market.domain.diagnostic.AppLog.log(
-                    "GoogleItems: req=${chunk.size} got=${parsed.size} icons=${parsed.count { it.icon.isNotBlank() }}",
-                )
                 if (parsed.all { it.icon.isBlank() }) {
                     val first = parsed.first()
                     com.app.market.domain.diagnostic.AppLog.log(
@@ -316,7 +306,6 @@ suspend fun getItems(packages: List<String>, fillSizes: Boolean = true): List<Go
             }
             // 批量响应里 size 缺失时用网页详情页补齐。
             // 注意：必须串行且限量——并发一堆网页请求会触发 Play 风控，把后续 fdfe 请求打成 401。
-            val itemsStartedAt = nowMillis()
             var filled = parsed
             val sizeDeadline = nowMillis() + SizeFillBudgetMs
             val missing = parsed.filter { it.fileSize <= 0L }.take(SizeFillMaxLookups)
@@ -341,10 +330,6 @@ suspend fun getItems(packages: List<String>, fillSizes: Boolean = true): List<Go
                     if (rec.fileSize <= 0L && size > 0L) rec.copy(fileSize = size) else rec
                 }
             }
-            com.app.market.domain.diagnostic.AppLog.log(
-                "GoogleItemsSize: req=${chunk.size} got=${filled.size} " +
-                    "withSize=${filled.count { it.fileSize > 0L }} 耗时=${nowMillis() - itemsStartedAt}ms",
-            )
             results += filled
         }
         return results

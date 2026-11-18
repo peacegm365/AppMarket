@@ -68,6 +68,9 @@ class MarketApplication : Application(), KoinComponent {
             CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
                 updatePrefs.logEnabled.collect { CrashLogger.enabled = it }
             }
+            CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+                updatePrefs.logMaxSize.collect { CrashLogger.maxBytes = it }
+            }
         }
         // Google Play 设备信息：设置为「从设备获取」时用本机 Build 覆盖预置指纹（默认预置）
         runCatching {
@@ -106,7 +109,6 @@ class MarketApplication : Application(), KoinComponent {
         }
         // data 模块读本地应用图标时需要 Context（LSPosed 模块仓库/更新列表用）
         com.app.market.data.platform.AppIconContextHolder.context = applicationContext
-        CrashLogger.log("before startKoin")
         startKoin {
             modules(
                 applicationModule,
@@ -116,21 +118,14 @@ class MarketApplication : Application(), KoinComponent {
                 viewModelModule,
             )
         }
-        CrashLogger.log("after startKoin")
-        CrashLogger.log("before setupImageLoader")
         setupImageLoader(httpClient)
-        CrashLogger.log("after setupImageLoader")
         registerPackageChangedReceiver()
         // Eagerly construct the download graph so persisted task and update-history
         // reconciliation also run when the user has not opened a download screen.
-        CrashLogger.log("before eager downloads graph")
         downloads
-        CrashLogger.log("after eager downloads graph")
         // Eagerly start the notification coordinator so it observes install progress
         // from process start, independent of any UI or the foreground service.
-        CrashLogger.log("before eager notifications")
         notifications
-        CrashLogger.log("before auto proxy core")
         autoStartProxyCore()
         CrashLogger.log("Application.onCreate done")
     }

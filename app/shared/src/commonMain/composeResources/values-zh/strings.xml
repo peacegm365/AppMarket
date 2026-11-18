@@ -190,6 +190,7 @@
     <string name="game_category_runner">跑酷闯关</string>
     <string name="update_source">更新来源</string>
     <string name="update_source_all">全部</string>
+    <string name="update_source_aggregate">聚合</string>
     <string name="app_search_source">应用来源</string>
     <string name="app_search_source_summary">搜索应用时使用的来源</string>
     <string name="game_search_source">游戏来源</string>
@@ -221,12 +222,6 @@
     <string name="historical_versions_title">%1$s的历史版本</string>
     <string name="no_historical_versions">暂无历史版本</string>
     <string name="retry">重试</string>
-    <string name="show_app_comments">显示用户评论</string>
-    <string name="show_app_comments_summary">当前搜索来源提供评论时，在详情页显示</string>
-    <string name="show_same_developer">显示同开发者应用</string>
-    <string name="show_same_developer_summary">当前搜索来源提供同开发者列表时，在详情页显示</string>
-    <string name="show_promotions">显示优惠活动</string>
-    <string name="show_promotions_summary">当前搜索来源提供优惠活动时，在详情页显示</string>
     <string name="manual_update">手动检查更新</string>
     <string name="manual_update_summary">按包名与版本号查询单个应用的更新</string>
     <string name="manual_update_package">包名（packageName）</string>
@@ -318,7 +313,6 @@
     <string name="video_mute">静音</string>
     <string name="video_unmute">取消静音</string>
     <string name="video_load_failed">视频播放失败</string>
-    <string name="featured_offers">优惠活动</string>
     <string name="view_offer">查看活动</string>
     <string name="open_link_failed">无法打开链接</string>
     <string name="module_introduction">模块介绍</string>
@@ -333,7 +327,6 @@
     <string name="tap_to_open">点击打开</string>
     <string name="comments_and_scores">评论与评分</string>
     <string name="num_comments">%1$d条评价</string>
-    <string name="same_developer">同开发者应用</string>
     <string name="app_version">版本</string>
     <string name="app_update_time">更新时间</string>
     <string name="app_size">大小</string>
@@ -375,6 +368,7 @@
     <string name="comment_source">评论来源</string>
     <string name="comment_source_summary">应用详情页评论默认取自哪个来源</string>
     <string name="comment_source_follow_app">跟随应用来源</string>
+    <string name="comment_source_off">关闭</string>
     <string name="download_queue_title">下载管理</string>
     <string name="downloading_apps_empty">暂时没有下载任务</string>
     <string name="download_ready">待安装</string>

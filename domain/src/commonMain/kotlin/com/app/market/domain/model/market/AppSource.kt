@@ -268,8 +268,8 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
         /** 游戏页来源默认值。 */
         val DefaultGameCategorySource: AppSource = XIAOMI
 
-        /** 评论来源默认值；null 表示「跟随应用来源」（回退小米） */
-    val DefaultCommentSource: AppSource? = null
+        /** 评论来源默认值：默认关闭（与旧版「评论显示」开关默认关一致） */
+    val DefaultCommentSource: CommentSourceSetting = CommentSourceSetting.Off
 
     /**
      * 附加来源：GitHub / GitLab 这类只提供 Release 包的仓库源。
@@ -293,12 +293,8 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
     val CategorySources: List<AppSource> = listOf(XIAOMI, TAPTAP, HUAWEI, OPPO, GOOGLE)
 /** 分区来源下拉的可选项。 */
     val CategorySourceOptions: List<AppSource> = CategorySources
-    /** 评论来源下拉的可选项：提供评论接口的来源，null 表示「跟随应用来源」。 */
+    /** 评论来源下拉的可选项：所有能取到评论的来源（取不到的不出现）。 */
     val CommentSources: List<AppSource> = entries.filter { it.capabilities.supportsComments }
-
-    /** 解析最终用于取评论的来源：优先取用户偏好，否则跟随应用来源（不支持则回退小米）。 */
-    fun effectiveCommentSource(preferred: AppSource?, app: AppSource): AppSource =
-        preferred ?: if (app.capabilities.supportsComments) app else XIAOMI
 
     /** 搜索来源下拉的可选项：全量来源，排除已下架的 GitLab。 */
     val SearchSourceOptions: List<AppSource> = entries.filterNot { it in HiddenSources }
@@ -322,5 +318,48 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
 
         fun fromToken(raw: String?): AppSource? =
             entries.firstOrNull { it.token.equals(raw, ignoreCase = true) }
+    }
+}
+
+/**
+ * 评论来源设置：关闭 / 跟随应用来源 / 指定来源。
+ *
+ * 「跟随应用来源」时若详情页来源本身取不到评论，就不加载也不显示评论区，
+ * 不再像旧版那样回退小米（回退会让用户看到一个跟当前来源无关的评论区）。
+ */
+sealed interface CommentSourceSetting {
+    /** 关闭：不加载、不显示评论。 */
+    data object Off : CommentSourceSetting
+
+    /** 跟随应用来源。 */
+    data object FollowApp : CommentSourceSetting
+
+    /** 固定使用某个来源。 */
+    data class Fixed(val source: AppSource) : CommentSourceSetting
+
+    /** 实际用于取评论的来源；null 表示不显示评论。 */
+    fun resolve(app: AppSource): AppSource? = when (this) {
+        Off -> null
+        FollowApp -> app.takeIf { it.capabilities.supportsComments }
+        is Fixed -> source
+    }
+
+    companion object {
+        const val OFF_TOKEN = "off"
+        const val FOLLOW_TOKEN = "follow"
+
+        fun parse(raw: String?): CommentSourceSetting = when {
+            // 未设置 = 默认关闭；"follow" 是显式「跟随应用来源」，别混成默认值
+            raw.isNullOrBlank() -> AppSource.DefaultCommentSource
+            raw == FOLLOW_TOKEN -> FollowApp
+            raw == OFF_TOKEN -> Off
+            else -> AppSource.fromToken(raw)?.let(::Fixed) ?: Off
+        }
+
+        fun serialize(value: CommentSourceSetting): String = when (value) {
+            Off -> OFF_TOKEN
+            FollowApp -> FOLLOW_TOKEN
+            is Fixed -> value.source.token
+        }
     }
 }

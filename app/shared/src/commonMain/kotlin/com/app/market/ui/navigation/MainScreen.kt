@@ -404,7 +404,6 @@ fun MainPage(
                 )
 
                 MainTab.Settings -> SettingsTab(
-                    updatesViewModel = updatesViewModel,
                     bottomPadding = bottomPadding,
                     appManagementSupported = appManagementSupported,
                     onNavigateCategory = { navigator.push(Route.SettingsCategory(it)) },

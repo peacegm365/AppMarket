@@ -3,6 +3,8 @@ package com.app.market.viewmodel
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.app.market.domain.model.download.DownloadMeta
+import com.app.market.domain.model.download.DownloadPart
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.market.AppComments
 import com.app.market.domain.model.market.AppDetail
@@ -56,7 +58,7 @@ class AppDetailViewModel(
     private val _moduleAssets = MutableStateFlow<List<com.app.market.domain.model.market.ModuleAsset>>(emptyList())
     val moduleAssets: StateFlow<List<com.app.market.domain.model.market.ModuleAsset>> = _moduleAssets.asStateFlow()
 
-    /** LSPosed 模块的历史发布（新到旧），用于「显示较早版本」。 */
+    /** LSPosed 模块的历史发布（新到旧），用于「显示历史版本」。 */
     private val _moduleReleases =
         MutableStateFlow<List<com.app.market.domain.model.market.ModuleRelease>>(emptyList())
     val moduleReleases: StateFlow<List<com.app.market.domain.model.market.ModuleRelease>> =
@@ -86,10 +88,6 @@ class AppDetailViewModel(
         _selectedAssetName.value = name
     }
 
-    // Detail-page sections gated by user preference (all default off).
-    val showComments: StateFlow<Boolean> = prefs.showAppComments
-    val showSameDeveloper: StateFlow<Boolean> = prefs.showSameDeveloper
-    val showPromotions: StateFlow<Boolean> = prefs.showPromotions
 
     // in-flight 去重靠 job 而非布尔标记：失败后必须允许重新加载，否则错误态永久卡死
     private var loadJob: Job? = null
@@ -134,15 +132,11 @@ class AppDetailViewModel(
         viewModelScope.launch {
             prefs.initialized.first { it }
             supervisorScope {
-                if (prefs.showAppComments.value) launch {
+                // 评论：由「评论来源」决定取不取——关闭、或跟随到取不到评论的来源，就不显示
+                val commentSource = prefs.commentSource.value.resolve(source)
+                if (commentSource != null) launch {
                     runCatchingCancellable {
-                        sources.appComments(
-                            com.app.market.domain.model.market.AppSource.effectiveCommentSource(
-                                prefs.commentSource.value,
-                                source,
-                            ),
-                            detail.app,
-                        )
+                        sources.appComments(commentSource, detail.app)
                     }
                         .onSuccess { comments ->
                             updateCurrentDetail(detail) {
@@ -152,10 +146,6 @@ class AppDetailViewModel(
                                 )
                             }
                         }
-                }
-                if (prefs.showSameDeveloper.value) launch {
-                    runCatchingCancellable { sources.sameDeveloperApps(source, detail.app) }
-                        .onSuccess { apps -> updateCurrentDetail(detail) { it.copy(sameDeveloperApps = apps) } }
                 }
             }
         }
@@ -263,6 +253,38 @@ class AppDetailViewModel(
     private suspend fun downloadMeta(app: MarketAppInfo, update: Boolean, assetName: String? = null) =
         if (update) sources.downloadUpdateMeta(app.source, app)
         else sources.downloadMeta(app.source, app, app.displayName, assetName)
+
+    /** 历史版本卡片的附件下载：downloadMeta 解析链路只认最新版，这里直接用发布资产直链。 */
+    fun downloadReleaseAsset(
+        app: MarketAppInfo,
+        versionName: String,
+        versionCode: Long,
+        asset: com.app.market.domain.model.market.ModuleAsset,
+    ) {
+        if (!pendingDownloads.add(asset.name)) return
+        viewModelScope.launch {
+            try {
+                downloads.start(
+                    DownloadMeta(
+                        appId = app.appId,
+                        packageName = app.packageName,
+                        displayName = app.displayName,
+                        versionName = versionName,
+                        versionCode = versionCode,
+                        url = asset.url,
+                        size = asset.size,
+                        parts = listOf(DownloadPart(asset.name, "base", asset.url, asset.size)),
+                        icon = app.icon,
+                        source = app.source,
+                    ),
+                    // 只有 APK 才下完即装；zip/内核镜像等只下载，去下载页取
+                    installAfterDownload = asset.name.endsWith(".apk", ignoreCase = true),
+                )
+            } finally {
+                pendingDownloads.remove(asset.name)
+            }
+        }
+    }
 
     fun openApp(app: MarketAppInfo) {
         // OPPO/三星/华为的 openLink 只是商店深链回退，不是已安装应用的启动目标

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.market.AppSource
+import com.app.market.domain.model.market.CommentSourceSetting
 import com.app.market.domain.repository.ReleaseTokenRepository
 import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.platform.UiPlatform
@@ -39,7 +40,6 @@ import com.app.market.resources.receive_prerelease
 import com.app.market.resources.receive_prerelease_summary
 import com.app.market.resources.about
 import com.app.market.resources.about_summary
-import com.app.market.resources.app_detail
 import com.app.market.resources.clipboard_link_detect
 import com.app.market.resources.clipboard_link_detect_summary
 import com.app.market.resources.device_profile
@@ -56,6 +56,7 @@ import com.app.market.resources.download_multi_thread_summary
 import com.app.market.resources.downloading_apps
 import com.app.market.resources.comment_source
 import com.app.market.resources.comment_source_follow_app
+import com.app.market.resources.comment_source_off
 import com.app.market.resources.comment_source_summary
 import com.app.market.resources.downloading_apps_summary
 import com.app.market.resources.filter_quick_games
@@ -93,12 +94,6 @@ import com.app.market.resources.category_source
 import com.app.market.resources.category_source_summary
 import com.app.market.resources.settings_section_download_install
 import com.app.market.resources.settings_section_sources
-import com.app.market.resources.show_app_comments
-import com.app.market.resources.show_app_comments_summary
-import com.app.market.resources.show_promotions
-import com.app.market.resources.show_promotions_summary
-import com.app.market.resources.show_same_developer
-import com.app.market.resources.show_same_developer_summary
 import com.app.market.resources.show_system_apps
 import com.app.market.resources.show_system_apps_summary
 import com.app.market.resources.strip_name_subtitle
@@ -110,6 +105,7 @@ import com.app.market.resources.today_source_summary
 import com.app.market.resources.update_history
 import com.app.market.resources.update_history_summary
 import com.app.market.resources.update_source
+import com.app.market.resources.update_source_aggregate
 import com.app.market.resources.update_source_all
 import com.app.market.resources.update_source_priority
 import com.app.market.resources.update_source_priority_summary
@@ -145,7 +141,6 @@ object SettingsCategories {
     const val SOURCES = "sources"
     const val UPDATES = "updates"
     const val SEARCH = "search"
-    const val APP_DETAIL = "detail"
     const val DOWNLOAD_INSTALL = "download_install"
     const val GENERAL = "general"
 }
@@ -185,9 +180,6 @@ fun SettingsCategoryScreen(
     val categorySource by updatesViewModel.categorySource.collectAsStateWithLifecycle()
     val appCategorySource by updatesViewModel.appCategorySource.collectAsStateWithLifecycle()
     val todaySource by updatesViewModel.todaySource.collectAsStateWithLifecycle()
-    val showAppComments by updatesViewModel.showAppComments.collectAsStateWithLifecycle()
-    val showSameDeveloper by updatesViewModel.showSameDeveloper.collectAsStateWithLifecycle()
-    val showPromotions by updatesViewModel.showPromotions.collectAsStateWithLifecycle()
     // 名称精简/剪贴板识别/精确搜索/日志 四个开关已挪到「杂项」二级页
     val selectedSource = AppSource.entries.firstOrNull { it in searchSources } ?: AppSource.Default.first()
     val selectedUpdateSources by updatesViewModel.updateSources.collectAsStateWithLifecycle()
@@ -196,17 +188,11 @@ fun SettingsCategoryScreen(
     val updateSourceSupportsDelta = selectedUpdateSources
         .ifEmpty { AppSource.UpdateSourceOptions.toSet() }
         .any { it.capabilities.supportsDeltaUpdates }
-    // 能力取「全部选中源」的并集：开关不因当前首个源不支持而消失
-    val searchCapabilities = searchSources
-        .map { it.capabilities }
-        .reduceOrNull { a, b -> a.merge(b) }
-        ?: selectedSource.capabilities
 
     val title = when (category) {
         SettingsCategories.SOURCES -> stringResource(Res.string.settings_section_sources)
         SettingsCategories.UPDATES -> stringResource(Res.string.nav_updates)
         SettingsCategories.SEARCH -> stringResource(Res.string.nav_search)
-        SettingsCategories.APP_DETAIL -> stringResource(Res.string.app_detail)
         SettingsCategories.DOWNLOAD_INSTALL -> stringResource(Res.string.settings_section_download_install)
         else -> stringResource(Res.string.general)
     }
@@ -241,16 +227,22 @@ fun SettingsCategoryScreen(
                             // 不能塞进 joinToString 的 transform
                             val orderedSelectedUpdateSourceLabels =
                                 orderedSelectedUpdateSources.map { appSourceLabel(it) }
-                            // 评论来源：提供评论接口的来源，可选「跟随应用来源」（null）
+                            // 评论来源：关闭 / 跟随应用来源 / 各能取到评论的来源
+                            // （能取到评论的来源全部列出来，取不到的不出现）
                             val commentSourceOptions = AppSource.CommentSources
-                            // 下拉首项固定为「跟随应用来源」；索引用可变状态，点选即时反馈
-                            val commentSourceItems = listOf(stringResource(Res.string.comment_source_follow_app)) +
-                                commentSourceOptions.map { appSourceLabel(it) }
+                            val commentSourceItems = listOf(
+                                stringResource(Res.string.comment_source_off),
+                                stringResource(Res.string.comment_source_follow_app),
+                            ) + commentSourceOptions.map { appSourceLabel(it) }
                             val currentCommentSource by updatesViewModel.commentSource.collectAsStateWithLifecycle()
                             var commentSourceIndex by remember(currentCommentSource) {
                                 mutableStateOf(
-                                    if (currentCommentSource == null) 0
-                                    else (commentSourceOptions.indexOf(currentCommentSource) + 1).coerceAtLeast(0)
+                                    when (val current = currentCommentSource) {
+                                        CommentSourceSetting.Off -> 0
+                                        CommentSourceSetting.FollowApp -> 1
+                                        is CommentSourceSetting.Fixed ->
+                                            (commentSourceOptions.indexOf(current.source) + 2).coerceAtLeast(1)
+                                    }
                                 )
                             }
                             val todaySourceOptions = AppSource.entries
@@ -271,10 +263,14 @@ fun SettingsCategoryScreen(
                                 AppPreferenceRow(
                                     title = stringResource(Res.string.update_source),
                                     summary = stringResource(Res.string.update_source_summary),
-                                    value = if (orderedSelectedUpdateSources.size == updateSourceOptions.size) {
-                                        stringResource(Res.string.update_source_all)
-                                    } else {
-                                        orderedSelectedUpdateSourceLabels.joinToString("、") 
+                                    value = when {
+                                        // 全选 = 全部；多选但没全选 = 聚合；单选 = 该来源名称
+                                        orderedSelectedUpdateSources.size == updateSourceOptions.size ->
+                                            stringResource(Res.string.update_source_all)
+                                        orderedSelectedUpdateSources.size > 1 ->
+                                            stringResource(Res.string.update_source_aggregate)
+                                        else ->
+                                            orderedSelectedUpdateSourceLabels.joinToString("、")
                                     },
                                     onRowClick = { updateSourcesPickerVisible = true },
                                     onBoundsChanged = { updateSourcesRowBounds = it },
@@ -292,8 +288,19 @@ fun SettingsCategoryScreen(
                                 if (selectedUpdateSources.size > 1) {
                                     val updateSourcePriority by updatesViewModel.updateSourcePriority
                                         .collectAsStateWithLifecycle()
-                                    val priorityOrder = updateSourcePriority.filter { it in updateSourceOptions } +
-                                        updateSourceOptions.filterNot { it in updateSourcePriority }
+                                    // 只列出「更新来源」里勾选中的来源：没勾的在这里同步隐藏，
+                                    // 避免出现一个根本没参与检查的来源还能排优先级
+                                    val priorityOrder =
+                                        updateSourcePriority.filter { it in updateSourceOptions && it in selectedUpdateSources } +
+                                            updateSourceOptions.filter {
+                                                it in selectedUpdateSources && it !in updateSourcePriority
+                                            }
+                                    // 提交时把未勾选来源的原顺序接在后面，避免它们在重新勾选后丢掉自定义排序
+                                    val unselectedPriorityOrder =
+                                        updateSourcePriority.filter { it !in selectedUpdateSources } +
+                                            updateSourceOptions.filter {
+                                                it !in selectedUpdateSources && it !in updateSourcePriority
+                                            }
                                     var priorityPickerVisible by remember { mutableStateOf(false) }
                                     var priorityRowBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
                                     // 与其他下拉设置行共用同一组件（AppPreferenceRow）：排版逐像素一致
@@ -308,7 +315,9 @@ fun SettingsCategoryScreen(
                                         show = priorityPickerVisible,
                                         order = priorityOrder,
                                         anchorBounds = priorityRowBounds,
-                                        onCommit = updatesViewModel::setUpdateSourcePriority,
+                                        onCommit = { newOrder ->
+                                            updatesViewModel.setUpdateSourcePriority(newOrder + unselectedPriorityOrder)
+                                        },
                                         onDismissRequest = { priorityPickerVisible = false },
                                     )
                                 }
@@ -330,7 +339,11 @@ fun SettingsCategoryScreen(
                                 onSelectedIndexChange = { index ->
                                     commentSourceIndex = index
                                     updatesViewModel.setCommentSource(
-                                        if (index == 0) null else commentSourceOptions[index - 1]
+                                        when (index) {
+                                            0 -> CommentSourceSetting.Off
+                                            1 -> CommentSourceSetting.FollowApp
+                                            else -> CommentSourceSetting.Fixed(commentSourceOptions[index - 2])
+                                        }
                                     )
                                 },
                             )
@@ -434,32 +447,6 @@ fun SettingsCategoryScreen(
                                 checked = updatesState.filterReservationApps,
                                 onCheckedChange = updatesViewModel::setFilterReservationApps,
                             )
-                        }
-                        SettingsCategories.APP_DETAIL -> {
-                            if (searchCapabilities.supportsPromotions) {
-                                SwitchPreference(
-                                    title = stringResource(Res.string.show_promotions),
-                                    summary = stringResource(Res.string.show_promotions_summary),
-                                    checked = showPromotions,
-                                    onCheckedChange = updatesViewModel::setShowPromotions,
-                                )
-                            }
-                            if (searchCapabilities.supportsComments) {
-                                SwitchPreference(
-                                    title = stringResource(Res.string.show_app_comments),
-                                    summary = stringResource(Res.string.show_app_comments_summary),
-                                    checked = showAppComments,
-                                    onCheckedChange = updatesViewModel::setShowAppComments,
-                                )
-                            }
-                            if (searchCapabilities.supportsSameDeveloperApps) {
-                                SwitchPreference(
-                                    title = stringResource(Res.string.show_same_developer),
-                                    summary = stringResource(Res.string.show_same_developer_summary),
-                                    checked = showSameDeveloper,
-                                    onCheckedChange = updatesViewModel::setShowSameDeveloper,
-                                )
-                            }
                         }
                         SettingsCategories.DOWNLOAD_INSTALL -> {
                             val concurrentDownloadOptions = listOf(1, 2, 3, 4, 6, 8)
