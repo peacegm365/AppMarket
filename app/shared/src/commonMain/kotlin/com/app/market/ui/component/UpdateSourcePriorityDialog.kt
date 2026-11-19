@@ -14,6 +14,8 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import kotlinx.coroutines.delay
@@ -103,6 +105,7 @@ fun UpdateSourcePriorityPicker(
     onCommit: (List<AppSource>) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
     val localOrder = remember(show) { mutableStateListOf<AppSource>().apply { addAll(order) } }
     var draggingSource by remember(show) { mutableStateOf<AppSource?>(null) }
     var dragOffset by remember(show) { mutableFloatStateOf(0f) }
@@ -126,6 +129,7 @@ fun UpdateSourcePriorityPicker(
     }
 
     fun startDrag(source: AppSource) {
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         draggingSource = source
         dragOffset = 0f
     }
@@ -236,6 +240,7 @@ fun UpdateSourceSelectionPicker(
     onCommit: (Set<AppSource>) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
     val localSelected = remember(show) { mutableStateListOf<AppSource>().apply { addAll(selected) } }
     GlassWindowListPopup(
         show = show,
@@ -262,6 +267,7 @@ fun UpdateSourceSelectionPicker(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier
                             .clickable {
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                 if (checked) localSelected.remove(source) else localSelected.add(source)
                             }
                             .drawBehind { drawRect(colors.containerColor) }

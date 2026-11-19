@@ -10,6 +10,7 @@ object UpdatePreferenceKeys {
     val FilterQuickGames = BooleanPreferenceKey(NS, "filter_quick_games")
     val FilterReservationApps = BooleanPreferenceKey(NS, "filter_reservation_apps")
         val StripAppNameSubtitle = BooleanPreferenceKey(NS, "strip_app_name_subtitle")
+    val GooglePlayEngine = StringPreferenceKey(NS, "google_play_engine")
     val DetectClipboardLinks = BooleanPreferenceKey(NS, "detect_clipboard_links", true)
     /** 搜索只保留标题/包名命中的条目，丢掉商店推荐的无关项。 */
     val ExactSearch = BooleanPreferenceKey(NS, "exact_search", true)
@@ -22,6 +23,8 @@ object UpdatePreferenceKeys {
     /** 安装成功后自动删除已保存的安装包。 */
     val AutoDeletePackage = BooleanPreferenceKey(NS, "auto_delete_package", true)
     val LastClipboardLink = StringPreferenceKey(NS, "last_clipboard_link")
+    /** 手动检查更新的最近查询：每行 `包名 版本号`，最多 8 条。 */
+    val ManualUpdateRecents = StringPreferenceKey(NS, "manual_update_recents")
     /** Google Play 商店地区：auto=跟随出口 IP，其余为 ISO-3166 两位国家码。 */
     val GoogleRegion = StringPreferenceKey(NS, "google_region")
     /** Google Play 设备信息自定义覆盖：`key=value` 每行一条。 */

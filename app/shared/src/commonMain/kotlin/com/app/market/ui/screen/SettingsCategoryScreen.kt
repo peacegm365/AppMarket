@@ -33,6 +33,10 @@ import com.app.market.domain.repository.ReleaseTokenRepository
 import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.Res
+import com.app.market.resources.google_play_source
+import com.app.market.resources.google_play_source_summary
+import com.app.market.resources.google_account
+import com.app.market.resources.google_account_none
 import com.app.market.resources.check_timeout
 import com.app.market.resources.check_timeout_summary
 import com.app.market.resources.check_timeout_value
@@ -73,8 +77,6 @@ import com.app.market.resources.installer_delta_update
 import com.app.market.resources.installer_delta_update_summary
 import com.app.market.resources.installer_section
 import com.app.market.resources.installer_section_summary
-import com.app.market.resources.manual_update
-import com.app.market.resources.manual_update_summary
 import com.app.market.resources.nav_search
 import com.app.market.resources.nav_today
 import com.app.market.resources.nav_updates
@@ -152,8 +154,8 @@ fun SettingsCategoryScreen(
     installerSettingsViewModel: InstallerSettingsViewModel,
     onBack: () -> Unit,
     onNavigateIgnored: () -> Unit,
-    onNavigateManualUpdate: () -> Unit,
     onNavigateUpdateHistory: () -> Unit,
+    onNavigateMultiThread: () -> Unit,
     onNavigateInstallHistory: () -> Unit,
     onNavigateSavedPackages: () -> Unit,
     onNavigateDownloadingApps: () -> Unit,
@@ -177,6 +179,7 @@ fun SettingsCategoryScreen(
     val homePage by updatesViewModel.homePage.collectAsStateWithLifecycle()
     val searchSources by updatesViewModel.searchSources.collectAsStateWithLifecycle()
     val exactSearch by updatesViewModel.exactSearch.collectAsStateWithLifecycle()
+    val googlePlayEngine by updatesViewModel.googlePlayEngine.collectAsStateWithLifecycle()
     val categorySource by updatesViewModel.categorySource.collectAsStateWithLifecycle()
     val appCategorySource by updatesViewModel.appCategorySource.collectAsStateWithLifecycle()
     val todaySource by updatesViewModel.todaySource.collectAsStateWithLifecycle()
@@ -227,28 +230,23 @@ fun SettingsCategoryScreen(
                             // 不能塞进 joinToString 的 transform
                             val orderedSelectedUpdateSourceLabels =
                                 orderedSelectedUpdateSources.map { appSourceLabel(it) }
-                            // 评论来源：关闭 / 跟随应用来源 / 各能取到评论的来源
-                            // （能取到评论的来源全部列出来，取不到的不出现）
-                            val commentSourceOptions = AppSource.CommentSources
+                            // 评论来源：关闭 / 跟随应用来源（不再支持自定义固定来源）
                             val commentSourceItems = listOf(
                                 stringResource(Res.string.comment_source_off),
                                 stringResource(Res.string.comment_source_follow_app),
-                            ) + commentSourceOptions.map { appSourceLabel(it) }
+                            )
                             val currentCommentSource by updatesViewModel.commentSource.collectAsStateWithLifecycle()
                             var commentSourceIndex by remember(currentCommentSource) {
                                 mutableStateOf(
-                                    when (val current = currentCommentSource) {
+                                    when (currentCommentSource) {
                                         CommentSourceSetting.Off -> 0
-                                        CommentSourceSetting.FollowApp -> 1
-                                        is CommentSourceSetting.Fixed ->
-                                            (commentSourceOptions.indexOf(current.source) + 2).coerceAtLeast(1)
+                                        else -> 1
                                     }
                                 )
                             }
-                            val todaySourceOptions = AppSource.entries
-                                // 今日流只给「原生提供今日内容」的来源；GitHub / GitLab 没有今日概念
-                                // （它们只是回退到小米今日），不能出现在这里给用户选
-                                .filter { it.capabilities.supportsTodayFeed && it !in AppSource.ExtraSources }
+                            val todaySourceOptions = AppSource.orderLikeUpdateSources(AppSource.entries
+                                // 只保留支持今日内容的来源
+                                .filter { it.capabilities.supportsTodayFeed && it !in AppSource.ExtraSources })
                             val categorySourceOptions = AppSource.CategorySourceOptions
                             val searchSourceOptions =
                                 AppSource.SearchSourceOptions
@@ -258,6 +256,16 @@ fun SettingsCategoryScreen(
                                 items = todaySourceOptions.map { appSourceLabel(it) },
                                 selectedIndex = todaySourceOptions.indexOf(todaySource).coerceAtLeast(0),
                                 onSelectedIndexChange = { updatesViewModel.setTodaySource(todaySourceOptions[it]) },
+                            )
+                            // 应用来源与游戏来源已合并：一个设置在两个榜单页同时生效
+                            AppSpinnerPreference(
+                                title = stringResource(Res.string.category_source),
+                                summary = stringResource(Res.string.category_source_summary),
+                                items = categorySourceOptions.map { appSourceLabel(it) },
+                                selectedIndex = categorySourceOptions.indexOf(appCategorySource).coerceAtLeast(0),
+                                onSelectedIndexChange = {
+                                    updatesViewModel.setAppCategorySource(categorySourceOptions[it])
+                                },
                             )
                             if (appManagementSupported) {
                                 AppPreferenceRow(
@@ -341,20 +349,17 @@ fun SettingsCategoryScreen(
                                     updatesViewModel.setCommentSource(
                                         when (index) {
                                             0 -> CommentSourceSetting.Off
-                                            1 -> CommentSourceSetting.FollowApp
-                                            else -> CommentSourceSetting.Fixed(commentSourceOptions[index - 2])
+                                            else -> CommentSourceSetting.FollowApp
                                         }
                                     )
                                 },
                             )
-                            // 应用来源与游戏来源已合并：一个设置在两个榜单页同时生效
                             AppSpinnerPreference(
-                                title = stringResource(Res.string.category_source),
-                                summary = stringResource(Res.string.category_source_summary),
-                                items = categorySourceOptions.map { appSourceLabel(it) },
-                                selectedIndex = categorySourceOptions.indexOf(appCategorySource).coerceAtLeast(0),
+                                title = stringResource(Res.string.google_play_source),
+                                items = listOf("AppMarket", "AuroraStore"),
+                                selectedIndex = if (googlePlayEngine == "aurorastore") 1 else 0,
                                 onSelectedIndexChange = {
-                                    updatesViewModel.setAppCategorySource(categorySourceOptions[it])
+                                    updatesViewModel.setGooglePlayEngine(if (it == 1) "aurorastore" else "appmarket")
                                 },
                             )
                         }
@@ -463,74 +468,7 @@ fun SettingsCategoryScreen(
                                     )
                                 },
                             )
-                            if (installerState.multiThreadDownloadSupported) {
-                                val downloadConnectionOptions = listOf(2, 4, 8, 16)
-                                SwitchPreference(
-                                    title = stringResource(Res.string.download_multi_thread),
-                                    summary = stringResource(Res.string.download_multi_thread_summary),
-                                    checked = installerState.multiThreadDownloadEnabled,
-                                    onCheckedChange = installerSettingsViewModel::setMultiThreadDownloadEnabled,
-                                )
-                                AnimatedVisibility(
-                                    visible = installerState.multiThreadDownloadEnabled,
-                                    enter = expandVertically(tween(200)) + fadeIn(tween(200)),
-                                    exit = shrinkVertically(tween(150)) + fadeOut(tween(150)),
-                                ) {
-                                    Column(Modifier.fillMaxWidth()) {
-                                    AppSpinnerPreference(
-                                        title = stringResource(Res.string.download_connections),
-                                        summary = stringResource(Res.string.download_connections_summary),
-                                        items = downloadConnectionOptions.map { it.toString() },
-                                        selectedIndex = downloadConnectionOptions
-                                            .indexOf(installerState.downloadConnections)
-                                            .coerceAtLeast(0),
-                                        onSelectedIndexChange = {
-                                            installerSettingsViewModel.setDownloadConnections(downloadConnectionOptions[it])
-                                        },
-                                    )
-                                    // 以下三项对应 AB Download Manager 的 dynamicPartCreationMode / minPartSize / PART_MAX_TRIES
-                                    SwitchPreference(
-                                        title = "动态分段",
-                                        summary = "分片下完后把最大的剩余分片对半劈开，交给空闲连接继续下载",
-                                        checked = installerState.dynamicPartCreationEnabled,
-                                        onCheckedChange = installerSettingsViewModel::setDynamicPartCreationEnabled,
-                                    )
-                                    val minPartSizeOptions = listOf(256L, 512L, 1024L, 2048L).map { it * 1024 }
-                                    AppSpinnerPreference(
-                                        title = "最小分片大小",
-                                        summary = "剩余量小于该值就不再继续劈分",
-                                        items = minPartSizeOptions.map {
-                                            if (it >= 1024L * 1024) "${it / (1024L * 1024)}MB" else "${it / 1024}KB"
-                                        },
-                                        selectedIndex = minPartSizeOptions
-                                            .indexOf(installerState.minPartSizeBytes)
-                                            .coerceAtLeast(0),
-                                        onSelectedIndexChange = {
-                                            installerSettingsViewModel.setMinPartSizeBytes(minPartSizeOptions[it])
-                                        },
-                                    )
-                                    val partRetryOptions = listOf(3, 5, 10, 20)
-                                    AppSpinnerPreference(
-                                        title = "分片重试次数",
-                                        summary = "单个分片下载失败后的最大重试次数",
-                                        items = partRetryOptions.map { it.toString() },
-                                        selectedIndex = partRetryOptions
-                                            .indexOf(installerState.partMaxRetries)
-                                            .coerceAtLeast(0),
-                                        onSelectedIndexChange = {
-                                            installerSettingsViewModel.setPartMaxRetries(partRetryOptions[it])
-                                        },
-                                    )
-                                
-                                    }
-                                }
-                            }
                             if (installerState.installationSupported) {
-                                ArrowPreference(
-                                    title = stringResource(Res.string.installer_section),
-                                    summary = stringResource(Res.string.installer_section_summary),
-                                    onClick = onNavigateInstaller,
-                                )
                                 if (installerState.focusNotificationSupported) {
                                     val styleValues = listOf("off", "normal", "live", "island")
                                     val styleLabels = listOf("关闭", "普通", "实时通知", "小米超级岛")
@@ -554,6 +492,21 @@ fun SettingsCategoryScreen(
                                         },
                                     )
                                 }
+                            }
+                            // 「下载通知」之后是「多线程下载」二级页入口（与安装方式/安装历史同级）
+                            if (installerState.multiThreadDownloadSupported) {
+                                ArrowPreference(
+                                    title = stringResource(Res.string.download_multi_thread),
+                                    summary = stringResource(Res.string.download_multi_thread_summary),
+                                    onClick = onNavigateMultiThread,
+                                )
+                            }
+                            if (installerState.installationSupported) {
+                                ArrowPreference(
+                                    title = stringResource(Res.string.installer_section),
+                                    summary = stringResource(Res.string.installer_section_summary),
+                                    onClick = onNavigateInstaller,
+                                )
                             }
                             ArrowPreference(
                                 title = "安装历史",

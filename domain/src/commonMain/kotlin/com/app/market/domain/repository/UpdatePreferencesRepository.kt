@@ -28,6 +28,8 @@ interface UpdatePreferencesRepository {
     /** 安装成功后自动删除已保存的安装包。 */
     val autoDeletePackage: StateFlow<Boolean>
     val stripAppNameSubtitle: StateFlow<Boolean>
+    /** Google Play 来源实现：`appmarket`（自研）/ `aurorastore`（Aurora 网页通道）。 */
+    val googlePlayEngine: StateFlow<String>
     /** Google Play device source: false=preset, true=from device. */
     val googleDeviceSource: StateFlow<Boolean>
     /** Google Play 商店地区：`auto` 或 ISO-3166 两位国家码。 */
@@ -85,6 +87,7 @@ interface UpdatePreferencesRepository {
     suspend fun lastClipboardLink(): String
     suspend fun setLastClipboardLink(value: String)
     suspend fun setStripAppNameSubtitle(value: Boolean)
+    suspend fun setGooglePlayEngine(value: String)
     suspend fun setGoogleDeviceSource(value: Boolean)
     suspend fun setGoogleRegion(value: String)
     suspend fun setHomePage(value: HomePage)
@@ -100,6 +103,11 @@ interface UpdatePreferencesRepository {
     suspend fun setReceivePrerelease(value: Boolean) = Unit
     suspend fun setCheckTimeoutSeconds(value: Int)
     suspend fun setUpdateSourcePriority(value: List<AppSource>)
+    /** 手动检查更新的最近查询（包名 → 版本号，最新在前，最多 8 条）。 */
+    val manualUpdateRecent: StateFlow<List<Pair<String, String>>>
+        get() = MutableStateFlow(emptyList())
+    suspend fun addManualUpdateRecent(packageName: String, versionCode: String) = Unit
+    suspend fun clearManualUpdateRecent() = Unit
     fun isIgnored(app: MarketAppInfo): Boolean
     suspend fun ignoreOnce(app: MarketAppInfo)
     suspend fun ignorePermanently(app: MarketAppInfo)
@@ -110,6 +118,8 @@ interface UpdatePreferencesRepository {
     suspend fun currentFilterReservationApps(): Boolean
     suspend fun loadCachedUpdates(): List<MarketAppInfo>
     suspend fun saveCachedUpdates(updates: List<MarketAppInfo>)
+    suspend fun readPageCache(key: String): String? = null
+    suspend fun writePageCache(key: String, value: String) = Unit
 }
 
 /** 单来源检查更新默认超时（秒）。 */

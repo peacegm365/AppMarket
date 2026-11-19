@@ -47,6 +47,7 @@ class MarketApplication : Application(), KoinComponent {
     }
 
     private val downloads: DownloadRepository by inject()
+    private val installerPrefs: com.app.market.domain.repository.InstallerPreferencesRepository by inject()
     private val updatePrefs: UpdatePreferencesRepository by inject()
     private val notifications: InstallNotificationCoordinator by inject()
     private val httpClient: HttpClient by inject()
@@ -70,6 +71,12 @@ class MarketApplication : Application(), KoinComponent {
             }
             CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
                 updatePrefs.logMaxSize.collect { CrashLogger.maxBytes = it }
+            }
+            // 「安装包保存路径」：log 日志跟随安装包落位目录
+            CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+                runCatching {
+                    CrashLogger.setBaseDirectory(installerPrefs.packageSaveDirectory())
+                }
             }
         }
         // Google Play 设备信息：设置为「从设备获取」时用本机 Build 覆盖预置指纹（默认预置）

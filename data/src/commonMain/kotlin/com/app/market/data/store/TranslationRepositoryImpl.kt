@@ -54,6 +54,7 @@ internal class TranslationRepositoryImpl(
     override val aiModel: StateFlow<String> = _aiModel.asStateFlow()
     private val _aiPrompt = MutableStateFlow("")
     override val aiPrompt: StateFlow<String> = _aiPrompt.asStateFlow()
+    override val defaultAiPrompt: String get() = DEFAULT_PROMPT
 
     /** 微软翻译会话（b 网页翻译）：IG + 防滥用 key/token，约 1 小时过期，失效自动重抓。 */
     private data class BingSession(val ig: String, val iid: String, val key: String, val token: String, val fetchedAt: Long)

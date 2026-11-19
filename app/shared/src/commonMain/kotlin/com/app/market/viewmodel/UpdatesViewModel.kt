@@ -93,6 +93,7 @@ class UpdatesViewModel(
     private val packages: PackageRepository,
     private val uiPlatform: UiPlatform,
     private val selfUpdateRepository: SelfUpdateRepository,
+    private val google: com.app.market.domain.repository.GooglePlayRepository,
 ) : ViewModel() {
 
     // Seeded loading=true so Compose can request notification permission before the first live check
@@ -315,6 +316,9 @@ class UpdatesViewModel(
     fun setGameCategorySource(value: AppSource) = persist { prefs.setGameCategorySource(value) }
     fun setTodaySource(value: AppSource) = persist { prefs.setTodaySource(value) }
     fun setCommentSource(value: CommentSourceSetting) = persist { prefs.setCommentSource(value) }
+    /** 「Google Play 来源设置」：appmarket（自研）/ aurorastore（Aurora 网页通道）。 */
+    val googlePlayEngine: StateFlow<String> = prefs.googlePlayEngine
+    fun setGooglePlayEngine(value: String) = persist { prefs.setGooglePlayEngine(value) }
     fun setUpdateSources(value: Set<AppSource>) = persist { prefs.setUpdateSources(value) }
     fun setUpdateSourcePriority(value: List<AppSource>) = persist { prefs.setUpdateSourcePriority(value) }
     /** 更新页卡片来源角标（更新来源为「全部」时显示）。 */

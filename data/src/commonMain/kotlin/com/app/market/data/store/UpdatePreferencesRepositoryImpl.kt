@@ -75,6 +75,8 @@ internal class UpdatePreferencesRepositoryImpl(
         _googleDeviceTemplates.asStateFlow()
     private val _stripAppNameSubtitle = MutableStateFlow(false)
     override val stripAppNameSubtitle: StateFlow<Boolean> = _stripAppNameSubtitle.asStateFlow()
+    private val _googlePlayEngine = MutableStateFlow("appmarket")
+    override val googlePlayEngine: StateFlow<String> = _googlePlayEngine.asStateFlow()
 
     private val _homePage = MutableStateFlow(HomePage.TODAY)
     override val homePage: StateFlow<HomePage> = _homePage.asStateFlow()
@@ -99,6 +101,8 @@ internal class UpdatePreferencesRepositoryImpl(
     override val checkTimeoutSeconds: StateFlow<Int> = _checkTimeoutSeconds.asStateFlow()
     private val _updateSourcePriority = MutableStateFlow(emptyList<AppSource>())
     override val updateSourcePriority: StateFlow<List<AppSource>> = _updateSourcePriority.asStateFlow()
+    private val _manualUpdateRecent = MutableStateFlow<List<Pair<String, String>>>(emptyList())
+    override val manualUpdateRecent: StateFlow<List<Pair<String, String>>> = _manualUpdateRecent.asStateFlow()
     private val _permanentIgnores = MutableStateFlow<List<IgnoredUpdate>>(emptyList())
     override val permanentIgnores: StateFlow<List<IgnoredUpdate>> = _permanentIgnores.asStateFlow()
     private val _onceIgnores = MutableStateFlow<List<IgnoredUpdate>>(emptyList())
@@ -137,6 +141,9 @@ internal class UpdatePreferencesRepositoryImpl(
             },
             observe("stripAppNameSubtitle", preferences.observe(UpdatePreferenceKeys.StripAppNameSubtitle)) {
                 _stripAppNameSubtitle.value = it
+            },
+            observe("googlePlayEngine", preferences.observe(UpdatePreferenceKeys.GooglePlayEngine)) {
+                _googlePlayEngine.value = it?.takeIf { v -> v.isNotBlank() } ?: "appmarket"
             },
             observe("googleDeviceSource", preferences.observe(UpdatePreferenceKeys.GoogleDeviceSource)) {
                 _googleDeviceSource.value = it
@@ -209,6 +216,9 @@ internal class UpdatePreferencesRepositoryImpl(
                 _permanentIgnores.value = parseIgnored(it)
             },
             observe("onceIgnores", preferences.observe(UpdatePreferenceKeys.OnceIgnores)) { _onceIgnores.value = parseIgnored(it) },
+            observe("manualUpdateRecent", preferences.observe(UpdatePreferenceKeys.ManualUpdateRecents)) {
+                _manualUpdateRecent.value = parseManualUpdateRecent(it.orEmpty())
+            },
         )
         scope.launch {
             arrivals.forEach { it.await() }
@@ -367,6 +377,31 @@ internal class UpdatePreferencesRepositoryImpl(
     override suspend fun setStripAppNameSubtitle(value: Boolean) =
         preferences.put(UpdatePreferenceKeys.StripAppNameSubtitle, value)
 
+    override suspend fun setGooglePlayEngine(value: String) =
+        preferences.put(UpdatePreferenceKeys.GooglePlayEngine, value)
+
+    override suspend fun addManualUpdateRecent(packageName: String, versionCode: String) {
+        val entry = packageName to versionCode
+        val next = (listOf(entry) + _manualUpdateRecent.value.filterNot { it == entry }).take(8)
+        _manualUpdateRecent.value = next
+        preferences.put(UpdatePreferenceKeys.ManualUpdateRecents, serializeManualUpdateRecent(next))
+    }
+
+    override suspend fun clearManualUpdateRecent() {
+        _manualUpdateRecent.value = emptyList()
+        preferences.put(UpdatePreferenceKeys.ManualUpdateRecents, "")
+    }
+
+    private fun serializeManualUpdateRecent(entries: List<Pair<String, String>>): String =
+        entries.joinToString("\n") { "${it.first} ${it.second}" }
+
+    private fun parseManualUpdateRecent(raw: String): List<Pair<String, String>> =
+        raw.lineSequence().mapNotNull { line ->
+            val parts = line.trim().split(' ')
+            if (parts.size != 2 || parts[0].isBlank() || parts[1].isBlank()) null
+            else parts[0] to parts[1]
+        }.toList()
+
     override suspend fun setHomePage(value: HomePage) =
         preferences.put(UpdatePreferenceKeys.HomePage, value.token)
 
@@ -507,6 +542,11 @@ internal class UpdatePreferencesRepositoryImpl(
         }
         return arr.toString()
     }
+
+    private fun pageCacheKey(key: String) = StringPreferenceKey("page_cache", key)
+
+    override suspend fun readPageCache(key: String): String? = preferences.read(pageCacheKey(key))
+    override suspend fun writePageCache(key: String, value: String) = preferences.put(pageCacheKey(key), value)
 
     override suspend fun loadCachedUpdates(): List<MarketAppInfo> = withContext(Dispatchers.Default) {
         val raw = preferences.read(UpdatePreferenceKeys.CachedUpdates)?.takeIf { it.isNotBlank() } ?: return@withContext emptyList()

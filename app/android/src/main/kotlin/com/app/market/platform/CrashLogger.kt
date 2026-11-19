@@ -23,6 +23,9 @@ object CrashLogger {
     private var appContext: Context? = null
     private var file: File? = null
     private var publicUri: android.net.Uri? = null
+    /** 「安装包保存路径」：非空时日志跟随安装包落位目录。 */
+    @Volatile
+    private var baseOverride: String? = null
     private val format = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
     /** 截断/对齐这类重 IO 全走后台单线程，绝不在主线程（尤其启动路径）上碰 MediaStore。 */
     private val ioExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "log-io") }
@@ -161,7 +164,39 @@ object CrashLogger {
             } != null
         }.getOrDefault(false)
     }
-    /** MediaStore 追加写公共 Download/AppMarket/appmarket.log。MIME 用未知类型，防止被强加 .txt 改名。 */
+    /** 「安装包保存路径」跟随：切换日志落位目录（与安装包同目录）；切换后重建公共写入点。 */
+    fun setBaseDirectory(path: String) {
+        val normalized = path.trim().trimEnd('/')
+        if (normalized.isEmpty()) return
+        synchronized(lock) {
+            baseOverride = normalized
+            publicUri = null
+            val target = File(normalized, "appmarket.log")
+            runCatching { target.parentFile?.mkdirs() }
+            file = target
+            writtenBytes = 0L
+        }
+        ioExecutor.execute {
+            synchronized(lock) {
+                writtenBytes = file?.length() ?: 0L
+                enforceLimitLocked()
+            }
+        }
+    }
+    /** 配置目录 → MediaStore 相对路径；公共下载域外返回 null（MediaStore 表达不了，写入退 file 兜底）。 */
+    private fun mediaRelativeDir(): String? {
+        val base = baseOverride?.trimEnd('/')
+            ?: return "${Environment.DIRECTORY_DOWNLOADS}/AppMarket"
+        val root = Environment
+            .getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            .absolutePath.trimEnd('/')
+        return when {
+            base == root -> Environment.DIRECTORY_DOWNLOADS
+            base.startsWith("$root/") -> "${Environment.DIRECTORY_DOWNLOADS}${base.removePrefix(root)}"
+            else -> null
+        }
+    }
+    /** MediaStore 追加写公共日志（默认 Download/AppMarket/appmarket.log，跟随安装包路径）。MIME 用未知类型，防止被强加 .txt 改名。 */
     private fun appendPublic(context: Context, line: String): Boolean {
         val resolver = context.contentResolver
         val uri = publicUri ?: findOrCreatePublic(resolver).also { publicUri = it } ?: return false
@@ -178,14 +213,15 @@ object CrashLogger {
         }.getOrDefault(false)
     }
     private fun findOrCreatePublic(resolver: android.content.ContentResolver): android.net.Uri? {
+        val rel = mediaRelativeDir() ?: return null
         // 先按名字前缀找已有文件（MediaStore 会对已知 MIME 改名，所以按前缀匹配）
         runCatching {
             resolver.query(
                 MediaStore.Downloads.EXTERNAL_CONTENT_URI,
                 arrayOf(MediaStore.Downloads._ID),
                 "${MediaStore.Downloads.DISPLAY_NAME} LIKE 'appmarket.log%' AND " +
-                    "${MediaStore.Downloads.RELATIVE_PATH} LIKE '%Download/AppMarket%'",
-                null,
+                    "${MediaStore.Downloads.RELATIVE_PATH} LIKE ?",
+                arrayOf("$rel%"),
                 null,
             )?.use { cursor ->
                 if (cursor.moveToFirst()) {
@@ -199,7 +235,7 @@ object CrashLogger {
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, "appmarket.log")
             put(MediaStore.Downloads.MIME_TYPE, "application/x-log")
-            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/AppMarket")
+            put(MediaStore.Downloads.RELATIVE_PATH, rel)
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
         val created = runCatching {
