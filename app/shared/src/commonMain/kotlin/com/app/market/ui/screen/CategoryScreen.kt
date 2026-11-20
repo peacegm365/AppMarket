@@ -172,6 +172,7 @@ fun CategoryTab(
     /** Google Play 走 AuroraStore 引擎：榜单用 Aurora 方案（四种榜单 × 应用/游戏）。 */
     val auroraCharts = pageSource == AppSource.GOOGLE && googlePlayEngine == "aurorastore"
     val downloadStates = viewModel.downloadStates.collectAsStateWithLifecycle()
+    val repositoryDownloadPackages by viewModel.repositoryDownloadPackages.collectAsStateWithLifecycle()
     // 切来源后旧来源的列表不能继续显示（key 里带 source，取不到就是空状态 → 走加载动画）
     val state = sections.of(category, selection, pageSource)
     // 切换游戏榜/软件榜或子分类时，新选择的结果还没到，列表会瞬间变空 → 整页白屏。
@@ -460,8 +461,9 @@ fun CategoryTab(
                         itemsIndexed(displayItems, key = { _, it -> "${pageSource.name}:${category.name}:${it.app.packageName}" }) { index, item ->
                             val app = item.app
                             val packageName = app.packageName
-                            val downloadState by remember(packageName) {
-                                derivedStateOf { downloadStates.value[packageName] }
+                            val downloadPackageName = repositoryDownloadPackages[packageName] ?: packageName
+                            val downloadState by remember(downloadPackageName) {
+                                derivedStateOf { downloadStates.value[downloadPackageName] }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.animateItem()) {
                                 Text(
@@ -483,7 +485,7 @@ fun CategoryTab(
                                 actionKind = item.actionKind,
                                 downloadState = downloadState,
                                 onOpenDetail = { onOpenDetail(app) },
-                                onAction = { if (app.packageName.startsWith("github-repo:")) onOpenDetail(app) else viewModel.onAction(item) },
+                                onAction = { viewModel.onAction(item) },
                                 onResumeDownload = { viewModel.download(app, item.actionKind == AppActionKind.UPDATE) },
                                 onInstallDownloaded = viewModel::installDownloaded,
                                 onCancel = viewModel::cancelDownload,

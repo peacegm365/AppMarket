@@ -43,10 +43,13 @@ internal class ReleaseSourceRepository(
     private val mutex = Mutex()
     private val cache = mutableMapOf<String, Resolved>()
     private val refsById = mutableMapOf<Pair<AppSource, Long>, ReleaseRepositoryRef>()
+    // Komi 已经返回仓库摘要，点击下载时复用，避免再串行请求一次 GitHub 仓库信息。
+    private val rankingHits = mutableMapOf<String, ReleaseSearchHit>()
 
     suspend fun githubRanking(option: String, page: Int): SearchPage {
         val (hits, hasMore) = kotlinx.coroutines.withTimeoutOrNull(30_000) { api.komiPage(option, page) }
             ?: throw MarketException("Komi 列表加载超时，请检查网络后重试")
+        mutex.withLock { hits.forEach { rankingHits[it.ref.link] = it } }
         val items = hits.map { hit ->
             MarketAppInfo(
                 appId = fdroidStableId(hit.ref.link),
@@ -142,13 +145,16 @@ internal class ReleaseSourceRepository(
     suspend fun downloadMeta(source: AppSource, app: MarketAppInfo): DownloadMeta {
         val ref = parseReleaseRepository(source, app.openLink) ?: storedRef(source, app.packageName)
             ?: throw MarketException("应用仓库关联已失效，请重新搜索")
-        val resolved = resolve(ref, expectedPackage = app.packageName) ?: throw MarketException("该仓库没有对应应用的 APK")
-        if (resolved.detail.app.versionCode != app.versionCode) throw MarketException("Release 版本已变化，请刷新应用详情")
-        preferences.put(associationKey(source, app.packageName), ref.link)
+        val repositoryPlaceholder = app.packageName.startsWith("github-repo:")
+        val resolved = resolve(ref, expectedPackage = if (repositoryPlaceholder) null else app.packageName)
+            ?: throw MarketException("该仓库没有对应应用的 APK")
+        if (!repositoryPlaceholder && resolved.detail.app.versionCode != app.versionCode) throw MarketException("Release 版本已变化，请刷新应用详情")
+        val resolvedApp = resolved.detail.app
+        preferences.put(associationKey(source, resolvedApp.packageName), ref.link)
         val asset = resolved.asset
         return DownloadMeta(
-            appId = app.appId, packageName = app.packageName, displayName = app.displayName,
-            versionName = resolved.detail.app.versionName, versionCode = resolved.detail.app.versionCode,
+            appId = resolvedApp.appId, packageName = resolvedApp.packageName, displayName = resolvedApp.displayName,
+            versionName = resolvedApp.versionName, versionCode = resolvedApp.versionCode,
             url = asset.url, size = resolved.detail.app.apkSize,
             parts = listOf(DownloadPart(asset.name, "base", asset.url, resolved.detail.app.apkSize, asset.sha256)),
             icon = app.icon, changeLog = resolved.detail.changeLog, source = source,
@@ -194,7 +200,8 @@ internal class ReleaseSourceRepository(
         val cached = mutex.withLock { cache[cacheKey] }
         if (!refresh && cached != null && now - cached.fetchedAt < 5 * 60_000 &&
             (expectedPackage == null || expectedPackage == cached.detail.app.packageName)) return cached
-        val release = api.latest(ref, includePrereleases, hit) ?: return null
+        val summary = hit ?: mutex.withLock { rankingHits[ref.link] }
+        val release = api.latest(ref, includePrereleases, summary) ?: return null
         var firstFailure: Exception? = null
         for (asset in preferredReleaseAssets(release.assets, cpuArchitecture)) {
             val identity = try { inspector.inspect(asset.url, asset.size) }

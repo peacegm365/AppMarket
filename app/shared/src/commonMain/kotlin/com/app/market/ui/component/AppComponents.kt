@@ -669,7 +669,7 @@ fun AppRow(
                     }
                 }
                 AppActionButton(
-                    packageName = app.packageName,
+                    packageName = downloadState?.packageName ?: app.packageName,
                     actionText = actionText,
                     actionKind = actionKind,
                     downloadState = downloadState,

@@ -26,6 +26,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -129,8 +136,31 @@ class CategoryViewModel(
     private val pendingDownloads = mutableSetOf<String>()
 
     val downloadStates: StateFlow<Map<String, DownloadState>> = downloads.states
+    private val _repositoryDownloadPackages = MutableStateFlow<Map<String, String>>(emptyMap())
+    val repositoryDownloadPackages: StateFlow<Map<String, String>> = _repositoryDownloadPackages.asStateFlow()
 
     init {
+        // 榜单先上屏；GitHub 元信息在独立后台协程限并发预取，失败不影响列表。
+        viewModelScope.launch {
+            sections.map { all ->
+                all.values.flatMap { state -> state.items.map { it.app } }
+                    .filter { it.source == AppSource.GITHUB && it.packageName.startsWith("github-repo:") }
+                    .distinctBy { it.packageName }
+            }.distinctUntilChanged().collectLatest { apps ->
+                delay(300)
+                apps.chunked(2).forEach { batch ->
+                    coroutineScope {
+                        batch.map { app -> async {
+                            withTimeoutOrNull(20_000) {
+                                try { sources.downloadMeta(AppSource.GITHUB, app) }
+                                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                catch (_: Exception) { }
+                            }
+                        } }.awaitAll()
+                    }
+                }
+            }
+        }
         viewModelScope.launch {
             prefs.googlePlayEngine.collectLatest { engine ->
                 if (engine != activeGoogleEngine) {
@@ -403,7 +433,8 @@ class CategoryViewModel(
 
     fun download(app: MarketAppInfo, update: Boolean = false) {
         if (app.isDownloadBlocked()) return
-        downloads.prepareDownload(app)
+        // GitHub 榜单的仓库标识不是实际包名，解析完成前不能创建错误的下载占位。
+        if (!app.packageName.startsWith("github-repo:")) downloads.prepareDownload(app)
         if (!pendingDownloads.add(app.packageName)) return
         viewModelScope.launch {
             try {
@@ -412,7 +443,12 @@ class CategoryViewModel(
                     else sources.downloadMeta(app.source, app)
                 }
                     // 下载完成即自动安装
-                    .onSuccess { downloads.start(it) }
+                    .onSuccess { meta ->
+                        if (app.packageName.startsWith("github-repo:")) {
+                            _repositoryDownloadPackages.update { it + (app.packageName to meta.packageName) }
+                        }
+                        downloads.start(meta)
+                    }
                     .onFailure { uiPlatform.showToast(it.message ?: "Download failed") }
             } finally {
                 pendingDownloads.remove(app.packageName)
