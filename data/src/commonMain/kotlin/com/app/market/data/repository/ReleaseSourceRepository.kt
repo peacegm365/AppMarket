@@ -45,6 +45,7 @@ internal class ReleaseSourceRepository(
     private val refsById = mutableMapOf<Pair<AppSource, Long>, ReleaseRepositoryRef>()
     // Komi 已经返回仓库摘要，点击下载时复用，避免再串行请求一次 GitHub 仓库信息。
     private val rankingHits = mutableMapOf<String, ReleaseSearchHit>()
+    private val resolveLocks = mutableMapOf<String, Mutex>()
 
     suspend fun githubRanking(option: String, page: Int): SearchPage {
         val (hits, hasMore) = kotlinx.coroutines.withTimeoutOrNull(30_000) { api.komiPage(option, page) }
@@ -138,7 +139,8 @@ internal class ReleaseSourceRepository(
     suspend fun currentAsset(source: AppSource, app: MarketAppInfo): List<ModuleAsset> {
         val ref = parseReleaseRepository(source, app.openLink) ?: storedRef(source, app.packageName)
             ?: return emptyList()
-        val asset = resolve(ref, expectedPackage = app.packageName)?.asset ?: return emptyList()
+        val repositoryPath = app.packageName.startsWith("github-repo:")
+        val asset = resolve(ref, expectedPackage = if (repositoryPath) null else app.packageName)?.asset ?: return emptyList()
         return listOf(ModuleAsset(asset.name, asset.url, asset.size))
     }
 
@@ -197,6 +199,8 @@ internal class ReleaseSourceRepository(
             preferences.read(com.app.market.data.local.preferences.UpdatePreferenceKeys.IncludePrereleaseUpdates)
         }.getOrDefault(false)
         val cacheKey = ref.link + "#" + includePrereleases
+        val resolveLock = mutex.withLock { resolveLocks.getOrPut(cacheKey) { Mutex() } }
+        return resolveLock.withLock {
         val cached = mutex.withLock { cache[cacheKey] }
         if (!refresh && cached != null && now - cached.fetchedAt < 5 * 60_000 &&
             (expectedPackage == null || expectedPackage == cached.detail.app.packageName)) return cached
@@ -232,7 +236,8 @@ internal class ReleaseSourceRepository(
             return resolved
         }
         firstFailure?.let { throw MarketException("无法读取 Release APK 信息：${it.message}") }
-        return null
+        null
+        }
     }
 
     /** 仓库的全部发布（详情页「版本」列表）。 */
