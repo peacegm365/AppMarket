@@ -102,8 +102,17 @@ class AppDetailViewModel(
     private val _selectedAssetName = MutableStateFlow<String?>(null)
     val selectedAssetName: StateFlow<String?> = _selectedAssetName.asStateFlow()
 
-    /** 应用内查看 README 里的相对文档（README_EN.md 等）。 */
-    suspend fun loadDocText(url: String): String? = runCatching { sources.docText(url) }.getOrNull()
+    /** README 文档：先显示持久缓存，再从原地址刷新。 */
+    suspend fun cachedDocText(url: String): String? =
+        runCatchingCancellable { prefs.readPageCache("readme_doc_v1:$url") }.getOrNull()
+
+    suspend fun loadDocText(url: String): String? {
+        val text = runCatchingCancellable { sources.docText(url) }.getOrNull() ?: return null
+        val key = "readme_doc_v1:$url"
+        val cached = runCatchingCancellable { prefs.readPageCache(key) }.getOrNull()
+        if (text != cached) runCatchingCancellable { prefs.writePageCache(key, text) }
+        return text
+    }
 
     /** 重新加载当前详情（README 空白、发布列表为空时的兜底重试）。 */
     fun retryLoad() {
@@ -145,10 +154,21 @@ class AppDetailViewModel(
         if (_uiState.value.detail != null) return
         _uiState.update { it.copy(loading = true, errorMessage = "") }
         loadJob = viewModelScope.launch {
+            val cacheKey = "detail_v1:${source.token}:$appId:$packageName:${externalQuery.orEmpty()}"
+            val cached = runCatchingCancellable { prefs.readPageCache(cacheKey) }.getOrNull()
+                ?.let(PageCacheCodec::decodeDetail)
+            if (cached != null) {
+                val local = cached.withInstalledState()
+                _uiState.update { it.copy(loading = false, detail = local, actionKind = local.app.actionKind()) }
+            }
             try {
                 val detail = sources.appDetail(source, appId, packageName, externalQuery).withInstalledState()
                 _uiState.update {
-                    it.copy(loading = false, detail = detail, actionKind = detail.app.actionKind())
+                    it.copy(loading = false, errorMessage = "", detail = detail, actionKind = detail.app.actionKind())
+                }
+                val encoded = PageCacheCodec.encodeDetail(detail)
+                if (encoded != cached?.let(PageCacheCodec::encodeDetail)) {
+                    runCatchingCancellable { prefs.writePageCache(cacheKey, encoded) }
                 }
                 loadOptionalSections(source, detail)
                 loadModuleAssets(detail.app)
@@ -194,7 +214,7 @@ class AppDetailViewModel(
     private suspend fun AppDetail.withInstalledState(): AppDetail {
         val name = app.packageName
         val installedVersionCode = packages.installedVersionCodes(listOf(name))[name] ?: 0L
-        if (installedVersionCode <= 0L) return this
+        if (installedVersionCode <= 0L) return copy(app = app.copy(installedVersionCode = 0L, installedVersionName = ""))
         return copy(
             app = app.copy(
                 installedVersionCode = installedVersionCode,

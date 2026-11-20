@@ -26,6 +26,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
+import com.app.market.ui.theme.PopupTheme
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -115,6 +116,7 @@ fun AppSpinnerPreference(
     // 展开期间冻结选项快照：外部列表实时刷新（如测速延迟陆续写入）不会重建面板导致它自动关闭
     var expanded by remember { mutableStateOf(false) }
     val displayItems = remember(expanded) { items }
+    PopupTheme {
     GlassDropdownPreference(
         onSelectedIndexChange = onSelectedIndexChange,
         items = displayItems,
@@ -132,4 +134,5 @@ fun AppSpinnerPreference(
         visuals = GlassPopupDefaults.visuals(style = GlassDefaults.style(isDark)),
         onExpandedChange = { expanded = it },
     )
+    }
 }

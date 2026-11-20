@@ -92,6 +92,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.app.market.ui.theme.PopupTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
 // App-wide replacement for miuix Button/TextButton: same API surface, but labels render at
@@ -416,7 +417,7 @@ fun AppActionButton(
                 )
             }
         }
-        WindowDialog(
+        PopupTheme { WindowDialog(
             show = removeConfirmVisible,
             title = stringResource(Res.string.cancel_download_title),
             onDismissRequest = { removeConfirmVisible = false },
@@ -444,7 +445,7 @@ fun AppActionButton(
                     )
                 }
             }
-        }
+        } }
         return
     }
 

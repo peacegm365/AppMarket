@@ -1,6 +1,6 @@
 package com.app.market.viewmodel
 
-import com.app.market.domain.model.market.AppSource
+import com.app.market.domain.model.market.*
 import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.domain.model.today.TodayFeaturedItem
 import com.app.market.domain.model.today.TodayFeedPage
@@ -59,5 +59,23 @@ internal object PageCacheCodec {
                 awardName = item.s("award"), showTitleLabel = item.b("titleLabel", true), showCoverText = item.b("coverText", true))
         }
         TodayFeedPage(items, o.b("hasMore")) to o.l("nextPage").toInt()
+    }.getOrNull()
+    fun encodeDetail(d: AppDetail): String = buildJsonObject {
+        put("app", app(d.app)); put("brief", d.brief); put("intro", d.introduction); put("html", d.introductionHtml)
+        put("change", d.changeLog); put("category", d.category); put("age", d.ageClassification); put("count", d.downloadCount)
+        put("registration", d.registrationNum); put("time", d.updateTime); put("privacy", d.privacyUrl); put("homepage", d.homepageUrl); put("commentCount", d.commentCount)
+        put("screens", buildJsonArray { d.screenshots.forEach { add(buildJsonObject { put("url", it.url); put("orientation", it.orientation.name); put("expanded", it.expandedUrl) }) } })
+        put("videos", buildJsonArray { d.videos.forEach { add(buildJsonObject { put("url", it.url); put("cover", it.coverUrl); put("orientation", it.orientation.name); put("title", it.title) }) } })
+        put("collaborators", buildJsonArray { d.collaborators.forEach { add(buildJsonObject { put("login", it.login); put("name", it.name) }) } })
+        put("comments", buildJsonArray { d.comments.forEach { add(buildJsonObject { put("user", it.userName); put("content", it.content); put("score", it.score) }) } })
+        put("same", buildJsonArray { d.sameDeveloperApps.forEach { add(app(it)) } })
+        put("promotions", buildJsonArray { d.promotions.forEach { add(buildJsonObject { put("preview", it.previewImageUrl); put("expanded", it.expandedImageUrl); put("title", it.title); put("description", it.description); put("category", it.category); put("tag", it.activityTag); put("jump", it.jumpUrl) }) } })
+    }.toString()
+    fun decodeDetail(raw: String): AppDetail? = runCatching {
+        val o = json.parseToJsonElement(raw).jsonObject
+        fun items(k: String) = (o[k] as? JsonArray).orEmpty().map { it.jsonObject }
+        fun orientation(o: JsonObject) = ScreenshotOrientation.entries.firstOrNull { it.name == o.s("orientation") } ?: ScreenshotOrientation.PORTRAIT
+        AppDetail(app = app(o["app"]!!.jsonObject), brief = o.s("brief"), introduction = o.s("intro"), changeLog = o.s("change"), category = o.s("category"), ageClassification = o.s("age"), downloadCount = o.l("count"), registrationNum = o.s("registration"), updateTime = o.l("time"), privacyUrl = o.s("privacy"),
+          screenshots = items("screens").map { AppScreenshot(it.s("url"), orientation(it), it.s("expanded")) }, videos = items("videos").map { AppVideo(it.s("url"), it.s("cover"), orientation(it), it.s("title")) }, commentCount = o.l("commentCount"), comments = items("comments").map { AppComment(it.s("user"), it.s("content"), (it["score"] as? JsonPrimitive)?.doubleOrNull ?: 0.0) }, sameDeveloperApps = items("same").map(::app), promotions = items("promotions").map { AppPromotion(it.s("preview"), it.s("expanded"), it.s("title"), it.s("description"), it.s("category"), it.s("tag"), it.s("jump")) }, introductionHtml = o.s("html"), homepageUrl = o.s("homepage"), collaborators = items("collaborators").map { AppCollaborator(it.s("login"), it.s("name")) })
     }.getOrNull()
 }

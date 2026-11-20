@@ -58,6 +58,8 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.app.market.ui.theme.LocalAppBackgroundImage
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
@@ -105,6 +107,7 @@ import com.app.market.ui.screen.TodayTab
 import com.app.market.ui.screen.UpdatesTab
 import com.app.market.domain.model.market.AppCategory
 import com.app.market.ui.theme.LocalEnableFloatingBottomBar
+import com.app.market.ui.theme.LocalOpaqueSurface
 import com.app.market.ui.theme.LocalLiquidBottomBarStyle
 import com.app.market.ui.theme.LocalEnableNavigationBadge
 import com.app.market.ui.util.rememberIsWideScreen
@@ -473,9 +476,20 @@ fun MainPage(
         val blurBackdrop = rememberBlurBackdrop()
         val blurActive = blurBackdrop != null
         val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
-        val surfaceColor = MiuixTheme.colorScheme.surface
+        val surfaceColor = LocalOpaqueSurface.current
+        val backgroundImage = LocalAppBackgroundImage.current
         val glassBackdrop = rememberLayerBackdrop {
             drawRect(surfaceColor)
+            if (backgroundImage != null && size.width > 0f && size.height > 0f) {
+                val scale = maxOf(size.width / backgroundImage.width, size.height / backgroundImage.height)
+                val width = (backgroundImage.width * scale).roundToInt()
+                val height = (backgroundImage.height * scale).roundToInt()
+                drawImage(
+                    image = backgroundImage,
+                    dstOffset = IntOffset(((size.width - width) / 2f).roundToInt(), ((size.height - height) / 2f).roundToInt()),
+                    dstSize = IntSize(width, height),
+                )
+            }
             drawContent()
         }
         Scaffold(

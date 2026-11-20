@@ -465,6 +465,12 @@ private fun AboutContent(
                             onClick = { onOpenUrl("https://github.com/coil-kt/coil") },
                         )
                         LicenseRow(
+                            name = "Komi Store",
+                            intro = "GitHub 榜单与发现参考项目",
+                            license = "Apache-2.0",
+                            onClick = { onOpenUrl("https://github.com/komi-store/komi-store") },
+                        )
+                        LicenseRow(
                             name = "AB Download Manager",
                             intro = stringResource(Res.string.about_license_intro_abdm),
                             license = "Apache-2.0",

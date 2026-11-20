@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import kotlinx.coroutines.delay
+import com.app.market.ui.theme.PopupTheme
 import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
@@ -971,6 +972,7 @@ internal fun AppGlassDropdownMenu(
         }
     }
     if (mounted.value) {
+        PopupTheme {
         MiuixPopupUtils.PopupLayout(
             visible = mounted,
             enableWindowDim = false,
@@ -999,6 +1001,7 @@ internal fun AppGlassDropdownMenu(
                 }
             }
         }
+    }
     }
 }
 

@@ -211,6 +211,7 @@ import kotlinx.datetime.number
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import com.app.market.ui.theme.PopupTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -486,9 +487,24 @@ fun AppDetailScreen(
                 onBack = onBack,
                 alwaysShowActions = true,
                 actions = {
-                    // 右上角只保留翻译入口
                     if (current != null) {
                         translationButton()
+                    }
+                    if (current != null && current.app.source in AppSource.RepositorySources) {
+                        val target = current.app.openLink.ifBlank { current.homepageUrl }
+                        if (target.isNotBlank()) {
+                            val openFailedText = stringResource(Res.string.open_link_failed)
+                            IconButton(onClick = {
+                                runCatching { uriHandler.openUri(target) }
+                                    .onFailure { uiPlatform.showToast(openFailedText) }
+                            }) {
+                                Icon(
+                                    imageVector = MiuixIcons.Link,
+                                    contentDescription = "打开来源链接",
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
                     }
                 },
                 expandedContent = {
@@ -733,15 +749,18 @@ private fun AppDetailContent(
     val uriHandler = LocalUriHandler.current
     // LSPosed 模块详情：自述文件 / 版本 / 信息 三个页签（下标由上层持有，翻译按钮要用）
     var readmeDocUrl by rememberSaveable(current.app.appId) { mutableStateOf<String?>(null) }
-    val onOpenReadmeLink: (String) -> Unit = remember(current.app.openLink) {
-        { link ->
-            // 仓库内的 .md 一律转成 raw 地址，在当前页内部渲染，不跳浏览器
-            val internal = resolveReadmeInternalUrl(current.app.openLink, current.introductionHtml, link)
-            if (internal != null) {
-                readmeDocUrl = internal
-            } else {
-                runCatching { uriHandler.openUri(link) }
-            }
+    var readmeHistory by rememberSaveable(current.app.appId) { mutableStateOf<List<String>>(emptyList()) }
+    val onReadmeBack: () -> Unit = {
+        readmeDocUrl = readmeHistory.lastOrNull()
+        if (readmeHistory.isNotEmpty()) readmeHistory = readmeHistory.dropLast(1)
+    }
+    val onOpenReadmeLink: (String) -> Unit = { link ->
+        val internal = resolveReadmeInternalUrl(current.app.openLink, current.introductionHtml, link)
+        if (internal != null) {
+            if (readmeDocUrl != null) readmeHistory = readmeHistory + readmeDocUrl!!
+            readmeDocUrl = internal
+        } else {
+            runCatching { uriHandler.openUri(link) }
         }
     }
     // README 里的 .md 链接：不弹窗，直接在当前页把正文换掉，返回键退回
@@ -749,7 +768,7 @@ private fun AppDetailContent(
     NavigationBackHandler(
         state = readmeBackState,
         isBackEnabled = readmeDocUrl != null,
-        onBackCompleted = { readmeDocUrl = null },
+        onBackCompleted = { onReadmeBack() },
     )
 
     var showCommentsSheet by rememberSaveable(current.app.appId) { mutableStateOf(false) }
@@ -843,7 +862,7 @@ private fun AppDetailContent(
                 LsposedReadmeDoc(
                     url = openDocUrl,
                     viewModel = viewModel,
-                    onBack = { readmeDocUrl = null },
+                    onBack = onReadmeBack,
                     onOpenLink = onOpenReadmeLink,
                 )
             }
@@ -1656,7 +1675,7 @@ private fun PickVersionDialog(
     val targetVersionName = targetVersion?.let { code ->
         versions.firstOrNull { it.versionCode == code }?.versionName ?: code.toString()
     }
-    WindowDialog(
+    PopupTheme { WindowDialog(
         show = show,
         title = stringResource(Res.string.manual_pick_version),
         onDismissRequest = onDismiss,
@@ -1763,7 +1782,7 @@ private fun PickVersionDialog(
                 )
             }
         }
-    }
+    } }
 }
 
 @Composable
@@ -2249,12 +2268,38 @@ private fun escapeHtmlText(text: String): String = text
 /** 极简 markdown → HTML：只覆盖 README 常见语法，输出交给 ModuleReadmeText 渲染。 */
 internal fun markdownToHtml(markdown: String): String {
     val out = StringBuilder()
+    val definitions = Regex("(?m)^\\s*\\[([^]\\n]+)]\\s*:\\s*<?([^\\s>]+)>?[^\\n]*$")
+    val refs = definitions.findAll(markdown).associate { it.groupValues[1].trim().lowercase() to it.groupValues[2] }
+    var source = definitions.replace(markdown, "")
+    source = Regex("!\\[([^]\\n]*)]\\[([^]\\n]*)]\\[([^]\\n]*)]").replace(source) { m ->
+        val image = refs[m.groupValues[2].ifBlank { m.groupValues[1] }.lowercase()]
+        val target = refs[m.groupValues[3].ifBlank { m.groupValues[1] }.lowercase()]
+        if (image != null && target != null) "<a href=\"$target\"><img src=\"$image\" alt=\"${m.groupValues[1]}\"></a>" else m.value
+    }
+    source = Regex("(?<!!)\\[([^]\\n]+)]\\[([^]\\n]*)]").replace(source) { m ->
+        val target = refs[m.groupValues[2].ifBlank { m.groupValues[1] }.lowercase()]
+        if (target != null) "[${m.groupValues[1]}]($target)" else m.value
+    }
     var inCode = false
     var inList = false
-    val lines = markdown.replace("\r\n", "\n").lines()
-    for (raw in lines) {
+    var inTable = false
+    val lines = source.replace("\r\n", "\n").lines()
+    for ((lineIndex, raw) in lines.withIndex()) {
         val line = raw.trimEnd()
         val trimmed = line.trim()
+        val separator = Regex("^\\|?\\s*:?-{3,}:?\\s*(\\|\\s*:?-{3,}:?\\s*)+\\|?$")
+        val isTableRow = trimmed.startsWith("|") && trimmed.endsWith("|")
+        if (!inCode && isTableRow && (inTable || (lineIndex + 1 < lines.size && separator.matches(lines[lineIndex + 1].trim())))) {
+            if (separator.matches(trimmed)) continue
+            if (!inTable) { if (inList) { out.append("</ul>"); inList = false }; out.append("<table>"); inTable = true }
+            out.append("<tr>")
+            trimmed.removePrefix("|").removeSuffix("|").split('|').forEach { cell ->
+                out.append("<td>").append(inlineMarkdown(cell.trim())).append("</td>")
+            }
+            out.append("</tr>")
+            continue
+        }
+        if (inTable) { out.append("</table>"); inTable = false }
         if (trimmed.startsWith("```")) {
             out.append(if (inCode) "</pre>" else "<pre>")
             inCode = !inCode
@@ -2308,6 +2353,7 @@ internal fun markdownToHtml(markdown: String): String {
             }
         }
     }
+    if (inTable) out.append("</table>")
     if (inList) out.append("</ul>")
     if (inCode) out.append("</pre>")
     return out.toString()
@@ -2519,7 +2565,7 @@ private fun LsposedModuleVersions(
     val app = current.app
     val assets by viewModel.moduleAssets.collectAsStateWithLifecycle()
     val selectedAsset by viewModel.selectedAssetName.collectAsStateWithLifecycle()
-    val assetName = selectedAsset ?: assets.firstOrNull()?.name ?: (app.packageName + ".apk")
+    val assetName = selectedAsset ?: assets.firstOrNull()?.name ?: if (app.source == AppSource.GITHUB || app.source == AppSource.GITLAB) "--" else (app.packageName + ".apk")
     val assetSize = assets.firstOrNull { it.name == assetName }?.size ?: app.apkSize
     Card(
         modifier = Modifier
@@ -2862,8 +2908,9 @@ private fun LsposedReadmeDoc(
     var text by remember(url) { mutableStateOf<String?>(null) }
     var failed by remember(url) { mutableStateOf(false) }
     LaunchedEffect(url) {
+        text = viewModel.cachedDocText(url)
         val loaded = viewModel.loadDocText(url)
-        if (loaded == null) failed = true else text = loaded
+        if (loaded == null) failed = true else if (loaded != text) text = loaded
     }
     Column(
         modifier = Modifier

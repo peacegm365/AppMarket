@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import kotlinx.coroutines.delay
+import com.app.market.ui.theme.PopupTheme
 import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils
@@ -74,6 +75,7 @@ private fun GlassWindowListPopup(
         }
     }
     if (mounted.value) {
+        PopupTheme {
         MiuixPopupUtils.PopupLayout(
             visible = mounted,
             enableWindowDim = false,
@@ -94,6 +96,7 @@ private fun GlassWindowListPopup(
                 }
             }
         }
+    }
     }
 }
 

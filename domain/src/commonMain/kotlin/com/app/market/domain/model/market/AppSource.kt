@@ -290,7 +290,7 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
 
 
     /** 提供原生分区内容的来源，仅这些值在分区来源设置中有意义。 */
-    val CategorySources: List<AppSource> = listOf(XIAOMI, TAPTAP, HUAWEI, OPPO, GOOGLE)
+    val CategorySources: List<AppSource> = listOf(XIAOMI, TAPTAP, HUAWEI, OPPO, GOOGLE, GITHUB)
     /** 统一按更新来源默认顺序排列；更新来源中没有的条目保持原有相对顺序并排在后面。 */
     fun orderLikeUpdateSources(sources: List<AppSource>): List<AppSource> =
         sources.sortedBy { source -> UpdateSourceOptions.indexOf(source).let { if (it < 0) Int.MAX_VALUE else it } }

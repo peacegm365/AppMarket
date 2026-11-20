@@ -33,6 +33,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.app.market.ui.theme.PopupTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
 /**
@@ -53,7 +54,7 @@ fun GitHubLoginDialog(
     if (!show) return
 
     val state by repository.state.collectAsStateWithLifecycle()
-    WindowDialog(
+    PopupTheme { WindowDialog(
         show = show,
         title = stringResource(Res.string.github_login),
         summary = stringResource(Res.string.github_token_hint),
@@ -144,5 +145,5 @@ fun GitHubLoginDialog(
                     )
 }
             }
-        }
+        } }
     }

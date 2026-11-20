@@ -1,6 +1,7 @@
 package com.app.market.data.store
 
 import com.app.market.data.local.PreferencesDataSource
+import com.app.market.data.local.StringPreferenceKey
 import com.app.market.data.local.preferences.TranslationPreferenceKeys
 import com.app.market.domain.model.translation.TranslationProvider
 import com.app.market.domain.repository.TranslationRepository
@@ -125,15 +126,25 @@ internal class TranslationRepositoryImpl(
     }
 
     /** 设置页「测试连接」：用当前引擎翻一句话，成功返回可展示的说明。 */
-    override suspend fun testConnection(): String {
-        val sample = translate("Hello, world!")
-        return sample
+    override suspend fun testConnection(): String = when (_provider.value) {
+        TranslationProvider.GOOGLE -> google("Hello, world!")
+        TranslationProvider.MICROSOFT -> microsoft("Hello, world!")
+        TranslationProvider.AI -> ai("Hello, world!")
     }
 
     override suspend fun translate(text: String): String {
         val content = text.trim()
         if (content.isEmpty()) return ""
         val engine = _provider.value
+        val identity = listOf(engine.name, if (engine == TranslationProvider.AI) _aiBaseUrl.value else "", if (engine == TranslationProvider.AI) _aiModel.value else "", if (engine == TranslationProvider.AI) _aiPrompt.value else "", content).joinToString("\u0000")
+        val cacheKey = StringPreferenceKey("translation_cache", "v1_${identity.hashCode().toUInt()}")
+        val cached = runCatching { preferences.read(cacheKey) }.getOrNull()?.let {
+            runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull()
+        }
+        if (cached?.get("input")?.jsonPrimitive?.contentOrNull == identity) {
+            cached["output"]?.jsonPrimitive?.contentOrNull?.let { return it }
+        }
+        var complete = true
         // 按段落逐段翻译：整篇丢给接口时，长文本经常只回来一部分译文（后面的段落原样返回）
         val parts = mutableListOf<String>()
         for (chunkText in chunk(content, MAX_CHUNK_CHARS)) {
@@ -145,11 +156,16 @@ internal class TranslationRepositoryImpl(
                 }
             }.getOrElse { error ->
                 // 第一段就失败：把原因抛给界面；后续段失败则保留原文继续
-                if (parts.isEmpty()) throw error else chunkText
+                if (parts.isEmpty()) throw error else { complete = false; chunkText }
             }
             if (translated.isNotBlank()) parts += translated
         }
-        return parts.joinToString("\n\n").trim()
+        val result = parts.joinToString("\n\n").trim()
+        if (complete && result.isNotBlank()) {
+            val entry = buildJsonObject { put("input", identity); put("output", result) }.toString()
+            runCatching { preferences.put(cacheKey, entry) }
+        }
+        return result
     }
 
     private suspend fun google(text: String): String {

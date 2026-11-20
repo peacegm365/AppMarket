@@ -123,7 +123,8 @@ class CategoryViewModel(
     /** 该分区当前生效的来源。 */
     private fun activeSource(category: AppCategory): AppSource =
         activeSources[category] ?: prefs.appCategorySource.value
-    private var generation = 0L
+    private val generations = mutableMapOf<AppCategory, Long>()
+    private fun generation(category: AppCategory) = generations[category] ?: 0L
     private var activeGoogleEngine = prefs.googlePlayEngine.value
     private val pendingDownloads = mutableSetOf<String>()
 
@@ -182,7 +183,7 @@ class CategoryViewModel(
 
     /** 某个分区的来源变了：只清掉该分区的任务、分页与缓存，另一分区保持不动。 */
     private fun invalidate(valueOf: AppCategory) {
-        generation++
+        generations[valueOf] = generation(valueOf) + 1
         val keys = sections.value.keys.filter { it.category == valueOf }
         keys.forEach { key ->
             if (nextPage[key] == null) refreshedCacheKeys.remove(cacheKey(key))
@@ -231,12 +232,12 @@ class CategoryViewModel(
     private fun loadOptions(category: AppCategory) {
         if (optionJobs[category]?.isActive == true) return
         val source = activeSource(category)
-        val gen = generation
+        val gen = generation(category)
         val failedKey = keyOf(category)
         update(failedKey) { it.copy(errorMessage = "") }
         optionJobs[category] = viewModelScope.launch {
             val result = runCatchingCancellable { sources.categoryOptions(source, category) }
-            if (gen != generation) return@launch
+            if (gen != generation(category)) return@launch
             val list = result.getOrNull()
             if (list == null) {
                 update(failedKey) { it.copy(errorMessage = result.exceptionOrNull()?.message ?: "Load failed") }
@@ -276,15 +277,21 @@ class CategoryViewModel(
         else load(keyOf(category), replace = true, restoreCache = false, fromPull = true)
     }
 
+    suspend fun loadMoreAfterCurrent(category: AppCategory) {
+        val key = keyOf(category)
+        jobs[key]?.join()
+        if (key == keyOf(category)) loadMore(category)
+    }
+
     fun loadMore(category: AppCategory) {
         val key = keyOf(category)
         val state = sections.value[key] ?: return
-        if (state.loading || state.loadingMore || !state.hasMore || state.items.isEmpty()) return
+        if (state.loading || state.loadingMore || !state.hasMore || (state.items.isEmpty() && activeSource(category) != AppSource.GITHUB)) return
         load(key, replace = false)
     }
 
     private fun cacheKey(key: CategoryKey): String = listOf(
-        "category", key.source?.token.orEmpty(), key.category.name, key.subCategory?.name.orEmpty(),
+        if (key.source == AppSource.GITHUB) "komi_category_v3" else "category", key.source?.token.orEmpty(), key.category.name, key.subCategory?.name.orEmpty(),
         key.ranking?.name.orEmpty(), key.gameSubCategory?.name.orEmpty(),
         key.option?.substringBefore(":S:").orEmpty(), key.chart.name,
         if (key.source == AppSource.GOOGLE) prefs.googlePlayEngine.value else "",
@@ -294,23 +301,19 @@ class CategoryViewModel(
         if (jobs[key]?.isActive == true) return
         val storedKey = cacheKey(key)
         val source = activeSource(key.category)
-        val gen = generation
+        val gen = generation(key.category)
         val page = if (replace) 0 else nextPage[key] ?: 0
         update(key) { it.copy(loading = replace, refreshingByPull = fromPull, loadingMore = !replace, errorMessage = "") }
         jobs[key] = viewModelScope.launch {
             if (restoreCache && replace && sections.value[key]?.items.isNullOrEmpty()) {
                 val cached = runCatchingCancellable { prefs.readPageCache(storedKey) }.getOrNull()
                     ?.let(PageCacheCodec::decodeCategory)
-                if (gen != generation) return@launch
+                if (gen != generation(key.category)) return@launch
                 if (cached != null) {
                     val restored = resolveItems(cached.first)
-                    if (gen != generation) return@launch
+                    if (gen != generation(key.category)) return@launch
                     nextPage[key] = cached.third
                     update(key) { it.copy(items = restored, loading = true, hasMore = cached.second) }
-                    if (!refreshedCacheKeys.add(storedKey)) {
-                        update(key) { it.copy(loading = false) }
-                        return@launch
-                    }
                 }
             }
             if (replace) refreshedCacheKeys.add(storedKey)
@@ -321,12 +324,13 @@ class CategoryViewModel(
                     subCategory = key.subCategory ?: AppSubCategory.TOOLS,
                     ranking = key.ranking ?: GameRanking.HOT,
                     gameSubCategory = key.gameSubCategory ?: GameSubCategory.ALL,
-                    optionId = key.option,
+                    optionId = if (source == AppSource.GITHUB) (key.option ?:
+                        if (key.category == AppCategory.APPS) "trending" else "all") else key.option,
                     page = page,
                     chart = key.chart,
                 )
             }
-            if (gen != generation) return@launch
+            if (gen != generation(key.category)) return@launch
             val fetched = result.getOrNull()
             if (fetched == null) {
                 update(key) {
@@ -343,14 +347,14 @@ class CategoryViewModel(
             val existing = if (replace) emptyList() else sections.value[key]?.items.orEmpty()
             val known = existing.mapTo(HashSet()) { it.app.packageName }
             val incoming = resolveItems(fetched.items.filter { known.add(it.packageName) })
-            if (gen != generation) return@launch
+            if (gen != generation(key.category)) return@launch
             update(key) {
                 it.copy(
                     items = existing + incoming,
                     loading = false,
                     refreshingByPull = false,
                     loadingMore = false,
-                    hasMore = fetched.hasMore && fetched.items.isNotEmpty(),
+                    hasMore = fetched.hasMore && (fetched.items.isNotEmpty() || source == AppSource.GITHUB),
                     epoch = if (replace) it.epoch + 1 else it.epoch,
                 )
             }

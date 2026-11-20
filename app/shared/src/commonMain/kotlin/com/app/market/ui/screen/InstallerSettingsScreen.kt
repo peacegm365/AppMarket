@@ -77,6 +77,7 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.app.market.ui.theme.PopupTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -325,7 +326,7 @@ fun InstallerSettingsScreen(
         }
     }
 
-    WindowDialog(
+    PopupTheme { WindowDialog(
         show = state.showInstallerPicker,
         title = stringResource(Res.string.installer_pick),
         onDismissRequest = viewModel::dismissThirdPartyInstallerPicker,
@@ -366,7 +367,7 @@ fun InstallerSettingsScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
             )
         }
-    }
+    } }
 }
 
 @Composable

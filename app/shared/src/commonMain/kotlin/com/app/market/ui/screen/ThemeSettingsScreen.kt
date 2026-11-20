@@ -426,6 +426,8 @@ private fun ThemeSettingsContent(
                             onHomePageChange(homePageOptions[index])
                         },
                     )
+                    // 自定义启动图/背景图：未完成，懒得写了，暂时隐藏入口。
+                    // com.app.market.platform.StartupImageSettings()
                 }
             }
             item(key = "section-appearance") {

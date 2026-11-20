@@ -67,6 +67,7 @@ import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.app.market.ui.theme.PopupTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
 /** 成功绿 / 失败红（与项目状态色语义一致）。 */
@@ -160,7 +161,7 @@ fun InstallHistoryScreen(
         }
     }
 
-    WindowDialog(
+    PopupTheme { WindowDialog(
         show = showClearDialog,
         title = "清空安装历史",
         summary = "所有安装记录都会被删除，不可恢复。",
@@ -183,7 +184,7 @@ fun InstallHistoryScreen(
                 },
             )
         }
-    }
+    } }
 
     detailEntry?.let { entry ->
         val actionLabel = if (entry.action == InstallHistoryAction.INSTALL) "安装" else "下载"

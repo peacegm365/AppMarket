@@ -130,6 +130,7 @@ internal class MarketSourceRepositoryImpl(
         page: Int,
         chart: com.app.market.domain.model.market.ChartKind,
     ): SearchPage = (when {
+        source == AppSource.GITHUB -> releaseSource.githubRanking(optionId ?: "trending", page)
         // Google Play：AppMarket 引擎只有一份 Top 免费榜；AuroraStore 引擎有四种榜单 × 应用/游戏
         source == AppSource.GOOGLE && updatePrefs.googlePlayEngine.value != "aurorastore" -> google.webpageCategoryApps(optionId ?: error("Google Play 分类尚未加载"), page)
         source == AppSource.GOOGLE -> google.rankedApps(page, chart, category)
@@ -205,10 +206,10 @@ internal class MarketSourceRepositoryImpl(
     }
 
     override suspend fun moduleAssets(source: AppSource, app: MarketAppInfo): List<ModuleAsset> =
-        if (source == AppSource.LSPOSED) {
-            runCatching { lsposed.assets(app.packageName) }.getOrDefault(emptyList())
-        } else {
-            emptyList()
+        when (source) {
+            AppSource.LSPOSED -> runCatching { lsposed.assets(app.packageName) }.getOrDefault(emptyList())
+            AppSource.GITHUB, AppSource.GITLAB -> releaseSource.currentAsset(source, app)
+            else -> emptyList()
         }
 
     override suspend fun downloadMeta(
@@ -340,8 +341,7 @@ internal class MarketSourceRepositoryImpl(
             // 好游快爆提供推荐流（KuaibaoApi.recommendations）；其余来源走小米今日
             AppSource.KUAIBAO -> kuaibao.recommendations(page)
             AppSource.APPCHINA, AppSource.TENCENT, AppSource.BOX7723, AppSource.FDROID,
-            AppSource.APKPURE, AppSource.APTOIDE,
-            AppSource.GOOGLE,
+            AppSource.APKPURE, AppSource.APTOIDE, AppSource.GOOGLE,
             AppSource.GITHUB, AppSource.LSPOSED, AppSource.GITLAB -> today.goldMiFeed(page, pageSize)
         }
 
@@ -357,8 +357,7 @@ internal class MarketSourceRepositoryImpl(
             // 好游快爆没有图文体系，rId 是站内应用 id，直接用应用详情拼内容
             AppSource.KUAIBAO -> kuaibao.article(rId)
             AppSource.APPCHINA, AppSource.TENCENT, AppSource.BOX7723, AppSource.FDROID,
-            AppSource.APKPURE, AppSource.APTOIDE,
-            AppSource.GOOGLE,
+            AppSource.APKPURE, AppSource.APTOIDE, AppSource.GOOGLE,
             AppSource.GITHUB, AppSource.LSPOSED, AppSource.GITLAB -> today.todayArticle(rId)
         }
 
