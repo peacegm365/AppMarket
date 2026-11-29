@@ -1,7 +1,20 @@
 package com.app.market.platform
 
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
+
 class DesktopUiPlatform : UiPlatform {
     override val packageInstallationSupported: Boolean = false
+
+    override fun shareText(text: String): ShareResult = runCatching {
+        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+        ShareResult.Copied
+    }.getOrDefault(ShareResult.Failed)
+
+    override fun copyText(text: String): Boolean = runCatching {
+        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+        true
+    }.getOrDefault(false)
 
     override fun showToast(message: String) {
         println("[toast] $message")

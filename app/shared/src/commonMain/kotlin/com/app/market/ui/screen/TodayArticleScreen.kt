@@ -51,6 +51,9 @@ import com.app.market.ui.component.AppAsyncImage
 import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.AppIcon
 import com.app.market.ui.component.CollapsibleMarketScaffold
+import com.app.market.ui.component.backgroundCardMaterial
+import com.app.market.ui.component.backgroundAwareContainerColor
+import com.app.market.ui.theme.LocalAppBackgroundImage
 import com.app.market.ui.component.LoadingBox
 import com.app.market.ui.component.RelatedAppsList
 import com.app.market.ui.util.allowColorSampling
@@ -96,7 +99,7 @@ fun TodayArticleScreen(
     val summary = feedItem?.summary.orEmpty()
     val awardName = feedItem?.awardName.orEmpty()
         .ifBlank { article?.awardName.orEmpty() }
-        .ifBlank { stringResource(Res.string.golden_award) }
+        .ifBlank { "今日推荐" }
     val appName = feedItem?.app?.displayName
         ?: feedItem?.apps?.singleOrNull()?.displayName
         ?: article?.app?.displayName
@@ -200,7 +203,7 @@ fun TodayArticleScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MiuixTheme.colorScheme.surface)
+                .background(if (LocalAppBackgroundImage.current != null) backgroundAwareContainerColor() else MiuixTheme.colorScheme.surface)
                 .then(backdropModifier),
         ) {
             when {
@@ -218,13 +221,21 @@ fun TodayArticleScreen(
                     val bodyBlocks = remember(article.blocks, article.apps) {
                         orderedArticleBlocks(article).withoutBoundaryImages()
                     }
-                    ArticleContent(
-                        bodyBlocks = bodyBlocks,
-                        safePadding = safePadding,
-                        lazyListState = lazyListState,
-                        scrollBehavior = scrollBehavior,
-                        onOpenApp = onOpenApp,
-                    )
+                    // 正文为空（应用型推荐没有图文）时给明确提示，别留一片空白
+                    if (bodyBlocks.isEmpty()) {
+                        ArticleErrorState(
+                            message = "该推荐暂无图文内容",
+                            safePadding = safePadding,
+                        )
+                    } else {
+                        ArticleContent(
+                            bodyBlocks = bodyBlocks,
+                            safePadding = safePadding,
+                            lazyListState = lazyListState,
+                            scrollBehavior = scrollBehavior,
+                            onOpenApp = onOpenApp,
+                        )
+                    }
                 }
             }
         }
@@ -261,10 +272,9 @@ private fun ArticleErrorState(message: String, safePadding: PaddingValues) {
                 bottom = safePadding.calculateBottomPadding(),
             ),
     ) {
-        Text(
-            text = message,
+        com.app.market.ui.component.ErrorDetails(
+            raw = message,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            style = MiuixTheme.textStyles.main,
             modifier = Modifier.align(Alignment.Center).padding(24.dp),
         )
     }
@@ -279,12 +289,14 @@ private fun ArticleContent(
     onOpenApp: (MarketAppInfo) -> Unit,
 ) {
     val layoutDirection = LocalLayoutDirection.current
+    val hasBackground = LocalAppBackgroundImage.current != null
+    val containerColor = if (hasBackground) backgroundAwareContainerColor() else MiuixTheme.colorScheme.background
 
     LazyColumn(
         state = lazyListState,
         modifier = Modifier
             .fillMaxSize()
-            .background(MiuixTheme.colorScheme.background)
+            .then(if (hasBackground) Modifier.backgroundCardMaterial(0.dp) else Modifier.background(containerColor))
             .scrollEndHaptic()
             .overScrollVertical()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -571,12 +583,12 @@ private fun SingleArticleAppBar(
         ) {
             AppIcon(
                 url = app.icon,
-                contentDescription = appDisplayName(app.displayName, app.source),
+                contentDescription = appDisplayName(app),
                 size = 48.dp,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = appDisplayName(app.displayName, app.source),
+                    text = appDisplayName(app),
                     color = MiuixTheme.colorScheme.onPrimary,
                     style = MiuixTheme.textStyles.headline1.copy(lineHeight = 22.sp),
                     fontWeight = FontWeight.Medium,
@@ -754,6 +766,11 @@ private fun orderedArticleBlocks(article: TodayArticle): List<ArticleBlock> {
         }
     }
     flushApps()
+    // 应用型推荐（没有正文）时，应用卡片不能被当成「头图里已展示的那个」裁掉，
+    // 否则整页只剩「暂无图文内容」。
+    if (result.isEmpty() && article.apps.isNotEmpty()) {
+        result += ArticleBlock.Apps(article.apps)
+    }
     return result
 }
 

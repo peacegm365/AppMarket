@@ -2,7 +2,6 @@ package com.app.market
 
 import android.content.Intent
 import android.graphics.Color
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,8 +14,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.app.market.domain.model.market.AppSource
+import com.app.market.domain.model.market.MarketLink
+import com.app.market.domain.model.market.MarketLinkParser
+import com.app.market.domain.model.theme.ThemeColorMode
 import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.domain.repository.UpdatePreferencesRepository
 import com.app.market.platform.AndroidPermissionCoordinator
@@ -29,7 +31,9 @@ class MainActivity : ComponentActivity(), KoinComponent {
     private val externalDetailRequest = MutableStateFlow<ExternalDetailRequest?>(null)
     private val externalSearchKeyword = MutableStateFlow<String?>(null)
     private val externalDownloadsRequest = MutableStateFlow(false)
+    private val externalManualQuery = MutableStateFlow<String?>(null)
     private val permissions: AndroidPermissionCoordinator by inject()
+    private val saveLocations: com.app.market.platform.AndroidSaveLocationCoordinator by inject()
     private val updatePreferences: UpdatePreferencesRepository by inject()
     private val themePreferences: ThemePreferencesRepository by inject()
     private var contentReady = false
@@ -42,7 +46,10 @@ class MainActivity : ComponentActivity(), KoinComponent {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
             permissions.dispatchNotificationsResult()
         }
-
+    private val saveLocationLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            saveLocations.dispatchResult(result.data?.dataString)
+        }
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -50,8 +57,14 @@ class MainActivity : ComponentActivity(), KoinComponent {
         consumeExternalIntent(intent)
         permissions.registerInstalledApps(installedAppsPermissionLauncher)
         permissions.registerNotifications(postNotificationsPermissionLauncher)
+        saveLocations.register(saveLocationLauncher)
         setContent {
-            val darkMode = isSystemInDarkTheme()
+            val colorMode by themePreferences.colorMode.collectAsState()
+            val darkMode = when (colorMode) {
+                ThemeColorMode.LIGHT -> false
+                ThemeColorMode.DARK -> true
+                ThemeColorMode.SYSTEM -> isSystemInDarkTheme()
+            }
             DisposableEffect(darkMode) {
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkMode },
@@ -66,14 +79,16 @@ class MainActivity : ComponentActivity(), KoinComponent {
             val detailRequest by externalDetailRequest.collectAsState()
             val searchKeyword by externalSearchKeyword.collectAsState()
             val downloadsRequest by externalDownloadsRequest.collectAsState()
+            val manualQuery by externalManualQuery.collectAsState()
             val preferencesReady by updatePreferences.initialized.collectAsState()
             val themePreferencesReady by themePreferences.initialized.collectAsState()
-            if (preferencesReady && themePreferencesReady) {
+            val appReady = preferencesReady && themePreferencesReady
+            if (appReady) {
                 App(
-                    externalDetailPackageName = detailRequest?.packageName,
+                    externalDetailLink = detailRequest?.link,
                     externalDetailQuery = detailRequest?.encodedQuery,
                     onExternalDetailConsumed = { consumed ->
-                        if (externalDetailRequest.value?.packageName == consumed) {
+                        if (externalDetailRequest.value?.link == consumed) {
                             externalDetailRequest.value = null
                         }
                     },
@@ -85,9 +100,16 @@ class MainActivity : ComponentActivity(), KoinComponent {
                     },
                     externalOpenDownloads = downloadsRequest,
                     onExternalDownloadsConsumed = { externalDownloadsRequest.value = false },
+                    externalManualQuery = manualQuery,
+                    onExternalManualConsumed = { consumed ->
+                        if (externalManualQuery.value == consumed) {
+                            externalManualQuery.value = null
+                        }
+                    },
                 )
-                SideEffect { contentReady = true }
             }
+            if (appReady) SideEffect { contentReady = true }
+
         }
     }
 
@@ -105,6 +127,11 @@ class MainActivity : ComponentActivity(), KoinComponent {
         val keyword = intent.searchKeyword()
         if (keyword != null) {
             externalSearchKeyword.value = keyword
+            return
+        }
+        val manualQuery = intent.manualQueryRequest()
+        if (manualQuery != null) {
+            externalManualQuery.value = manualQuery
             return
         }
         externalDetailRequest.value = intent.detailRequest()
@@ -144,48 +171,34 @@ class MainActivity : ComponentActivity(), KoinComponent {
         super.onDestroy()
     }
 
+    // 系统分享文本（ACTION_SEND text/*）：抠出包名后落到「手动检查更新」页预填
+    private fun Intent?.manualQueryRequest(): String? {
+        if (this?.action != Intent.ACTION_SEND) return null
+        if (type?.startsWith("text/") != true) return null
+        val text = getStringExtra(Intent.EXTRA_TEXT)?.take(2000) ?: return null
+        MarketLinkParser.parseText(text)?.packageName?.takeIf(String::isNotBlank)?.let { return it }
+        return text.trim().takeIf(::isPkgLikeText)
+    }
+
+    private fun isPkgLikeText(value: String): Boolean =
+        value.length in 3..255 && value.any { it == '.' } &&
+            value.all { it.isLetterOrDigit() || it == '_' || it == '.' }
+
     private fun Intent?.detailRequest(): ExternalDetailRequest? {
         if (this?.action != Intent.ACTION_VIEW) return null
         val uri = data
-        val uriPackageName = uri?.detailPackageName()
-        val packageName = uriPackageName ?: stringExtraPackageName() ?: return null
-        val encodedQuery = uriPackageName
-            ?.let { uri.encodedQuery }
-            ?.takeIf(String::isNotBlank)
-            ?: "id=${Uri.encode(packageName)}"
-        return ExternalDetailRequest(packageName, encodedQuery)
+        val link = uri?.toString()?.let(MarketLinkParser::parse)
+            ?: stringExtraPackageName()?.let { MarketLink(it, source = null) }
+            ?: return null
+        // 小米详情沿用原链接的查询参数（含 ref 等来源统计），其余来源只按包名 / 站内 id 加载
+        val encodedQuery = uri?.encodedQuery
+            ?.takeIf { it.isNotBlank() && (link.source == null || link.source == AppSource.XIAOMI) }
+        return ExternalDetailRequest(link, encodedQuery)
     }
 
     private fun Intent.stringExtraPackageName(): String? =
         listOf("id", "packageName", "pName", "pkg", "package", "android.intent.extra.PACKAGE_NAME")
             .firstNotNullOfOrNull { key -> getStringExtra(key)?.asPackageName() }
-
-    private fun Uri.detailPackageName(): String? {
-        val scheme = scheme.orEmpty().lowercase()
-        val host = host.orEmpty().lowercase()
-        val path = path.orEmpty()
-        val supportsMarketLink = scheme in setOf("market", "mimarket") &&
-                host in setOf("details", "detail", "launchordetail", "app.xiaomi.com")
-        val supportsWebLink = scheme in setOf("http", "https") &&
-                host in setOf("m.app.mi.com", "app.mi.com", "app.xiaomi.com", "market.android.com", "play.google.com")
-        if (!supportsMarketLink && !supportsWebLink) return null
-
-        listOf("id", "packageName", "pName", "pkg", "package").forEach { key ->
-            getQueryParameter(key)?.asPackageName()?.let { return it }
-        }
-        if (host == "app.xiaomi.com" && path.isNotBlank()) {
-            path.trim('/').split('/').firstOrNull()?.asPackageName()?.let { return it }
-        }
-        return encodedSchemeSpecificPart
-            ?.substringAfter("?", missingDelimiterValue = "")
-            ?.takeIf { it.isNotBlank() }
-            ?.let { "market://details?$it".toUri() }
-            ?.let { parsed ->
-                listOf("id", "packageName", "pName", "pkg", "package").firstNotNullOfOrNull {
-                    parsed.getQueryParameter(it)?.asPackageName()
-                }
-            }
-    }
 
     private fun String.asPackageName(): String? =
         trim().takeIf { value ->
@@ -196,6 +209,6 @@ class MainActivity : ComponentActivity(), KoinComponent {
 }
 
 private data class ExternalDetailRequest(
-    val packageName: String,
-    val encodedQuery: String,
+    val link: MarketLink,
+    val encodedQuery: String?,
 )

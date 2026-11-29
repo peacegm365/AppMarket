@@ -1,9 +1,12 @@
 package com.app.market.ui.component
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.app.market.ui.component.blur.BackgroundGlassProvider
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -31,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -123,6 +127,7 @@ fun CollapsibleContentTopAppBar(
     color: Color = MiuixTheme.colorScheme.surface,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
+    alwaysShowActions: Boolean = false,
     expandedContentBehindToolbar: Boolean = false,
     applyWindowInsets: Boolean = true,
     expandedContent: @Composable () -> Unit,
@@ -195,7 +200,7 @@ fun CollapsibleContentTopAppBar(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (compactContentVisible) actions()
+                    if (compactContentVisible || alwaysShowActions) actions()
                 }
             }
             Box(
@@ -319,6 +324,7 @@ fun CollapsibleMarketScaffold(
     title: String,
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
+    alwaysShowActions: Boolean = false,
     expandedContentBehindToolbar: Boolean = false,
     expandedNavigationIconTint: Color = MiuixTheme.colorScheme.onSurface,
     showNavigationIcon: Boolean = true,
@@ -333,7 +339,7 @@ fun CollapsibleMarketScaffold(
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
     val blurActive = backdrop != null
-    val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
+    val barColor = if (blurActive) Color.Transparent else backgroundAwareContainerColor()
     val navigationIconTint = if (expandedContentBehindToolbar) {
         lerp(
             expandedNavigationIconTint,
@@ -345,6 +351,8 @@ fun CollapsibleMarketScaffold(
     }
 
     Scaffold(
+        modifier = Modifier.backgroundAwarePage(),
+        containerColor = backgroundAwareContainerColor(),
         topBar = {
             BlurredBar(backdrop = backdrop, blurActive = blurActive) {
                 CollapsibleContentTopAppBar(
@@ -367,6 +375,7 @@ fun CollapsibleMarketScaffold(
                         }
                     },
                     actions = actions,
+                    alwaysShowActions = alwaysShowActions,
                     expandedContentBehindToolbar = expandedContentBehindToolbar,
                     applyWindowInsets = applyWindowInsets,
                     expandedContent = expandedContent,
@@ -380,7 +389,7 @@ fun CollapsibleMarketScaffold(
         },
     ) { innerPadding ->
         val backdropModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
-        content(innerPadding, backdropModifier, scrollBehavior)
+        BackgroundGlassProvider { content(innerPadding, backdropModifier, scrollBehavior) }
     }
 }
 
@@ -401,10 +410,11 @@ fun MarketScaffold(
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
     val blurActive = backdrop != null
-    val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
+    val barColor = if (blurActive) Color.Transparent else backgroundAwareContainerColor()
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.backgroundAwarePage(),
+        containerColor = backgroundAwareContainerColor(),
         topBar = {
             BlurredBar(backdrop = backdrop, blurActive = blurActive) {
                 AdaptiveTopAppBar(
@@ -431,7 +441,7 @@ fun MarketScaffold(
         },
     ) { innerPadding ->
         val backdropModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
-        content(innerPadding, backdropModifier, scrollBehavior)
+        BackgroundGlassProvider { content(innerPadding, backdropModifier, scrollBehavior) }
     }
 }
 
@@ -451,9 +461,12 @@ fun MainTabScaffold(
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
     val blurActive = backdrop != null
-    val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
+    // 顶栏底色保持不透明：透明 + 模糊会把汇总卡的蓝色进度色块糊进标题区，形成蓝色光晕
+    val barColor = backgroundAwareContainerColor()
 
     Scaffold(
+        modifier = Modifier.backgroundAwarePage(),
+        containerColor = backgroundAwareContainerColor(),
         topBar = {
             BlurredBar(backdrop = backdrop, blurActive = blurActive) {
                 AdaptiveTopAppBar(
@@ -466,7 +479,7 @@ fun MainTabScaffold(
         },
     ) { innerPadding ->
         val backdropModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
-        content(innerPadding.calculateTopPadding(), backdropModifier, scrollBehavior)
+        BackgroundGlassProvider { content(innerPadding.calculateTopPadding(), backdropModifier, scrollBehavior) }
     }
 }
 
@@ -491,7 +504,8 @@ fun HidingMainTabScaffold(
     val useProgressiveBlur = backdrop != null
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.backgroundAwarePage(),
+        containerColor = backgroundAwareContainerColor(),
         topBar = {
             Box {
                 TopAppBar(
@@ -528,7 +542,7 @@ fun HidingMainTabScaffold(
     ) { innerPadding ->
         val backdropModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
         Box(modifier = Modifier.fillMaxSize()) {
-            content(innerPadding.calculateTopPadding(), backdropModifier, scrollBehavior)
+            BackgroundGlassProvider { content(innerPadding.calculateTopPadding(), backdropModifier, scrollBehavior) }
             if (bottomTransitionHeight > 0.dp) {
                 Box(
                     modifier = Modifier
@@ -604,6 +618,7 @@ fun SectionTitle(
     SmallTitle(
         text = text,
         modifier = modifier,
-        insideMargin = PaddingValues(start = 28.dp, top = topPadding, end = 28.dp, bottom = 8.dp),
+        textColor = backgroundAwareSectionTitleColor(),
+        insideMargin = PaddingValues(start = 16.dp, top = topPadding, end = 16.dp, bottom = 8.dp),
     )
 }

@@ -1,5 +1,6 @@
 package com.app.market.platform
 
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
@@ -13,9 +14,13 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.provider.Settings
+import androidx.core.content.FileProvider
 import android.widget.Toast
+import com.app.market.domain.repository.InstallerPreferencesRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -23,8 +28,59 @@ import java.net.URL
 class AndroidUiPlatform(
     private val context: Context,
     private val permissions: AndroidPermissionCoordinator,
+    private val saveLocations: AndroidSaveLocationCoordinator,
+    private val installerPreferences: InstallerPreferencesRepository,
 ) : UiPlatform {
     override val packageInstallationSupported: Boolean = true
+
+    override fun shareText(text: String): ShareResult {
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, text)
+        val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return if (runCatching { context.startActivity(chooser) }.isSuccess) ShareResult.Shared else ShareResult.Failed
+    }
+
+    override fun copyText(text: String): Boolean = runCatching {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText(null, text))
+        true
+    }.getOrDefault(false)
+
+    override suspend fun shareLogFile(): ShareResult = withContext(Dispatchers.IO) {
+        runCatching {
+            val custom = installerPreferences.customPackageSavePath()
+            val logFile = if (custom) {
+                File(installerPreferences.packageSaveDirectory(), "appmarket.log")
+            } else {
+                File(File(context.filesDir, InstallerPreferencesRepository.PRIVATE_LOG_DIRECTORY), "appmarket.log")
+            }
+            if (!logFile.isFile) return@runCatching ShareResult.Failed
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", logFile)
+            val send = Intent(Intent.ACTION_SEND)
+            send.type = "text/plain"
+            send.putExtra(Intent.EXTRA_STREAM, uri)
+            send.clipData = ClipData.newRawUri(null, uri)
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (runCatching { context.startActivity(chooser) }.isSuccess) ShareResult.Shared else ShareResult.Failed
+        }.getOrDefault(ShareResult.Failed)
+    }
+
+    override suspend fun exportLogFile(fileName: String, content: String): String? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                // 失败日志落到 Download/AppMarket/logs，用户直接从文件管理器取走
+                val dir = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                    "AppMarket/logs",
+                )
+                dir.mkdirs()
+                val file = File(dir, fileName)
+                file.writeText(content)
+                file.absolutePath
+            }.getOrNull()
+        }
 
     override fun showToast(message: String) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -87,6 +143,21 @@ class AndroidUiPlatform(
     override fun requestInstalledAppsPermission(onResult: (Boolean) -> Unit): Boolean =
         permissions.requestInstalledApps(onResult)
 
+    override suspend fun pickSaveUri(fileName: String, mimeType: String): String? =
+        suspendCancellableCoroutine { cont ->
+            val started = saveLocations.pick(mimeType, fileName) { uri ->
+                if (cont.isActive) cont.resume(uri)
+            }
+            if (!started && cont.isActive) cont.resume(null)
+        }
+
+    override suspend fun pickDirectoryPath(): String? =
+        suspendCancellableCoroutine { cont ->
+            val started = saveLocations.pickDirectory { path ->
+                if (cont.isActive) cont.resume(path)
+            }
+            if (!started && cont.isActive) cont.resume(null)
+        }
     override fun requestPostNotificationsPermission(onResult: () -> Unit): Boolean =
         permissions.requestNotifications(onResult)
 

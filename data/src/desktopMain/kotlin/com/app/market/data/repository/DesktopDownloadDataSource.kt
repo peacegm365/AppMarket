@@ -45,7 +45,7 @@ internal class DesktopDownloadDataSource(
     override val pendingUserAction: StateFlow<InstallUserAction?> = MutableStateFlow(null)
     private val activeJobs = ConcurrentHashMap<DownloadTaskKey, Job>()
 
-    override fun start(meta: DownloadMeta, installAfterDownload: Boolean) {
+    override fun start(meta: DownloadMeta, installAfterDownload: Boolean, saveUri: String?) {
         val packageName = meta.packageName
         val taskKey = meta.taskKey
         val initialState = DownloadState(
@@ -121,7 +121,11 @@ internal class DesktopDownloadDataSource(
     }
 
     override fun cancel(packageName: String, versionCode: Long) {
-        activeJobs[DownloadTaskKey(packageName, versionCode)]?.cancel()
+        cancel(DownloadTaskKey(packageName, versionCode))
+    }
+
+    override fun cancel(key: DownloadTaskKey) {
+        activeJobs[key]?.cancel()
     }
 
     override fun clear(packageName: String) {
