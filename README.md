@@ -130,6 +130,27 @@
 
 ---
 
+## 开源协议
+
+本项目采用 [GNU General Public License v3.0](LICENSE)（SPDX：`GPL-3.0-only`）。
+
+    AppMarket
+    Copyright (C) 2026 Feng Guan
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+分发本项目或其衍生版本时，必须同时公开完整源码，并继续使用 GPL-3.0 作为许可证。
+
+---
+
 ## 免责声明
 
 1. **用途限制**：本项目仅供技术研究学习及交流使用，严禁用于任何商业用途或非法牟利行为。
