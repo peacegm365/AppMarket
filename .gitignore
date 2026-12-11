@@ -24,6 +24,8 @@ kotlin-js-store/
 !.idea/runConfigurations.xml
 release/
 debug/
+# Private art for the opt-in local launcher pack
+/local-launcher-icons/
 *.apk
 *.aab
 *.zip
@@ -46,3 +48,5 @@ debug/
 
 # Local Alpha build counter and lock
 /.alpha-build/
+# Local Android device screenshots and verification receipts
+/artifacts/android-smoke/

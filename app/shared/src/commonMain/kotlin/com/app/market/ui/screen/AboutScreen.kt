@@ -82,7 +82,6 @@ import com.app.market.resources.about_license_intro_mihomo
 import com.app.market.resources.about_title
 import com.app.market.resources.app_name
 import com.app.market.resources.back
-import com.app.market.resources.ic_launcher
 import com.app.market.ui.component.SectionTitle
 import com.app.market.ui.component.backgroundAwarePage
 import com.app.market.ui.component.backgroundAwareContainerColor
@@ -91,6 +90,7 @@ import com.app.market.ui.component.blur.ColorBlendToken
 import com.app.market.ui.component.blur.rememberBlurBackdrop
 import com.app.market.ui.component.blur.rememberBlurEnabled
 import com.app.market.ui.component.effect.OsBackground
+import com.app.market.ui.component.appIdentityPainter
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Card
@@ -282,7 +282,7 @@ private fun AboutContent(
                 ) {
                     Image(
                         modifier = Modifier.size(88.dp),
-                        painter = painterResource(Res.drawable.ic_launcher),
+                        painter = appIdentityPainter(),
                         contentDescription = "icon",
                     )
                 }

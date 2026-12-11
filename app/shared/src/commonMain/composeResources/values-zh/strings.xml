@@ -535,4 +535,9 @@
     <string name="google_account_anonymous">匿名使用 %1$s</string>
     <string name="google_account_delete_title">删除账号？</string>
     <string name="google_account_delete_summary">要从 AppMarket 移除 %1$s 吗？不会删除本机的 Google 账号。</string>
+    <string name="launcher_icon_title">应用图标</string>
+    <string name="launcher_icon_original">AppMarket 原版</string>
+    <string name="launcher_icon_explainer">切换内置图标，不改应用名称，也不新增快捷方式。</string>
+    <string name="launcher_icon_apply_failed">未能切换应用图标。</string>
+    <string name="launcher_icon_badge">显示角标</string>
 </resources>
