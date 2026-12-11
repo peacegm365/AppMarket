@@ -438,6 +438,9 @@ private fun ThemeSettingsContent(
                     topPadding = 20.dp,
                 )
             }
+            item(key = "launcher-icon") {
+                com.app.market.platform.LauncherIconSettings()
+            }
             val monetEnabled = state.colorSource != ThemeColorSource.DEFAULT
             item(key = "dark-mode") {
                 CardSegmentContainer(isFirst = true, isLast = false, horizontalPadding = 0.dp) {

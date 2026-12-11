@@ -534,4 +534,9 @@
     <string name="google_account_anonymous">Anonymous %1$s</string>
     <string name="google_account_delete_title">Remove account?</string>
     <string name="google_account_delete_summary">Remove %1$s from AppMarket? This does not remove it from your device.</string>
+    <string name="launcher_icon_title">App icon</string>
+    <string name="launcher_icon_original">AppMarket original</string>
+    <string name="launcher_icon_explainer">Switch the built-in icon without changing the app name or adding a shortcut.</string>
+    <string name="launcher_icon_apply_failed">Could not change the app icon.</string>
+    <string name="launcher_icon_badge">Show badge</string>
 </resources>

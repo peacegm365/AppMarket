@@ -39,6 +39,16 @@ val keyPwd = signingProperties.getProperty("KEY_PASSWORD") ?: System.getenv("KEY
 val releaseSigningConfigured =
     listOf(keystorePath, keystorePwd, keystoreAlias, keyPwd).all { !it.isNullOrBlank() }
 
+val sideBySideDebug = providers.gradleProperty("appmarket.sideBySideDebug").orNull == "true"
+val launcherIconPack = providers.gradleProperty("appmarket.launcherIconPack").orNull?.let { rootProject.file(it) }
+if (launcherIconPack != null) {
+    require(sideBySideDebug) { "The launcher icon pack requires the isolated debug application ID." }
+    require(launcherIconPack.resolve("AndroidManifest.xml").isFile &&
+        launcherIconPack.resolve("res").isDirectory &&
+        launcherIconPack.resolve("kotlin").isDirectory
+    ) { "Generate the local launcher icon pack before building." }
+}
+
 android {
     namespace = ProjectConfig.PACKAGE_NAME
     compileSdk {
@@ -49,6 +59,7 @@ android {
 
     defaultConfig {
         applicationId = ProjectConfig.PACKAGE_NAME
+        manifestPlaceholders["launcherCategory"] = "android.intent.category.LAUNCHER"
         minSdk = ProjectConfig.Android.MIN_SDK
         targetSdk = ProjectConfig.Android.TARGET_SDK
         versionCode = resolveVersionCode()
@@ -83,7 +94,19 @@ android {
             }
         }
         debug {
+            if (providers.gradleProperty("appmarket.sideBySideDebug").orNull == "true") {
+                applicationIdSuffix = ".dotdebug"
+            }
             if (releaseSigningConfigured) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    if (launcherIconPack != null) {
+        buildTypes.getByName("debug").manifestPlaceholders["launcherCategory"] = "com.app.market.category.DEBUG_MAIN"
+        sourceSets.getByName("debug") {
+            manifest.srcFile(launcherIconPack.resolve("AndroidManifest.xml"))
+            kotlin.directories.add(launcherIconPack.resolve("kotlin").absolutePath)
+            res.directories.add(launcherIconPack.resolve("res").absolutePath)
         }
     }
 

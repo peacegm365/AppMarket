@@ -10,7 +10,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -22,11 +26,13 @@ import com.app.market.domain.model.theme.ThemeColorMode
 import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.domain.repository.UpdatePreferencesRepository
 import com.app.market.platform.AndroidPermissionCoordinator
+import com.app.market.platform.AndroidLauncherIdentity
+import com.app.market.ui.component.LocalAppIdentityPainter
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
-class MainActivity : ComponentActivity(), KoinComponent {
+open class MainActivity : ComponentActivity(), KoinComponent {
 
     private val externalDetailRequest = MutableStateFlow<ExternalDetailRequest?>(null)
     private val externalSearchKeyword = MutableStateFlow<String?>(null)
@@ -58,7 +64,15 @@ class MainActivity : ComponentActivity(), KoinComponent {
         permissions.registerInstalledApps(installedAppsPermissionLauncher)
         permissions.registerNotifications(postNotificationsPermissionLauncher)
         saveLocations.register(saveLocationLauncher)
+        AndroidLauncherIdentity.refresh(this)
         setContent {
+            val icon by AndroidLauncherIdentity.current.collectAsState()
+            val identityPainter = remember(icon, LocalConfiguration.current.uiMode) {
+                AndroidLauncherIdentity.painter(this, icon)
+            }
+            LaunchedEffect(icon) {
+                AndroidLauncherIdentity.syncRecentTask(this@MainActivity, icon)
+            }
             val colorMode by themePreferences.colorMode.collectAsState()
             val darkMode = when (colorMode) {
                 ThemeColorMode.LIGHT -> false
@@ -84,29 +98,31 @@ class MainActivity : ComponentActivity(), KoinComponent {
             val themePreferencesReady by themePreferences.initialized.collectAsState()
             val appReady = preferencesReady && themePreferencesReady
             if (appReady) {
-                App(
-                    externalDetailLink = detailRequest?.link,
-                    externalDetailQuery = detailRequest?.encodedQuery,
-                    onExternalDetailConsumed = { consumed ->
-                        if (externalDetailRequest.value?.link == consumed) {
-                            externalDetailRequest.value = null
-                        }
-                    },
-                    externalSearchKeyword = searchKeyword,
-                    onExternalSearchConsumed = { consumed ->
-                        if (externalSearchKeyword.value == consumed) {
-                            externalSearchKeyword.value = null
-                        }
-                    },
-                    externalOpenDownloads = downloadsRequest,
-                    onExternalDownloadsConsumed = { externalDownloadsRequest.value = false },
-                    externalManualQuery = manualQuery,
-                    onExternalManualConsumed = { consumed ->
-                        if (externalManualQuery.value == consumed) {
-                            externalManualQuery.value = null
-                        }
-                    },
-                )
+                CompositionLocalProvider(LocalAppIdentityPainter provides identityPainter) {
+                    App(
+                        externalDetailLink = detailRequest?.link,
+                        externalDetailQuery = detailRequest?.encodedQuery,
+                        onExternalDetailConsumed = { consumed ->
+                            if (externalDetailRequest.value?.link == consumed) {
+                                externalDetailRequest.value = null
+                            }
+                        },
+                        externalSearchKeyword = searchKeyword,
+                        onExternalSearchConsumed = { consumed ->
+                            if (externalSearchKeyword.value == consumed) {
+                                externalSearchKeyword.value = null
+                            }
+                        },
+                        externalOpenDownloads = downloadsRequest,
+                        onExternalDownloadsConsumed = { externalDownloadsRequest.value = false },
+                        externalManualQuery = manualQuery,
+                        onExternalManualConsumed = { consumed ->
+                            if (externalManualQuery.value == consumed) {
+                                externalManualQuery.value = null
+                            }
+                        },
+                    )
+                }
             }
             if (appReady) SideEffect { contentReady = true }
 

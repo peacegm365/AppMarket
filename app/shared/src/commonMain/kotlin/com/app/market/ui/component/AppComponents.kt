@@ -85,7 +85,6 @@ import com.app.market.resources.Res
 import com.app.market.resources.collapse_change_log
 import com.app.market.resources.expand_change_log
 import com.app.market.resources.ic_coolapk
-import com.app.market.resources.ic_launcher
 import com.app.market.resources.ic_lsposed
 import com.app.market.resources.ignore_once
 import com.app.market.resources.ignore_permanent
@@ -100,6 +99,7 @@ import com.app.market.ui.util.dominantImageColor
 import com.app.market.ui.util.formatSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.app.market.resources.ic_launcher
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Card
@@ -250,6 +250,13 @@ fun AppIcon(
             contentScale = ContentScale.Crop,
             modifier = iconModifier,
         )
+    } else if (url == SelfAppIconMarker && LocalAppIdentityPainter.current != null) {
+        Image(
+            painter = appIdentityPainter(),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = iconModifier,
+        )
     } else if (url == SelfAppIconMarker) {
         // 自更新任务和历史记录统一读取当前已安装版本的图标，而不是打包的旧图标。
         val sources = koinInject<MarketSourceRepository>()
@@ -262,7 +269,7 @@ fun AppIcon(
             AppAsyncImage(url = localIcon, contentDescription = contentDescription, modifier = iconModifier)
         } else {
             Image(
-                painter = painterResource(Res.drawable.ic_launcher),
+                painter = appIdentityPainter(),
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
                 modifier = iconModifier,
