@@ -83,6 +83,9 @@ android {
             }
         }
         debug {
+            if (providers.gradleProperty("appmarket.sideBySideDebug").orNull == "true") {
+                applicationIdSuffix = ".dotdebug"
+            }
             if (releaseSigningConfigured) signingConfig = signingConfigs.getByName("release")
         }
     }
