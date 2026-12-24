@@ -11,8 +11,6 @@ import kotlinx.coroutines.flow.StateFlow
 interface ThemePreferencesRepository {
     val initialized: StateFlow<Boolean>
     val enableBlur: StateFlow<Boolean>
-    val enableFloatingBottomBar: StateFlow<Boolean>
-    val enableFloatingBottomBarBlur: StateFlow<Boolean>
     val liquidBottomBarStyle: StateFlow<String>
     /** 每个页面的右上角功能：pageKey -> off / search / download。 */
     val topRightFunctions: StateFlow<Map<String, String>>
@@ -37,8 +35,6 @@ interface ThemePreferencesRepository {
     /** 底栏标签顺序（BottomBarTab key 列表；空 = 默认顺序）。 */
     val bottomBarTabOrder: StateFlow<List<String>>
     suspend fun setEnableBlur(value: Boolean)
-    suspend fun setEnableFloatingBottomBar(value: Boolean)
-    suspend fun setEnableFloatingBottomBarBlur(value: Boolean)
     suspend fun setLiquidBottomBarStyle(value: String) {}
     suspend fun setTopRightFunction(pageKey: String, value: String)
     suspend fun setEnableNavigationBadge(value: Boolean)

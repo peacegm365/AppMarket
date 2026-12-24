@@ -370,7 +370,7 @@ fun AppNavigation(
                 GithubMirrorSettingsScreen(onBack = { navigator.pop() })
             }
             entry<Route.MiscSettings>(swipeDismiss = swipeBackDirection) {
-                MiscSettingsScreen(onBack = { navigator.pop() }, updatesViewModel = updatesViewModel)
+                MiscSettingsScreen(onBack = { navigator.pop() }, updatesViewModel = updatesViewModel, onOpenOobe = onOpenOobe)
             }
             entry<Route.TranslationSettings>(swipeDismiss = swipeBackDirection) {
                 TranslationSettingsScreen(onBack = { navigator.pop() })
@@ -395,7 +395,6 @@ fun AppNavigation(
                     onNavigateGithubMirror = { navigator.push(Route.GithubMirrorSettings) },
                     onNavigateMisc = { navigator.push(Route.MiscSettings) },
                     onNavigateTranslation = { navigator.push(Route.TranslationSettings) },
-                    onOpenOobe = onOpenOobe,
                 )
             }
         }

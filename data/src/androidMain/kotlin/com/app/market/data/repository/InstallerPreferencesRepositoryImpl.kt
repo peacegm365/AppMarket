@@ -4,12 +4,15 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import com.app.market.data.install.HyperOsFocusCapability
+import com.app.market.data.install.backend.ensureDhizukuPermission
+import com.app.market.data.install.backend.ensureShizukuPermission
 import com.app.market.data.local.PreferenceChanges
 import com.app.market.data.local.PreferencesDataSource
 import com.app.market.data.local.preferences.InstallerPreferenceKeys
 import com.app.market.domain.model.download.DownloadEngine
 import com.app.market.domain.model.installer.InstallerMode
 import com.app.market.domain.repository.InstallerPreferencesRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -25,6 +28,32 @@ internal class InstallerPreferencesRepositoryImpl(
     override suspend fun setMode(mode: InstallerMode) {
         preferences.put(InstallerPreferenceKeys.Mode, mode.key)
     }
+
+    override suspend fun requestInstallModeAuthorization(mode: InstallerMode): Boolean = when (mode) {
+        InstallerMode.STANDARD -> context.checkSelfPermission(android.Manifest.permission.INSTALL_PACKAGES) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED || context.packageManager.canRequestPackageInstalls()
+        InstallerMode.SYSTEM -> isSystemInstallerAvailable()
+        InstallerMode.ROOT -> installerPrivileges().rootAvailable
+        InstallerMode.SHIZUKU -> requestAuthorization { ensureShizukuPermission() }
+        InstallerMode.DHIZUKU -> requestAuthorization { ensureDhizukuPermission(context) }
+        InstallerMode.THIRD_PARTY -> thirdPartyInstallerPackage().isNotBlank()
+    }
+
+    private suspend fun requestAuthorization(request: suspend () -> Unit): Boolean = try {
+        request()
+        true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun isSystemInstallerAvailable(): Boolean = runCatching {
+        val info = context.packageManager.getApplicationInfo(context.packageName, 0)
+        (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
+            context.checkSelfPermission("android.permission.INSTALL_PACKAGES") ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+    }.getOrDefault(false)
 
     override suspend fun thirdPartyInstallerPackage(): String =
         preferences.read(InstallerPreferenceKeys.ThirdPartyInstallerPackage).orEmpty()
@@ -97,19 +126,12 @@ internal class InstallerPreferencesRepositoryImpl(
                 val cls = Class.forName("com.rosan.dhizuku.api.Dhizuku")
                 cls.getMethod("isUserManagerReady").invoke(null) as Boolean
             }.getOrDefault(false)
-            val system = runCatching {
-                val info = context.packageManager.getApplicationInfo(context.packageName, 0)
-                val isSystemApp = (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
-                val hasPermission = context.checkSelfPermission("android.permission.INSTALL_PACKAGES") ==
-                    android.content.pm.PackageManager.PERMISSION_GRANTED
-                isSystemApp || hasPermission
-            }.getOrDefault(false)
             com.app.market.domain.model.installer.InstallerPrivileges(
                 rootAvailable = root,
                 rootManager = rootManager,
                 shizukuAvailable = shizuku,
                 dhizukuAvailable = dhizuku,
-                systemAvailable = system,
+                systemAvailable = isSystemInstallerAvailable(),
             )
         }
 

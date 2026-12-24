@@ -6,9 +6,7 @@ import com.app.market.data.local.StringPreferenceKey
 object ThemePreferenceKeys {
     private const val NS = "theme_preferences"
     val EnableBlur = BooleanPreferenceKey(NS, "enable_blur")
-    val EnableFloatingBottomBar = BooleanPreferenceKey(NS, "enable_floating_bottom_bar")
-    val EnableFloatingBottomBarBlur = BooleanPreferenceKey(NS, "enable_floating_bottom_bar_blur")
-    /** 液态底栏三档：off=关闭 / classic=经典玻璃 / os4=OS4 液态玻璃。 */
+    /** 底栏样式：classic=iOS / os4=OS4。 */
     val LiquidBottomBarStyle = StringPreferenceKey(NS, "liquid_bottom_bar_style")
     /** 每个页面的右上角功能：pageKey -> off/search/download，序列化 key:value 逗号分隔。 */
     val TopRightFunctions = StringPreferenceKey(NS, "top_right_functions")

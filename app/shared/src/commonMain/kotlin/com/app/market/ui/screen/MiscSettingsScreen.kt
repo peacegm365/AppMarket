@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.resources.Res
+import com.app.market.resources.oobe_reopen
+import com.app.market.resources.oobe_reopen_summary
 import com.app.market.resources.misc_share_log
 import com.app.market.resources.misc_share_log_summary
 import com.app.market.resources.strip_name_subtitle
@@ -33,6 +35,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 @Composable
 fun MiscSettingsScreen(
     onBack: () -> Unit,
+    onOpenOobe: () -> Unit,
     updatesViewModel: UpdatesViewModel,
 ) {
     val stripAppNameSubtitle by updatesViewModel.stripAppNameSubtitle.collectAsStateWithLifecycle()
@@ -60,6 +63,11 @@ fun MiscSettingsScreen(
         ) {
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
+                    ArrowPreference(
+                        title = stringResource(Res.string.oobe_reopen),
+                        summary = stringResource(Res.string.oobe_reopen_summary),
+                        onClick = onOpenOobe,
+                    )
                     SwitchPreference(
                         title = stringResource(Res.string.strip_name_subtitle),
                         summary = stringResource(Res.string.strip_name_subtitle_summary),

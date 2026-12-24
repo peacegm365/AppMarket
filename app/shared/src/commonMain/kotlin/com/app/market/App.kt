@@ -32,7 +32,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,7 +77,6 @@ import com.app.market.ui.theme.LocalEnableBlur
 import com.app.market.ui.theme.LocalOpaqueSurface
 import com.app.market.ui.theme.LocalAppBackgroundImage
 import com.app.market.ui.theme.LocalAppDarkTheme
-import com.app.market.ui.theme.LocalEnableFloatingBottomBar
 import com.app.market.ui.theme.LocalLiquidBottomBarStyle
 import com.app.market.ui.theme.LocalEnableNavigationBadge
 import com.app.market.ui.util.LocalStripAppNameSubtitle
@@ -115,14 +113,19 @@ fun App(
     val updatePrefs = koinInject<UpdatePreferencesRepository>()
     val themePrefs = koinInject<ThemePreferencesRepository>()
     val themePreferencesInitialized by themePrefs.initialized.collectAsStateWithLifecycle()
-    val oobeCompleted by themePrefs.oobeCompleted.collectAsStateWithLifecycle()
     var oobeRequested by rememberSaveable { mutableStateOf(false) }
+    var firstUse by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(themePreferencesInitialized) {
+        if (themePreferencesInitialized && firstUse == null) {
+            firstUse = !themePrefs.oobeCompleted.value
+            if (firstUse == true) themePrefs.setOobeCompleted(true)
+        }
+    }
     val oobeVisibility = resolveAppOobeVisibility(
-        preferencesInitialized = themePreferencesInitialized,
-        oobeCompleted = oobeCompleted,
+        preferencesInitialized = themePreferencesInitialized && firstUse != null,
+        oobeCompleted = firstUse != true,
         oobeRequested = oobeRequested,
     )
-    val appCoroutineScope = rememberCoroutineScope()
     val themeColorMode by themePrefs.colorMode.collectAsStateWithLifecycle()
     val themeColorSource by themePrefs.colorSource.collectAsStateWithLifecycle()
     val themeSeedColor by themePrefs.seedColor.collectAsStateWithLifecycle()
@@ -130,7 +133,6 @@ fun App(
     val themeColorSpec by themePrefs.colorSpec.collectAsStateWithLifecycle()
     val amoledDark by themePrefs.amoledDark.collectAsStateWithLifecycle()
     val enableBlur by themePrefs.enableBlur.collectAsStateWithLifecycle()
-    val enableFloatingBottomBar by themePrefs.enableFloatingBottomBar.collectAsStateWithLifecycle()
     val liquidBottomBarStyle by themePrefs.liquidBottomBarStyle.collectAsStateWithLifecycle()
     val enableNavigationBadge by themePrefs.enableNavigationBadge.collectAsStateWithLifecycle()
     val enablePredictiveBack by themePrefs.enablePredictiveBack.collectAsStateWithLifecycle()
@@ -275,7 +277,6 @@ fun App(
             LocalOpaqueSurface provides themeColors.surface,
             LocalAppBackgroundImage provides backgroundImage,
             LocalAppDarkTheme provides themeIsDark,
-            LocalEnableFloatingBottomBar provides (backgroundImage != null || enableFloatingBottomBar),
             LocalLiquidBottomBarStyle provides liquidBottomBarStyle,
             LocalEnableNavigationBadge provides enableNavigationBadge,
         ) {
@@ -331,12 +332,9 @@ fun App(
                                 }
                                 if (oobeVisibility.showOnboarding) {
                                     OobeScreen(
-                                        animateWelcome = !oobeCompleted,
                                         onComplete = {
-                                            appCoroutineScope.launch {
-                                                themePrefs.setOobeCompleted(true)
-                                                oobeRequested = false
-                                            }
+                                            firstUse = false
+                                            oobeRequested = false
                                         },
                                     )
                                 }

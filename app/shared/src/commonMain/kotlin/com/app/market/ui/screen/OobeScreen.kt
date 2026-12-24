@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,19 +55,60 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.app.market.domain.model.installer.InstallerMode
+import com.app.market.domain.repository.ThemePreferencesRepository
+import com.app.market.domain.repository.UpdatePreferencesRepository
+import com.app.market.platform.UiPlatform
+import com.app.market.platform.isBlurSettingSupported
+import com.app.market.ui.component.AppSwitchPreference
+import com.app.market.domain.model.theme.BottomBarTab
+import kotlinx.coroutines.Job
+import com.app.market.domain.repository.InstallerPreferencesRepository
 import com.app.market.platform.AppLauncherIcon
 import com.app.market.resources.Res
 import com.app.market.resources.app_name
+import com.app.market.resources.general
+import com.app.market.resources.theme
+import com.app.market.resources.theme_amoled
+import com.app.market.resources.theme_enable_blur
+import com.app.market.resources.theme_navigation_badge
+import com.app.market.resources.strip_name_subtitle
+import com.app.market.resources.strip_name_subtitle_summary
+import com.app.market.resources.show_system_apps
+import com.app.market.resources.show_system_apps_summary
+import com.app.market.resources.oobe_page_cache
+import com.app.market.resources.installer_mode_default
+import com.app.market.resources.installer_mode_default_summary
+import com.app.market.resources.installer_mode_dhizuku
+import com.app.market.resources.installer_mode_dhizuku_summary
+import com.app.market.resources.installer_mode_root
+import com.app.market.resources.installer_mode_root_summary
+import com.app.market.resources.installer_mode_shizuku
+import com.app.market.resources.installer_mode_shizuku_summary
+import com.app.market.resources.installer_mode_system
+import com.app.market.resources.installer_mode_system_summary
 import com.app.market.resources.oobe_complete_title
 import com.app.market.resources.oobe_continue
+import com.app.market.resources.oobe_install_authorize
+import com.app.market.resources.oobe_install_authorizing
+import com.app.market.resources.oobe_install_permission_denied
+import com.app.market.resources.oobe_install_permission_summary
+import com.app.market.resources.oobe_install_permission_title
+import com.app.market.resources.oobe_install_skip
 import com.app.market.resources.oobe_start
 import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.AppIcons
+import com.app.market.ui.component.AppRadioButtonPreference
+import com.app.market.ui.component.AppTextButton
 import com.app.market.ui.theme.LocalAppBackgroundImage
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -81,8 +124,8 @@ private val OobeGlowBlue = Color(0xFF4D4AD7)
 @Composable
 fun OobeScreen(
     onComplete: () -> Unit,
-    animateWelcome: Boolean = true,
 ) {
+    val platform = koinInject<UiPlatform>()
     var stage by rememberSaveable { mutableIntStateOf(0) }
     val hasAppBackground = LocalAppBackgroundImage.current != null
 
@@ -95,7 +138,7 @@ fun OobeScreen(
             ),
     ) {
         OobeColorFlow(
-            showAdmission = stage == 0 && animateWelcome,
+            showAdmission = stage == 0,
             modifier = Modifier.fillMaxSize(),
         )
         AnimatedContent(
@@ -115,13 +158,22 @@ fun OobeScreen(
             },
             label = "oobe-button-scale-transition",
         ) { currentStage ->
-            if (currentStage == 0) {
-                OobeWelcomePage(
-                    animateEntrance = animateWelcome,
-                    onContinue = { stage = 1 },
+            when (currentStage) {
+                0 -> OobeWelcomePage(
+                    animateEntrance = true,
+                    onContinue = { stage = if (platform.packageInstallationSupported) 1 else 2 },
                 )
-            } else {
-                OobeCompletePage(onComplete = onComplete)
+                1 -> OobeInstallPermissionPage(
+                    onContinue = { stage = 2 },
+                    onSkip = { stage = 2 },
+                )
+                2 -> OobeSettingsPage(stringResource(Res.string.theme), onContinue = { stage = 3 }) {
+                    OobeThemeSettings()
+                }
+                3 -> OobeSettingsPage(stringResource(Res.string.general), onContinue = { stage = 4 }) {
+                    OobeGeneralSettings()
+                }
+                else -> OobeCompletePage(onComplete = onComplete)
             }
         }
     }
@@ -337,6 +389,215 @@ private fun OobeWelcomePage(
         }
         Spacer(Modifier.weight(2f))
     }
+}
+
+@Composable
+private fun OobeInstallPermissionPage(
+    onContinue: () -> Unit,
+    onSkip: () -> Unit,
+) {
+    val preferences = koinInject<InstallerPreferencesRepository>()
+    val platform = koinInject<UiPlatform>()
+    var pendingSettings by rememberSaveable { mutableStateOf(false) }
+    var request by remember { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
+    var selectedMode by remember { mutableStateOf(InstallerMode.STANDARD) }
+    var selectionLoaded by remember { mutableStateOf(false) }
+    var authorizing by remember { mutableStateOf(false) }
+    var authorizationFailed by remember { mutableStateOf(false) }
+
+    fun authorize(mode: InstallerMode, returning: Boolean = false) {
+        authorizing = true
+        authorizationFailed = false
+        request = scope.launch {
+            try {
+                if (preferences.requestInstallModeAuthorization(mode)) {
+                    preferences.setMode(mode)
+                    onContinue()
+                } else if (mode == InstallerMode.STANDARD && !returning && platform.openUnknownSourcesSettings()) {
+                    pendingSettings = true
+                } else {
+                    authorizationFailed = true
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                authorizationFailed = true
+            } finally {
+                authorizing = false
+            }
+        }
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (pendingSettings) {
+            pendingSettings = false
+            authorize(InstallerMode.STANDARD, returning = true)
+        }
+    }
+    LaunchedEffect(preferences) {
+        val storedMode = runCatching { preferences.mode() }.getOrDefault(InstallerMode.STANDARD)
+        selectedMode = storedMode.takeUnless { it == InstallerMode.THIRD_PARTY } ?: InstallerMode.STANDARD
+        selectionLoaded = true
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+        ) {
+            Text(
+                text = stringResource(Res.string.oobe_install_permission_title),
+                color = MiuixTheme.colorScheme.onBackground,
+                fontSize = 27.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = stringResource(Res.string.oobe_install_permission_summary),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
+            )
+            Spacer(Modifier.height(20.dp))
+            val modes = listOf(
+                Triple(InstallerMode.STANDARD, Res.string.installer_mode_default, Res.string.installer_mode_default_summary),
+                Triple(InstallerMode.ROOT, Res.string.installer_mode_root, Res.string.installer_mode_root_summary),
+                Triple(InstallerMode.SHIZUKU, Res.string.installer_mode_shizuku, Res.string.installer_mode_shizuku_summary),
+                Triple(InstallerMode.DHIZUKU, Res.string.installer_mode_dhizuku, Res.string.installer_mode_dhizuku_summary),
+                Triple(InstallerMode.SYSTEM, Res.string.installer_mode_system, Res.string.installer_mode_system_summary),
+            )
+            modes.forEach { (mode, title, summary) ->
+                AppRadioButtonPreference(
+                    title = stringResource(title),
+                    summary = stringResource(summary),
+                    selected = selectedMode == mode,
+                    onClick = {
+                        if (selectionLoaded && !authorizing && !pendingSettings) {
+                            selectedMode = mode
+                            authorizationFailed = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
+        if (authorizationFailed) {
+            Text(
+                text = stringResource(Res.string.oobe_install_permission_denied),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                textAlign = TextAlign.Center,
+            )
+        }
+        AppButton(
+            text = stringResource(if (authorizing || pendingSettings) Res.string.oobe_install_authorizing else Res.string.oobe_install_authorize),
+            onClick = { if (!authorizing && !pendingSettings) authorize(selectedMode) },
+            enabled = selectionLoaded && !authorizing && !pendingSettings,
+            modifier = Modifier.fillMaxWidth(),
+            minHeight = 50.dp,
+            cornerRadius = 25.dp,
+        )
+        AppTextButton(
+            text = stringResource(Res.string.oobe_install_skip),
+            onClick = {
+                pendingSettings = false
+                request?.cancel()
+                onSkip()
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun OobeSettingsPage(title: String, onContinue: () -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Text(title, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(20.dp))
+            content()
+        }
+        AppButton(
+            text = stringResource(Res.string.oobe_continue),
+            onClick = onContinue,
+            modifier = Modifier.fillMaxWidth(),
+            minHeight = 50.dp,
+            cornerRadius = 25.dp,
+        )
+    }
+}
+
+@Composable
+private fun OobeThemeSettings() {
+    val theme = koinInject<ThemePreferencesRepository>()
+    val scope = rememberCoroutineScope()
+    val mode by theme.colorMode.collectAsStateWithLifecycle()
+    val amoled by theme.amoledDark.collectAsStateWithLifecycle()
+    val blur by theme.enableBlur.collectAsStateWithLifecycle()
+    val style by theme.liquidBottomBarStyle.collectAsStateWithLifecycle()
+    val badges by theme.enableNavigationBadge.collectAsStateWithLifecycle()
+    if (LocalAppBackgroundImage.current == null) {
+        ColorModePreference(mode) { scope.launch { theme.setColorMode(it) } }
+        AppSwitchPreference(
+            title = stringResource(Res.string.theme_amoled), checked = amoled,
+            onCheckedChange = { scope.launch { theme.setAmoledDark(it) } },
+        )
+    }
+    if (isBlurSettingSupported()) {
+        AppSwitchPreference(
+            title = stringResource(Res.string.theme_enable_blur), checked = blur,
+            onCheckedChange = { scope.launch { theme.setEnableBlur(it) } },
+        )
+        BottomBarStylePreference(style) { scope.launch { theme.setLiquidBottomBarStyle(it) } }
+    }
+    AppSwitchPreference(
+        title = stringResource(Res.string.theme_navigation_badge), checked = badges,
+        onCheckedChange = { scope.launch { theme.setEnableNavigationBadge(it) } },
+    )
+}
+
+@Composable
+private fun OobeGeneralSettings() {
+    val theme = koinInject<ThemePreferencesRepository>()
+    val updates = koinInject<UpdatePreferencesRepository>()
+    val scope = rememberCoroutineScope()
+    val home by updates.homePage.collectAsStateWithLifecycle()
+    val hidden by theme.hiddenTabs.collectAsStateWithLifecycle()
+    val actions by theme.topRightFunctions.collectAsStateWithLifecycle()
+    val unavailable = hidden.toMutableSet().apply {
+        if ("search" in actions.values) add(BottomBarTab.SEARCH.key)
+        if ("download" in actions.values) add(BottomBarTab.DOWNLOADS.key)
+    }
+    val strip by updates.stripAppNameSubtitle.collectAsStateWithLifecycle()
+    val cache by updates.pageCacheEnabled.collectAsStateWithLifecycle()
+    val system by updates.showSystemUpdates.collectAsStateWithLifecycle()
+    HomePagePreference(home, unavailable) { scope.launch { updates.setHomePage(it) } }
+    AppSwitchPreference(
+        title = stringResource(Res.string.strip_name_subtitle),
+        summary = stringResource(Res.string.strip_name_subtitle_summary),
+        checked = strip, onCheckedChange = { scope.launch { updates.setStripAppNameSubtitle(it) } },
+    )
+    AppSwitchPreference(
+        title = stringResource(Res.string.oobe_page_cache), checked = cache,
+        onCheckedChange = { scope.launch { updates.setPageCacheEnabled(it) } },
+    )
+    AppSwitchPreference(
+        title = stringResource(Res.string.show_system_apps),
+        summary = stringResource(Res.string.show_system_apps_summary),
+        checked = system, onCheckedChange = { scope.launch { updates.setShowSystemUpdates(it) } },
+    )
 }
 
 @Composable

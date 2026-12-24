@@ -72,7 +72,6 @@ import com.app.market.ui.component.mainTabPadding
 import com.app.market.ui.util.appSourceLabel
 import com.app.market.ui.widget.MiuixDropdown
 import com.app.market.ui.component.PageVerticalPadding
-import com.app.market.ui.theme.LocalEnableFloatingBottomBar
 import com.app.market.ui.util.appDisplayName
 import com.app.market.ui.util.todayAwardLabel
 import com.app.market.ui.util.todayAppSummary
@@ -108,7 +107,6 @@ fun TodayTab(
     val pendingUpdates =
         if (updateState != null && !updateState.loading) updateState.updates else emptyList()
     // 今日页不再展示「应用待更新」卡片（更新统一去「更新」页看）
-    val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
 
 
     LaunchedEffect(listState, viewModel) {
@@ -131,11 +129,7 @@ fun TodayTab(
     MainTabScaffold(
         title = stringResource(Res.string.nav_today),
         isContentScrolled = listState.canScrollBackward,
-        bottomTransitionHeight = if (enableFloatingBottomBar) {
-            bottomPadding + PageVerticalPadding
-        } else {
-            0.dp
-        },
+        bottomTransitionHeight = bottomPadding + PageVerticalPadding,
     ) { innerPadding, scrollBehavior ->
         // 今日来源快捷切换：与搜索页同款下拉，切换后立即重载今日内容
         val todaySourceOptions = com.app.market.domain.model.market.AppSource.orderLikeUpdateSources(

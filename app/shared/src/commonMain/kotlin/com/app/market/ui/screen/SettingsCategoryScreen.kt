@@ -78,8 +78,6 @@ import com.app.market.resources.installer_section_summary
 import com.app.market.resources.nav_search
 import com.app.market.resources.nav_today
 import com.app.market.resources.nav_updates
-import com.app.market.resources.oobe_reopen
-import com.app.market.resources.oobe_reopen_summary
 import com.app.market.resources.remove_search_ads
 import com.app.market.resources.remove_search_ads_summary
 import com.app.market.resources.saved_packages
@@ -172,7 +170,6 @@ fun SettingsCategoryScreen(
     onNavigateGithubMirror: () -> Unit,
     onNavigateMisc: () -> Unit,
     onNavigateTranslation: () -> Unit,
-    onOpenOobe: () -> Unit = {},
 ) {
     val uiPlatform = koinInject<UiPlatform>()
     val releaseToken = koinInject<ReleaseTokenRepository>()
@@ -661,11 +658,6 @@ fun SettingsCategoryScreen(
                                 onClick = onNavigateDeviceProfile,
                             )
                             // 「主题」入口已在设置主页，这里不再重复
-                            ArrowPreference(
-                                title = stringResource(Res.string.oobe_reopen),
-                                summary = stringResource(Res.string.oobe_reopen_summary),
-                                onClick = onOpenOobe,
-                            )
                             ArrowPreference(
                                 title = stringResource(Res.string.about),
                                 summary = stringResource(Res.string.about_summary),
