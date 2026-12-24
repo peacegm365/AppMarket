@@ -331,6 +331,7 @@ fun App(
                                 }
                                 if (oobeVisibility.showOnboarding) {
                                     OobeScreen(
+                                        animateWelcome = !oobeCompleted,
                                         onComplete = {
                                             appCoroutineScope.launch {
                                                 themePrefs.setOobeCompleted(true)
