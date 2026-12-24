@@ -374,7 +374,11 @@ internal fun GlassTopAppBarIconButton(
 ) {
     val imageBackgroundActive = isGlassMode()
     if (!imageBackgroundActive) {
-        GlassIconButton(onClick = onClick, modifier = modifier) { content() }
+        GlassIconButton(
+            onClick = onClick,
+            modifier = modifier,
+            size = GlassTopAppBarDefaults.ButtonSize,
+        ) { content() }
     } else {
         val button: @Composable () -> Unit = {
             GlassIconButton(
