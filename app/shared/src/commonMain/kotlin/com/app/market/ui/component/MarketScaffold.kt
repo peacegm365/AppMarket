@@ -66,8 +66,11 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.RectangleShape
 import com.app.market.ui.theme.isGlassMode
 import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.ProgressiveBlur
+import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
@@ -125,7 +128,9 @@ internal fun MarketGlassTopAppBar(
     bottomContent: @Composable () -> Unit = {},
 ) {
     val resolvedBackgroundAlpha = backgroundAlpha ?: { 1f }
-    val useBarBackdrop = !glassMode || (blurEnabled && wallpaperBackdrop != null && backdrop != null)
+    val wallpaperBlurAlpha = remember(scrollBehavior, isContentScrolled) {
+        { scrollBehavior?.state?.collapsedFraction?.coerceIn(0f, 1f) ?: if (isContentScrolled) 1f else 0f }
+    }
     val bandColor = if (glassMode) Color.Transparent else surfaceColor
     val bandBrush = remember(bandColor) { GlassTopAppBarDefaults.bandBrush(bandColor) }
     val wrapWallPaperControls = wrapWallpaperControls && glassMode && wallpaperBackdrop != null && backdrop != null
@@ -147,6 +152,18 @@ internal fun MarketGlassTopAppBar(
     }
 
     Box(modifier) {
+        if (glassMode && blurEnabled && wallpaperBackdrop != null && backdrop != null) {
+            Box(
+                Modifier.matchParentSize()
+                    .graphicsLayer { alpha = wallpaperBlurAlpha().coerceIn(0f, 1f) }
+                    .progressiveTextureBlur(
+                        backdrop = backdrop,
+                        shape = RectangleShape,
+                        gradient = ProgressiveBlur.Top.copy(curve = 0.6f),
+                        blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
+                    ),
+            )
+        }
         CompositionLocalProvider(
             LocalTopBarCapsuleBackdrop provides if (glassMode && wallpaperBackdrop != null) backdrop else null,
         ) {
@@ -156,8 +173,8 @@ internal fun MarketGlassTopAppBar(
                 largeTitle = largeTitle,
                 scrollBehavior = scrollBehavior,
                 isContentScrolled = isContentScrolled,
-                backdrop = if (useBarBackdrop) backdrop else null,
-                progressiveBlur = blurEnabled && useBarBackdrop,
+                backdrop = if (glassMode) null else backdrop,
+                progressiveBlur = blurEnabled && !glassMode,
                 bandBrush = bandBrush,
                 defaultWindowInsetsPadding = defaultWindowInsetsPadding,
                 titleAlpha = titleAlpha,
@@ -355,26 +372,25 @@ internal fun GlassTopAppBarIconButton(
     capsuleAlpha: Float = 1f,
     content: @Composable () -> Unit,
 ) {
-    if (!isGlassMode()) {
-        GlassIconButton(onClick = onClick, modifier = modifier) { content() }
-        return
-    }
-    WallpaperTopBarCapsule(
-        backdrop = if (useWallpaperCapsule) LocalTopBarCapsuleBackdrop.current else null,
-        capsuleAlpha = capsuleAlpha,
-    ) {
+    val imageBackgroundActive = isGlassMode()
+    val button: @Composable () -> Unit = {
         GlassIconButton(
             onClick = onClick,
             modifier = modifier,
             size = GlassTopAppBarDefaults.ButtonSize,
             surfaceAlpha = 0f,
-            fill = Color.Transparent,
-            stroke = null,
+            fill = if (imageBackgroundActive) Color.Transparent else GlassTopAppBarDefaults.buttonFill(),
+            stroke = if (imageBackgroundActive) null else GlassTopAppBarDefaults.buttonStroke(),
             shadow = null,
         ) {
             content()
         }
     }
+    WallpaperTopBarCapsule(
+        backdrop = if (useWallpaperCapsule) LocalTopBarCapsuleBackdrop.current else null,
+        capsuleAlpha = capsuleAlpha,
+        content = button,
+    )
 }
 
 @Composable
