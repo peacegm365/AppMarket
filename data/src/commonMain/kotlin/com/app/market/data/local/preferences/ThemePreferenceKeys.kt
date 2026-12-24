@@ -15,6 +15,8 @@ object ThemePreferenceKeys {
     val EnableNavigationBadge = BooleanPreferenceKey(NS, "enable_navigation_badge", true)
     val NavRailExpanded = BooleanPreferenceKey(NS, "nav_rail_expanded")
     val EnablePredictiveBack = BooleanPreferenceKey(NS, "enable_predictive_back")
+    /** 首次使用引导完成状态。 */
+    val OobeCompleted = BooleanPreferenceKey(NS, "oobe_completed")
     val PageScale = StringPreferenceKey(NS, "page_scale")
     val ColorMode = StringPreferenceKey(NS, "color_mode")
     val ColorSource = StringPreferenceKey(NS, "color_source")

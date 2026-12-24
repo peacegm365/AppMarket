@@ -94,6 +94,19 @@
     <!-- Settings -->
     <string name="settings">设置</string>
     <string name="general">通用</string>
+    <string name="oobe_page_count">第 %1$d / %2$d 步</string>
+    <string name="oobe_skip">跳过</string>
+    <string name="oobe_back">上一步</string>
+    <string name="oobe_next">下一步</string>
+    <string name="oobe_finish">开始使用</string>
+    <string name="oobe_welcome_title">欢迎使用 AppMarket</string>
+    <string name="oobe_welcome_description">一站发现、下载和更新你需要的应用。</string>
+    <string name="oobe_discover_title">跨来源发现应用</string>
+    <string name="oobe_discover_description">从多个应用来源浏览应用与游戏，查看详细信息后再决定是否下载。</string>
+    <string name="oobe_manage_title">更新与下载集中管理</string>
+    <string name="oobe_manage_description">查看可用更新，并跟踪下载、安装和历史记录。</string>
+    <string name="oobe_reopen">重新查看使用引导</string>
+    <string name="oobe_reopen_summary">再次浏览 AppMarket 的主要功能介绍</string>
     <string name="theme">主题</string>
     <string name="theme_summary">外观与导航行为</string>
     <string name="theme_enable_blur">模糊</string>

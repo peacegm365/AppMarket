@@ -93,6 +93,7 @@ fun AppNavigation(
     onExternalDownloadsConsumed: () -> Unit = {},
     externalManualQuery: String? = null,
     onExternalManualConsumed: (String) -> Unit = {},
+    onOpenOobe: () -> Unit = {},
 ) {
     val backStack = rememberNavBackStack<Route>(Route.Main)
     val navigator = remember { Navigator(backStack) }
@@ -394,6 +395,7 @@ fun AppNavigation(
                     onNavigateGithubMirror = { navigator.push(Route.GithubMirrorSettings) },
                     onNavigateMisc = { navigator.push(Route.MiscSettings) },
                     onNavigateTranslation = { navigator.push(Route.TranslationSettings) },
+                    onOpenOobe = onOpenOobe,
                 )
             }
         }

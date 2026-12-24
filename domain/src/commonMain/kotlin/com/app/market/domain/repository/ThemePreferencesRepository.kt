@@ -19,6 +19,8 @@ interface ThemePreferencesRepository {
     val enableNavigationBadge: StateFlow<Boolean>
     val navRailExpanded: StateFlow<Boolean>
     val enablePredictiveBack: StateFlow<Boolean>
+    /** 是否已完成首次使用引导。 */
+    val oobeCompleted: StateFlow<Boolean>
     val pageScale: StateFlow<Float>
     val colorMode: StateFlow<ThemeColorMode>
     val colorSource: StateFlow<ThemeColorSource>
@@ -42,6 +44,7 @@ interface ThemePreferencesRepository {
     suspend fun setEnableNavigationBadge(value: Boolean)
     suspend fun setNavRailExpanded(value: Boolean)
     suspend fun setEnablePredictiveBack(value: Boolean)
+    suspend fun setOobeCompleted(value: Boolean)
     /** 底栏内容缩放：1f = 默认。OS4 与「经典」底栏各存一份。 */
     val bottomBarScaleOs4: StateFlow<Float>
     val bottomBarScaleClassic: StateFlow<Float>

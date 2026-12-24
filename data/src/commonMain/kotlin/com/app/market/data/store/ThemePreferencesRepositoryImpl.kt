@@ -42,6 +42,8 @@ internal class ThemePreferencesRepositoryImpl(
     override val navRailExpanded: StateFlow<Boolean> = _navRailExpanded.asStateFlow()
     private val _enablePredictiveBack = MutableStateFlow(false)
     override val enablePredictiveBack: StateFlow<Boolean> = _enablePredictiveBack.asStateFlow()
+    private val _oobeCompleted = MutableStateFlow(false)
+    override val oobeCompleted: StateFlow<Boolean> = _oobeCompleted.asStateFlow()
     private val _pageScale = MutableStateFlow(1f)
     override val pageScale: StateFlow<Float> = _pageScale.asStateFlow()
     private val _bottomBarScaleOs4 = MutableStateFlow(1f)
@@ -103,6 +105,9 @@ internal class ThemePreferencesRepositoryImpl(
             observe("enablePredictiveBack", preferences.observe(ThemePreferenceKeys.EnablePredictiveBack)) {
                 _enablePredictiveBack.value = it
                 platformPreferences.setPredictiveBackEnabled(it)
+            },
+            observe("oobeCompleted", preferences.observe(ThemePreferenceKeys.OobeCompleted)) {
+                _oobeCompleted.value = it
             },
             observe("pageScale", preferences.observe(ThemePreferenceKeys.PageScale)) {
                 _pageScale.value = it?.toFloatOrNull()?.coerceIn(0.8f, 1.1f) ?: 1f
@@ -209,6 +214,9 @@ internal class ThemePreferencesRepositoryImpl(
         platformPreferences.setPredictiveBackEnabled(value)
         preferences.put(ThemePreferenceKeys.EnablePredictiveBack, value)
     }
+
+    override suspend fun setOobeCompleted(value: Boolean) =
+        preferences.put(ThemePreferenceKeys.OobeCompleted, value)
 
     override suspend fun setPageScale(value: Float) =
         preferences.put(ThemePreferenceKeys.PageScale, value.coerceIn(0.8f, 1.1f).toString())
