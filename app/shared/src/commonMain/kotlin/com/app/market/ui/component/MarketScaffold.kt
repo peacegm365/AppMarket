@@ -316,7 +316,7 @@ fun CollapsibleContentTopAppBar(
                     modifier = if (applyWindowInsets) Modifier else Modifier.offset {
                         IntOffset(0, -systemTopInsetPx)
                     },
-                    expandable = false,
+                    expandable = true,
                     defaultWindowInsetsPadding = false,
                     titleAlpha = { compactTitleAlpha.value },
                     navigationIcon = { navigationIcon(compactTitleAlpha.value) },
@@ -373,24 +373,28 @@ internal fun GlassTopAppBarIconButton(
     content: @Composable () -> Unit,
 ) {
     val imageBackgroundActive = isGlassMode()
-    val button: @Composable () -> Unit = {
-        GlassIconButton(
-            onClick = onClick,
-            modifier = modifier,
-            size = GlassTopAppBarDefaults.ButtonSize,
-            surfaceAlpha = 0f,
-            fill = if (imageBackgroundActive) Color.Transparent else GlassTopAppBarDefaults.buttonFill(),
-            stroke = if (imageBackgroundActive) null else GlassTopAppBarDefaults.buttonStroke(),
-            shadow = null,
-        ) {
-            content()
+    if (!imageBackgroundActive) {
+        GlassIconButton(onClick = onClick, modifier = modifier) { content() }
+    } else {
+        val button: @Composable () -> Unit = {
+            GlassIconButton(
+                onClick = onClick,
+                modifier = modifier,
+                size = GlassTopAppBarDefaults.ButtonSize,
+                surfaceAlpha = 0f,
+                fill = Color.Transparent,
+                stroke = null,
+                shadow = null,
+            ) {
+                content()
+            }
         }
+        WallpaperTopBarCapsule(
+            backdrop = if (useWallpaperCapsule) LocalTopBarCapsuleBackdrop.current else null,
+            capsuleAlpha = capsuleAlpha,
+            content = button,
+        )
     }
-    WallpaperTopBarCapsule(
-        backdrop = if (useWallpaperCapsule) LocalTopBarCapsuleBackdrop.current else null,
-        capsuleAlpha = capsuleAlpha,
-        content = button,
-    )
 }
 
 @Composable
