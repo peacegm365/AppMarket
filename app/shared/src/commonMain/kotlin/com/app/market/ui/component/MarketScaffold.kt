@@ -316,7 +316,7 @@ fun CollapsibleContentTopAppBar(
                     modifier = if (applyWindowInsets) Modifier else Modifier.offset {
                         IntOffset(0, -systemTopInsetPx)
                     },
-                    expandable = true,
+                    expandable = false,
                     defaultWindowInsetsPadding = false,
                     titleAlpha = { compactTitleAlpha.value },
                     navigationIcon = { navigationIcon(compactTitleAlpha.value) },
