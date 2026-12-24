@@ -93,23 +93,11 @@
     <!-- Settings -->
     <string name="settings">Settings</string>
     <string name="general">General</string>
-    <string name="oobe_back">Back</string>
     <string name="oobe_continue">Continue</string>
-    <string name="oobe_next">Next</string>
     <string name="oobe_start">Get started</string>
-    <string name="oobe_welcome_description">Discover and manage apps from the sources you use.</string>
-    <string name="oobe_features_title">From discovery to updates, all in one place</string>
-    <string name="oobe_features_summary">Find apps, review their details, and manage downloads and updates in AppMarket.</string>
-    <string name="oobe_feature_discover_title">Discover apps across sources</string>
-    <string name="oobe_feature_discover_summary">Search apps and games from multiple app stores.</string>
-    <string name="oobe_feature_detail_title">Review app details</string>
-    <string name="oobe_feature_detail_summary">Check app information and available versions before downloading.</string>
-    <string name="oobe_feature_manage_title">Manage updates and downloads</string>
-    <string name="oobe_feature_manage_summary">Track available updates, downloads, installations, and history.</string>
     <string name="oobe_complete_title">You're all set</string>
-    <string name="oobe_complete_description">Start exploring the apps you need.</string>
     <string name="oobe_reopen">View the welcome guide again</string>
-    <string name="oobe_reopen_summary">Review the main features of AppMarket</string>
+    <string name="oobe_reopen_summary">Review the AppMarket welcome guide</string>
     <string name="theme">Theme</string>
     <string name="theme_summary">Appearance and navigation behavior</string>
     <string name="theme_enable_blur">Blur</string>
