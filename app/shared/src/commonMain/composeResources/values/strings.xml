@@ -93,18 +93,13 @@
     <!-- Settings -->
     <string name="settings">Settings</string>
     <string name="general">General</string>
-    <string name="oobe_continue">Continue</string>
-    <string name="oobe_start">Get started</string>
-    <string name="oobe_complete_title">You're all set</string>
+    <string name="oobe_continue">Next</string>
     <string name="oobe_install_permission_title">Choose an installation method</string>
-    <string name="oobe_install_permission_summary">Choose how AppMarket installs apps. Only the selected method is requested; you can skip and keep using the existing method.</string>
-    <string name="oobe_install_authorize">Authorize and continue</string>
     <string name="oobe_install_authorizing">Requesting authorization…</string>
     <string name="oobe_install_skip">Skip authorization</string>
     <string name="oobe_install_permission_denied">Authorization was not granted or the service is unavailable. Choose another method or skip; your saved method was not changed.</string>
-    <string name="oobe_page_cache">Page cache</string>
     <string name="oobe_reopen">oobe</string>
-    <string name="oobe_reopen_summary">Review installation permissions, theme and general settings</string>
+    <string name="oobe_reopen_summary">Choose an installation method and check permissions</string>
     <string name="theme">Theme</string>
     <string name="theme_summary">Appearance and navigation behavior</string>
     <string name="theme_enable_blur">Blur</string>

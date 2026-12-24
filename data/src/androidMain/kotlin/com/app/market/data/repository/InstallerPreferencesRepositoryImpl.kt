@@ -30,12 +30,19 @@ internal class InstallerPreferencesRepositoryImpl(
     }
 
     override suspend fun requestInstallModeAuthorization(mode: InstallerMode): Boolean = when (mode) {
-        InstallerMode.STANDARD -> context.checkSelfPermission(android.Manifest.permission.INSTALL_PACKAGES) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED || context.packageManager.canRequestPackageInstalls()
+        InstallerMode.STANDARD -> isSystemInstallerAvailable() || context.packageManager.canRequestPackageInstalls()
         InstallerMode.SYSTEM -> isSystemInstallerAvailable()
-        InstallerMode.ROOT -> installerPrivileges().rootAvailable
-        InstallerMode.SHIZUKU -> requestAuthorization { ensureShizukuPermission() }
-        InstallerMode.DHIZUKU -> requestAuthorization { ensureDhizukuPermission(context) }
+        InstallerMode.ROOT -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            hasRootAccess(privilegeCommand())
+        }
+        InstallerMode.SHIZUKU -> requestAuthorization {
+            ensureShizukuPermission()
+            check(rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        }
+        InstallerMode.DHIZUKU -> requestAuthorization {
+            ensureDhizukuPermission(context)
+            check(com.rosan.dhizuku.api.Dhizuku.isPermissionGranted())
+        }
         InstallerMode.THIRD_PARTY -> thirdPartyInstallerPackage().isNotBlank()
     }
 
@@ -48,12 +55,9 @@ internal class InstallerPreferencesRepositoryImpl(
         false
     }
 
-    private fun isSystemInstallerAvailable(): Boolean = runCatching {
-        val info = context.packageManager.getApplicationInfo(context.packageName, 0)
-        (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
-            context.checkSelfPermission("android.permission.INSTALL_PACKAGES") ==
+    private fun isSystemInstallerAvailable(): Boolean =
+        context.checkSelfPermission(android.Manifest.permission.INSTALL_PACKAGES) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
-    }.getOrDefault(false)
 
     override suspend fun thirdPartyInstallerPackage(): String =
         preferences.read(InstallerPreferenceKeys.ThirdPartyInstallerPackage).orEmpty()
@@ -105,18 +109,21 @@ internal class InstallerPreferencesRepositoryImpl(
         return stored
     }
 
+    private fun hasRootAccess(command: String): Boolean =
+        runCatching {
+            val process = ProcessBuilder(command, "-c", "id")
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            process.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)
+            process.destroy()
+            output.contains("uid=0")
+        }.getOrDefault(false)
+
     override suspend fun installerPrivileges(): com.app.market.domain.model.installer.InstallerPrivileges =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val command = runCatching { privilegeCommand() }.getOrDefault("su")
-            val root = runCatching {
-                val process = ProcessBuilder(command, "-c", "id")
-                    .redirectErrorStream(true)
-                    .start()
-                val output = process.inputStream.bufferedReader().use { it.readText() }
-                process.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)
-                process.destroy()
-                output.contains("uid=0")
-            }.getOrDefault(false)
+            val root = hasRootAccess(command)
             val rootManager = if (!root) "" else detectRootManager(command)
             val shizuku = runCatching {
                 val cls = Class.forName("rikka.shizuku.Shizuku")

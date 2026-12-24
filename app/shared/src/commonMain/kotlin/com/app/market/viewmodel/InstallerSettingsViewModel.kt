@@ -75,22 +75,44 @@ class InstallerSettingsViewModel(
     )
     val uiState: StateFlow<InstallerSettingsUiState> = _uiState.asStateFlow()
 
-    init {
-        viewModelScope.launch {
-            // 偏好读取链路上任何一环抛错都不应让设置页崩溃：失败即保留默认值
-            runCatchingCancellable { loadInitialState() }
-        }
+    private val initialLoad = viewModelScope.launch {
+        runCatchingCancellable { loadInitialState() }
     }
 
     private val _privileges = MutableStateFlow(com.app.market.domain.model.installer.InstallerPrivileges())
     val privileges: StateFlow<com.app.market.domain.model.installer.InstallerPrivileges> =
         _privileges.asStateFlow()
 
-    init {
-        viewModelScope.launch {
-            _privileges.value = runCatching { controller.installerPrivileges() }
-                .getOrDefault(com.app.market.domain.model.installer.InstallerPrivileges())
+    // A full probe can display a root prompt. Only run it on the installer settings screen.
+    suspend fun refreshPrivileges() {
+        _privileges.value = runCatchingCancellable { controller.installerPrivileges() }
+            .getOrDefault(com.app.market.domain.model.installer.InstallerPrivileges())
+    }
+
+    suspend fun initialInstallerSelection(): InstallerSettingsUiState {
+        initialLoad.join()
+        val candidates = discovery.listCandidates()
+        return uiState.value.copy(installerCandidates = candidates, showInstallerPicker = false)
+    }
+
+    suspend fun authorizeSelection(selection: InstallerSettingsUiState): Boolean {
+        val mode = selection.mode
+        if (mode == InstallerMode.THIRD_PARTY) {
+            val target = selection.thirdPartyInstallerPackage
+            if (target.isBlank() || discovery.listCandidates().none { it.packageName == target }) return false
+            controller.setThirdPartyInstallerPackage(target)
+        } else if (!controller.requestInstallModeAuthorization(mode)) {
+            return false
         }
+        controller.setMode(mode)
+        _uiState.update {
+            it.copy(
+                mode = mode,
+                installerCandidates = selection.installerCandidates,
+                thirdPartyInstallerPackage = selection.thirdPartyInstallerPackage,
+            )
+        }
+        return true
     }
 
     private suspend fun loadInitialState() {

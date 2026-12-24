@@ -94,18 +94,13 @@
     <!-- Settings -->
     <string name="settings">设置</string>
     <string name="general">通用</string>
-    <string name="oobe_continue">继续</string>
-    <string name="oobe_start">开始使用</string>
-    <string name="oobe_complete_title">准备就绪</string>
+    <string name="oobe_continue">下一步</string>
     <string name="oobe_install_permission_title">选择安装方式</string>
-    <string name="oobe_install_permission_summary">选择 AppMarket 安装应用时使用的方式。只会请求所选方式所需的授权；也可以跳过并保留现有设置。</string>
-    <string name="oobe_install_authorize">授权并继续</string>
     <string name="oobe_install_authorizing">正在请求授权…</string>
     <string name="oobe_install_skip">跳过授权</string>
     <string name="oobe_install_permission_denied">未获授权或对应服务不可用。你可以改选其他方式或跳过；当前保存的方式不会更改。</string>
-    <string name="oobe_page_cache">页面缓存</string>
     <string name="oobe_reopen">oobe</string>
-    <string name="oobe_reopen_summary">重新配置安装权限、主题和常规设置</string>
+    <string name="oobe_reopen_summary">重新选择安装方式并检查授权</string>
     <string name="theme">主题</string>
     <string name="theme_summary">外观与导航行为</string>
     <string name="theme_enable_blur">模糊</string>

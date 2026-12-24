@@ -74,6 +74,9 @@ import com.app.market.ui.component.AppTextField
 import com.app.market.ui.component.AppRadioButtonPreference
 import com.app.market.ui.component.MarketScaffold
 import com.app.market.ui.component.PageVerticalPadding
+import com.app.market.domain.model.installer.InstallerCandidate
+import com.app.market.domain.model.installer.InstallerPrivileges
+import com.app.market.viewmodel.InstallerSettingsUiState
 import com.app.market.viewmodel.InstallerSettingsViewModel
 import org.jetbrains.compose.resources.stringResource
 import com.app.market.ui.component.BackgroundAwareCard as Card
@@ -97,6 +100,7 @@ fun InstallerSettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val privileges by viewModel.privileges.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) { viewModel.refreshPrivileges() }
 
     MarketScaffold(
         title = stringResource(Res.string.installer_section),
@@ -119,64 +123,7 @@ fun InstallerSettingsScreen(
             ),
         ) {
             item(key = "mode") {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    InstallerModeRow(
-                        label = stringResource(Res.string.installer_mode_default),
-                        summary = stringResource(Res.string.installer_mode_default_summary),
-                        selected = state.mode == InstallerMode.STANDARD,
-                        onClick = { viewModel.setMode(InstallerMode.STANDARD) },
-                    )
-                    InstallerModeRow(
-                        label = stringResource(Res.string.installer_mode_system),
-                        summary = if (privileges.systemAvailable) {
-                            "正在作为系统应用运行"
-                        } else {
-                            stringResource(Res.string.installer_mode_system_summary)
-                        },
-                        selected = state.mode == InstallerMode.SYSTEM,
-                        onClick = { viewModel.setMode(InstallerMode.SYSTEM) },
-                    )
-                    InstallerModeRow(
-                        label = stringResource(Res.string.installer_mode_root),
-                        summary = if (privileges.rootAvailable) {
-                            "可用（${privileges.rootManager}）"
-                        } else {
-                            stringResource(Res.string.installer_mode_root_summary)
-                        },
-                        selected = state.mode == InstallerMode.ROOT,
-                        onClick = { viewModel.setMode(InstallerMode.ROOT) },
-                    )
-                    InstallerModeRow(
-                        label = stringResource(Res.string.installer_mode_shizuku),
-                        summary = if (privileges.shizukuAvailable) {
-                            "可用（Shizuku）"
-                        } else {
-                            stringResource(Res.string.installer_mode_shizuku_summary)
-                        },
-                        selected = state.mode == InstallerMode.SHIZUKU,
-                        onClick = { viewModel.setMode(InstallerMode.SHIZUKU) },
-                    )
-                    InstallerModeRow(
-                        label = stringResource(Res.string.installer_mode_dhizuku),
-                        summary = if (privileges.dhizukuAvailable) {
-                            "可用（Dhizuku）"
-                        } else {
-                            stringResource(Res.string.installer_mode_dhizuku_summary)
-                        },
-                        selected = state.mode == InstallerMode.DHIZUKU,
-                        onClick = { viewModel.setMode(InstallerMode.DHIZUKU) },
-                    )
-                    val selectedInstaller = state.installerCandidates.firstOrNull {
-                        it.packageName == state.thirdPartyInstallerPackage
-                    }
-                    InstallerModeRow(
-                        label = stringResource(Res.string.installer_mode_third_party),
-                        summary = selectedInstaller?.label
-                            ?: stringResource(Res.string.installer_mode_third_party_summary),
-                        selected = state.mode == InstallerMode.THIRD_PARTY,
-                        onClick = viewModel::showThirdPartyInstallerPicker,
-                    )
-                }
+                InstallerModeCard(state, privileges, viewModel::setMode)
             }
 
             item(key = "options") {
@@ -329,10 +276,85 @@ fun InstallerSettingsScreen(
         }
     }
 
+    InstallerPicker(state, viewModel::dismissThirdPartyInstallerPicker, viewModel::selectThirdPartyInstaller)
+}
+
+@Composable
+internal fun InstallerModeCard(
+    state: InstallerSettingsUiState,
+    privileges: InstallerPrivileges,
+    onMode: (InstallerMode) -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        InstallerModeRow(
+            label = stringResource(Res.string.installer_mode_default),
+            summary = stringResource(Res.string.installer_mode_default_summary),
+            selected = state.mode == InstallerMode.STANDARD,
+            onClick = { onMode(InstallerMode.STANDARD) },
+        )
+        InstallerModeRow(
+            label = stringResource(Res.string.installer_mode_system),
+            summary = if (privileges.systemAvailable) {
+                "正在作为系统应用运行"
+            } else {
+                stringResource(Res.string.installer_mode_system_summary)
+            },
+            selected = state.mode == InstallerMode.SYSTEM,
+            onClick = { onMode(InstallerMode.SYSTEM) },
+        )
+        InstallerModeRow(
+            label = stringResource(Res.string.installer_mode_root),
+            summary = if (privileges.rootAvailable) {
+                "可用（${privileges.rootManager}）"
+            } else {
+                stringResource(Res.string.installer_mode_root_summary)
+            },
+            selected = state.mode == InstallerMode.ROOT,
+            onClick = { onMode(InstallerMode.ROOT) },
+        )
+        InstallerModeRow(
+            label = stringResource(Res.string.installer_mode_shizuku),
+            summary = if (privileges.shizukuAvailable) {
+                "可用（Shizuku）"
+            } else {
+                stringResource(Res.string.installer_mode_shizuku_summary)
+            },
+            selected = state.mode == InstallerMode.SHIZUKU,
+            onClick = { onMode(InstallerMode.SHIZUKU) },
+        )
+        InstallerModeRow(
+            label = stringResource(Res.string.installer_mode_dhizuku),
+            summary = if (privileges.dhizukuAvailable) {
+                "可用（Dhizuku）"
+            } else {
+                stringResource(Res.string.installer_mode_dhizuku_summary)
+            },
+            selected = state.mode == InstallerMode.DHIZUKU,
+            onClick = { onMode(InstallerMode.DHIZUKU) },
+        )
+        val selectedInstaller = state.installerCandidates.firstOrNull {
+            it.packageName == state.thirdPartyInstallerPackage
+        }
+        InstallerModeRow(
+            label = stringResource(Res.string.installer_mode_third_party),
+            summary = selectedInstaller?.label
+                ?: stringResource(Res.string.installer_mode_third_party_summary),
+            selected = state.mode == InstallerMode.THIRD_PARTY,
+            onClick = { onMode(InstallerMode.THIRD_PARTY) },
+        )
+    }
+}
+
+@Composable
+internal fun InstallerPicker(
+    state: InstallerSettingsUiState,
+    onDismiss: () -> Unit,
+    onSelect: (InstallerCandidate) -> Unit,
+) {
     PopupTheme { GlassAwareDialog(
         show = state.showInstallerPicker,
         title = stringResource(Res.string.installer_pick),
-        onDismissRequest = viewModel::dismissThirdPartyInstallerPicker,
+        onDismissRequest = onDismiss,
         insideMargin = DpSize(0.dp, 24.dp),
     ) {
         Column(
@@ -358,14 +380,14 @@ fun InstallerSettingsScreen(
                             summary = candidate.packageName,
                             selected = candidate.packageName == state.thirdPartyInstallerPackage,
                             insideMargin = PaddingValues(24.dp, 16.dp),
-                            onClick = { viewModel.selectThirdPartyInstaller(candidate) },
+                            onClick = { onSelect(candidate) },
                         )
                     }
                 }
             }
             AppTextButton(
                 text = stringResource(Res.string.cancel),
-                onClick = viewModel::dismissThirdPartyInstallerPicker,
+                onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
             )
         }
