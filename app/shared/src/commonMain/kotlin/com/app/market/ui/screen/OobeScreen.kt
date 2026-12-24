@@ -4,7 +4,13 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -23,7 +29,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -43,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -99,7 +103,14 @@ import com.app.market.resources.oobe_install_permission_summary
 import com.app.market.resources.oobe_install_permission_title
 import com.app.market.resources.oobe_install_skip
 import com.app.market.resources.oobe_start
-import com.app.market.ui.component.AppButton
+import com.app.market.ui.component.LocalPageGlassBackdrop
+import com.app.market.ui.component.OobeGlassGroup
+import com.app.market.ui.component.OobeGlassAction
+import com.app.market.ui.component.OobeGlassArrow
+import com.app.market.ui.component.rememberOobeShader
+import com.app.market.ui.theme.LocalAppDarkTheme
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import com.app.market.ui.component.AppIcons
 import com.app.market.ui.component.AppRadioButtonPreference
 import com.app.market.ui.component.AppTextButton
@@ -127,53 +138,50 @@ fun OobeScreen(
 ) {
     val platform = koinInject<UiPlatform>()
     var stage by rememberSaveable { mutableIntStateOf(0) }
-    val hasAppBackground = LocalAppBackgroundImage.current != null
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .then(
-                if (hasAppBackground) Modifier
-                else Modifier.background(MiuixTheme.colorScheme.background),
-            ),
-    ) {
+    val backdrop = rememberLayerBackdrop()
+    // Keep the settings route underneath for manual replay, but never sample or tap through to it.
+    Box(Modifier.fillMaxSize().clipToBounds().pointerInput(Unit) {
+        awaitPointerEventScope { while (true) awaitPointerEvent() }
+    }) {
         OobeColorFlow(
             showAdmission = stage == 0,
-            modifier = Modifier.fillMaxSize(),
+            setup = stage in 1..3,
+            modifier = Modifier.fillMaxSize().layerBackdrop(backdrop).background(MiuixTheme.colorScheme.background),
         )
-        AnimatedContent(
-            targetState = stage,
-            transitionSpec = {
-                val origin = TransformOrigin(0.5f, 0.88f)
-                (scaleIn(
-                    animationSpec = tween(520, easing = FastOutSlowInEasing),
-                    initialScale = 0.08f,
-                    transformOrigin = origin,
-                ) + fadeIn(tween(320))) togetherWith
-                    (scaleOut(
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                        targetScale = 0.92f,
-                        transformOrigin = origin,
-                    ) + fadeOut(tween(240)))
-            },
-            label = "oobe-button-scale-transition",
-        ) { currentStage ->
-            when (currentStage) {
-                0 -> OobeWelcomePage(
-                    animateEntrance = true,
-                    onContinue = { stage = if (platform.packageInstallationSupported) 1 else 2 },
-                )
-                1 -> OobeInstallPermissionPage(
-                    onContinue = { stage = 2 },
-                    onSkip = { stage = 2 },
-                )
-                2 -> OobeSettingsPage(stringResource(Res.string.theme), onContinue = { stage = 3 }) {
-                    OobeThemeSettings()
+        CompositionLocalProvider(LocalPageGlassBackdrop provides backdrop) {
+            AnimatedContent(
+                targetState = stage,
+                transitionSpec = {
+                    if (initialState == 0) {
+                        (scaleIn(
+                            animationSpec = tween(520, easing = FastOutSlowInEasing),
+                            initialScale = 0.08f,
+                            transformOrigin = TransformOrigin(0.5f, 0.88f),
+                        ) + fadeIn(tween(320, delayMillis = 140))) togetherWith fadeOut(tween(140))
+                    } else {
+                        slideInHorizontally(tween(400, easing = FastOutSlowInEasing)) { it } togetherWith
+                            slideOutHorizontally(tween(400, easing = FastOutSlowInEasing)) { -it }
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+                label = "oobe-pages",
+            ) { currentStage ->
+                when (currentStage) {
+                    0 -> OobeWelcomePage(
+                        onContinue = { stage = if (platform.packageInstallationSupported) 1 else 2 },
+                    )
+                    1 -> OobeInstallPermissionPage(
+                        onContinue = { stage = 2 },
+                        onSkip = { stage = 2 },
+                    )
+                    2 -> OobeSettingsPage(stringResource(Res.string.theme), onContinue = { stage = 3 }) {
+                        OobeThemeSettings()
+                    }
+                    3 -> OobeSettingsPage(stringResource(Res.string.general), onContinue = { stage = 4 }) {
+                        OobeGeneralSettings()
+                    }
+                    else -> OobeCompletePage(onComplete = onComplete)
                 }
-                3 -> OobeSettingsPage(stringResource(Res.string.general), onContinue = { stage = 4 }) {
-                    OobeGeneralSettings()
-                }
-                else -> OobeCompletePage(onComplete = onComplete)
             }
         }
     }
@@ -182,8 +190,15 @@ fun OobeScreen(
 @Composable
 private fun OobeColorFlow(
     showAdmission: Boolean,
+    setup: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val shader = rememberOobeShader()
+    val dark = LocalAppDarkTheme.current
+    val opacity by animateFloatAsState(
+        targetValue = if (dark) { if (setup) 0.21f else 0.36f } else { if (setup) 0.62f else 1f },
+        animationSpec = tween(480), label = "oobe-glow-opacity",
+    )
     val flow = rememberInfiniteTransition(label = "oobe-color-flow")
     val time by flow.animateFloat(
         initialValue = 0f,
@@ -194,7 +209,7 @@ private fun OobeColorFlow(
         ),
         label = "oobe-color-flow-time",
     )
-    val admissionTime = remember { Animatable(0f) }
+    val admissionTime = remember { Animatable(if (showAdmission) 0f else 1.6f) }
 
     LaunchedEffect(Unit) {
         admissionTime.animateTo(
@@ -204,8 +219,13 @@ private fun OobeColorFlow(
     }
 
     Canvas(modifier = modifier) {
+        if (shader != null) {
+            shader.invoke(this, if (showAdmission) max(time, admissionTime.value) else time.coerceAtLeast(1.6f), opacity)
+            return@Canvas
+        }
         drawOobeColorFlow(
             time = time,
+            opacity = opacity,
             admissionTime = admissionTime.value,
             showAdmission = showAdmission,
         )
@@ -214,13 +234,14 @@ private fun OobeColorFlow(
 
 private fun DrawScope.drawOobeColorFlow(
     time: Float,
+    opacity: Float,
     admissionTime: Float,
     showAdmission: Boolean,
 ) {
     val width = size.width
     val height = size.height
-    val radius = max(width, height) * 1.2f
-    val phase = time / 120f * (2f * PI.toFloat())
+    val radius = max(width, height) * 0.82f
+    val phase = time / 12f * (2f * PI.toFloat())
     val driftX = sin(phase.toDouble()).toFloat()
     val driftY = cos((phase * 0.73f).toDouble()).toFloat()
     val center = Offset(
@@ -239,7 +260,7 @@ private fun DrawScope.drawOobeColorFlow(
         drawRect(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0f to OobeGlowRed.copy(alpha = 0.34f),
+                    0f to OobeGlowRed.copy(alpha = 0.51f),
                     0.36f to OobeGlowMid.copy(alpha = 0.27f),
                     0.72f to OobeGlowBlue.copy(alpha = 0.2f),
                     1f to Color.Transparent,
@@ -247,19 +268,19 @@ private fun DrawScope.drawOobeColorFlow(
                 center = center,
                 radius = radius,
             ),
-            blendMode = BlendMode.Screen,
+            alpha = opacity,
         )
         drawRect(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0f to OobeGlowBlue.copy(alpha = 0.24f),
+                    0f to OobeGlowBlue.copy(alpha = 0.54f),
                     0.48f to OobeGlowMid.copy(alpha = 0.17f),
                     1f to Color.Transparent,
                 ),
                 center = secondCenter,
                 radius = radius * 0.9f,
             ),
-            blendMode = BlendMode.Screen,
+            alpha = opacity,
         )
 
         if (showAdmission && circleTime <= 1f) {
@@ -274,27 +295,28 @@ private fun DrawScope.drawOobeColorFlow(
                         (inner + span * 0.02f) to Color.Transparent,
                         (inner + span * 0.2f) to Color(0xFF803407).copy(alpha = 0.4f),
                         (inner + span * 0.48f) to Color(0xFF0018A7).copy(alpha = 0.38f),
-                        (inner + span * 0.78f) to Color(0xFF80E7A7).copy(alpha = 0.34f),
+                        (inner + span * 0.78f) to Color(0xFF80E7A7).copy(alpha = 0.51f),
                         outer to Color(0xFFFFE7A7).copy(alpha = 0.18f),
                         1f to Color.Transparent,
                     ),
-                    center = center,
+                    center = Offset(width * 0.5f, height * 0.4f),
                     radius = radius,
                 ),
-                blendMode = BlendMode.Screen,
+                alpha = opacity,
             )
         }
     }
 
-    if (revealProgress < 1f) {
+    if (showAdmission && revealProgress < 1f) {
         val revealRadius = max(width, height) * revealProgress.coerceAtLeast(0.001f)
+        val origin = Offset(width * 0.5f, height * 0.4f)
         val reveal = Path().apply {
             addOval(
                 Rect(
-                    left = center.x - revealRadius,
-                    top = center.y - revealRadius,
-                    right = center.x + revealRadius,
-                    bottom = center.y + revealRadius,
+                    left = origin.x - revealRadius,
+                    top = origin.y - revealRadius,
+                    right = origin.x + revealRadius,
+                    bottom = origin.y + revealRadius,
                 ),
             )
         }
@@ -306,35 +328,32 @@ private fun DrawScope.drawOobeColorFlow(
 
 @Composable
 private fun OobeWelcomePage(
-    animateEntrance: Boolean,
     onContinue: () -> Unit,
 ) {
-    val logoScale = remember(animateEntrance) { Animatable(if (animateEntrance) 0.5f else 1f) }
-    val logoAlpha = remember(animateEntrance) { Animatable(if (animateEntrance) 0f else 1f) }
-    val buttonScale = remember(animateEntrance) { Animatable(if (animateEntrance) 0.9f else 1f) }
-    val buttonAlpha = remember(animateEntrance) { Animatable(if (animateEntrance) 0f else 1f) }
-    var buttonEnabled by remember(animateEntrance) { mutableStateOf(!animateEntrance) }
+    val logoScale = remember { Animatable(0.5f) }
+    val logoAlpha = remember { Animatable(0f) }
+    val buttonScale = remember { Animatable(0.9f) }
+    val buttonAlpha = remember { Animatable(0f) }
+    var buttonEnabled by remember { mutableStateOf(false) }
 
-    LaunchedEffect(animateEntrance) {
-        if (animateEntrance) {
-            coroutineScope {
-                launch {
-                    logoScale.animateTo(0.95f, tween(440, easing = FastOutSlowInEasing))
-                    logoScale.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
-                }
-                launch {
-                    delay(60)
-                    logoAlpha.animateTo(1f, tween(300, easing = LinearOutSlowInEasing))
-                }
-                launch {
-                    delay(1_200)
-                    buttonAlpha.animateTo(1f, tween(500, easing = LinearOutSlowInEasing))
-                }
-                launch {
-                    delay(1_200)
-                    buttonScale.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
-                    buttonEnabled = true
-                }
+    LaunchedEffect(Unit) {
+        coroutineScope {
+            launch {
+                logoScale.animateTo(0.95f, tween(440, easing = FastOutSlowInEasing))
+                logoScale.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
+            }
+            launch {
+                delay(60)
+                logoAlpha.animateTo(1f, tween(300, easing = LinearOutSlowInEasing))
+            }
+            launch {
+                delay(1_200)
+                buttonAlpha.animateTo(1f, tween(500, easing = LinearOutSlowInEasing))
+            }
+            launch {
+                delay(1_200)
+                buttonScale.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
+                buttonEnabled = true
             }
         }
     }
@@ -343,14 +362,15 @@ private fun OobeWelcomePage(
         modifier = Modifier.fillMaxSize().systemBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.weight(3f))
         Column(
-            modifier = Modifier.graphicsLayer {
-                scaleX = logoScale.value
-                scaleY = logoScale.value
-                alpha = logoAlpha.value
-            },
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(vertical = 24.dp).graphicsLayer {
+                    scaleX = logoScale.value
+                    scaleY = logoScale.value
+                    alpha = logoAlpha.value
+                },
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             AppLauncherIcon(
                 contentDescription = stringResource(Res.string.app_name),
@@ -365,10 +385,8 @@ private fun OobeWelcomePage(
                 textAlign = TextAlign.Center,
             )
         }
-        Spacer(Modifier.weight(4f))
-        AppButton(
+        OobeGlassArrow(
             onClick = { if (buttonEnabled) onContinue() },
-            enabled = buttonEnabled,
             modifier = Modifier
                 .size(70.dp)
                 .graphicsLayer {
@@ -376,10 +394,6 @@ private fun OobeWelcomePage(
                     scaleY = buttonScale.value
                     alpha = buttonAlpha.value
                 },
-            cornerRadius = 100.dp,
-            minWidth = 70.dp,
-            minHeight = 70.dp,
-            insideMargin = androidx.compose.foundation.layout.PaddingValues(0.dp),
         ) {
             Icon(
                 imageVector = AppIcons.Basic.ArrowRight,
@@ -387,7 +401,7 @@ private fun OobeWelcomePage(
                 modifier = Modifier.size(29.dp, 20.dp),
             )
         }
-        Spacer(Modifier.weight(2f))
+        Spacer(Modifier.height(40.dp))
     }
 }
 
@@ -441,41 +455,27 @@ private fun OobeInstallPermissionPage(
         selectionLoaded = true
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .systemBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    OobeSettingsPage(
+        title = stringResource(Res.string.oobe_install_permission_title),
+        summary = stringResource(Res.string.oobe_install_permission_summary),
+        action = stringResource(if (authorizing || pendingSettings) Res.string.oobe_install_authorizing else Res.string.oobe_install_authorize),
+        enabled = selectionLoaded && !authorizing && !pendingSettings,
+        onContinue = { if (!authorizing && !pendingSettings) authorize(selectedMode) },
+        onSkip = {
+            pendingSettings = false
+            request?.cancel()
+            onSkip()
+        },
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-        ) {
-            Text(
-                text = stringResource(Res.string.oobe_install_permission_title),
-                color = MiuixTheme.colorScheme.onBackground,
-                fontSize = 27.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(Res.string.oobe_install_permission_summary),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 15.sp,
-                lineHeight = 22.sp,
-            )
-            Spacer(Modifier.height(20.dp))
-            val modes = listOf(
-                Triple(InstallerMode.STANDARD, Res.string.installer_mode_default, Res.string.installer_mode_default_summary),
-                Triple(InstallerMode.ROOT, Res.string.installer_mode_root, Res.string.installer_mode_root_summary),
-                Triple(InstallerMode.SHIZUKU, Res.string.installer_mode_shizuku, Res.string.installer_mode_shizuku_summary),
-                Triple(InstallerMode.DHIZUKU, Res.string.installer_mode_dhizuku, Res.string.installer_mode_dhizuku_summary),
-                Triple(InstallerMode.SYSTEM, Res.string.installer_mode_system, Res.string.installer_mode_system_summary),
-            )
-            modes.forEach { (mode, title, summary) ->
+        val modes = listOf(
+            Triple(InstallerMode.STANDARD, Res.string.installer_mode_default, Res.string.installer_mode_default_summary),
+            Triple(InstallerMode.ROOT, Res.string.installer_mode_root, Res.string.installer_mode_root_summary),
+            Triple(InstallerMode.SHIZUKU, Res.string.installer_mode_shizuku, Res.string.installer_mode_shizuku_summary),
+            Triple(InstallerMode.DHIZUKU, Res.string.installer_mode_dhizuku, Res.string.installer_mode_dhizuku_summary),
+            Triple(InstallerMode.SYSTEM, Res.string.installer_mode_system, Res.string.installer_mode_system_summary),
+        )
+        modes.forEach { (mode, title, summary) ->
+            OobeGlassGroup {
                 AppRadioButtonPreference(
                     title = stringResource(title),
                     summary = stringResource(summary),
@@ -489,6 +489,7 @@ private fun OobeInstallPermissionPage(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            Spacer(Modifier.height(10.dp))
         }
 
         if (authorizationFailed) {
@@ -501,41 +502,47 @@ private fun OobeInstallPermissionPage(
                 textAlign = TextAlign.Center,
             )
         }
-        AppButton(
-            text = stringResource(if (authorizing || pendingSettings) Res.string.oobe_install_authorizing else Res.string.oobe_install_authorize),
-            onClick = { if (!authorizing && !pendingSettings) authorize(selectedMode) },
-            enabled = selectionLoaded && !authorizing && !pendingSettings,
-            modifier = Modifier.fillMaxWidth(),
-            minHeight = 50.dp,
-            cornerRadius = 25.dp,
-        )
-        AppTextButton(
-            text = stringResource(Res.string.oobe_install_skip),
-            onClick = {
-                pendingSettings = false
-                request?.cancel()
-                onSkip()
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 
 @Composable
-private fun OobeSettingsPage(title: String, onContinue: () -> Unit, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp)) {
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            Text(title, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(20.dp))
-            content()
+private fun OobeSettingsPage(
+    title: String,
+    onContinue: () -> Unit,
+    summary: String? = null,
+    action: String = stringResource(Res.string.oobe_continue),
+    enabled: Boolean = true,
+    onSkip: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    Box(Modifier.fillMaxSize().systemBarsPadding(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Text(
+                    text = title, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 28.dp),
+                    color = MiuixTheme.colorScheme.onBackground, fontSize = 32.sp,
+                    lineHeight = 40.sp, fontWeight = FontWeight.SemiBold,
+                )
+                if (summary != null) {
+                    Text(
+                        text = summary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.76f),
+                        fontSize = 15.sp, lineHeight = 22.sp,
+                    )
+                }
+                Spacer(Modifier.height(24.dp))
+                content()
+                Spacer(Modifier.height(16.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+            OobeGlassAction(text = action, enabled = enabled, onClick = onContinue)
+            if (onSkip != null) {
+                AppTextButton(text = stringResource(Res.string.oobe_install_skip), onClick = onSkip)
+            }
         }
-        AppButton(
-            text = stringResource(Res.string.oobe_continue),
-            onClick = onContinue,
-            modifier = Modifier.fillMaxWidth(),
-            minHeight = 50.dp,
-            cornerRadius = 25.dp,
-        )
     }
 }
 
@@ -549,23 +556,28 @@ private fun OobeThemeSettings() {
     val style by theme.liquidBottomBarStyle.collectAsStateWithLifecycle()
     val badges by theme.enableNavigationBadge.collectAsStateWithLifecycle()
     if (LocalAppBackgroundImage.current == null) {
-        ColorModePreference(mode) { scope.launch { theme.setColorMode(it) } }
+        OobeGlassGroup {
+            ColorModePreference(mode) { scope.launch { theme.setColorMode(it) } }
+            AppSwitchPreference(
+                title = stringResource(Res.string.theme_amoled), checked = amoled,
+                onCheckedChange = { scope.launch { theme.setAmoledDark(it) } },
+            )
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    OobeGlassGroup {
+        if (isBlurSettingSupported()) {
+            AppSwitchPreference(
+                title = stringResource(Res.string.theme_enable_blur), checked = blur,
+                onCheckedChange = { scope.launch { theme.setEnableBlur(it) } },
+            )
+            BottomBarStylePreference(style) { scope.launch { theme.setLiquidBottomBarStyle(it) } }
+        }
         AppSwitchPreference(
-            title = stringResource(Res.string.theme_amoled), checked = amoled,
-            onCheckedChange = { scope.launch { theme.setAmoledDark(it) } },
+            title = stringResource(Res.string.theme_navigation_badge), checked = badges,
+            onCheckedChange = { scope.launch { theme.setEnableNavigationBadge(it) } },
         )
     }
-    if (isBlurSettingSupported()) {
-        AppSwitchPreference(
-            title = stringResource(Res.string.theme_enable_blur), checked = blur,
-            onCheckedChange = { scope.launch { theme.setEnableBlur(it) } },
-        )
-        BottomBarStylePreference(style) { scope.launch { theme.setLiquidBottomBarStyle(it) } }
-    }
-    AppSwitchPreference(
-        title = stringResource(Res.string.theme_navigation_badge), checked = badges,
-        onCheckedChange = { scope.launch { theme.setEnableNavigationBadge(it) } },
-    )
 }
 
 @Composable
@@ -583,121 +595,62 @@ private fun OobeGeneralSettings() {
     val strip by updates.stripAppNameSubtitle.collectAsStateWithLifecycle()
     val cache by updates.pageCacheEnabled.collectAsStateWithLifecycle()
     val system by updates.showSystemUpdates.collectAsStateWithLifecycle()
-    HomePagePreference(home, unavailable) { scope.launch { updates.setHomePage(it) } }
-    AppSwitchPreference(
-        title = stringResource(Res.string.strip_name_subtitle),
-        summary = stringResource(Res.string.strip_name_subtitle_summary),
-        checked = strip, onCheckedChange = { scope.launch { updates.setStripAppNameSubtitle(it) } },
-    )
-    AppSwitchPreference(
-        title = stringResource(Res.string.oobe_page_cache), checked = cache,
-        onCheckedChange = { scope.launch { updates.setPageCacheEnabled(it) } },
-    )
-    AppSwitchPreference(
-        title = stringResource(Res.string.show_system_apps),
-        summary = stringResource(Res.string.show_system_apps_summary),
-        checked = system, onCheckedChange = { scope.launch { updates.setShowSystemUpdates(it) } },
-    )
+    OobeGlassGroup {
+        HomePagePreference(home, unavailable) { scope.launch { updates.setHomePage(it) } }
+        AppSwitchPreference(
+            title = stringResource(Res.string.strip_name_subtitle),
+            summary = stringResource(Res.string.strip_name_subtitle_summary),
+            checked = strip, onCheckedChange = { scope.launch { updates.setStripAppNameSubtitle(it) } },
+        )
+    }
+    Spacer(Modifier.height(12.dp))
+    OobeGlassGroup {
+        AppSwitchPreference(
+            title = stringResource(Res.string.oobe_page_cache), checked = cache,
+            onCheckedChange = { scope.launch { updates.setPageCacheEnabled(it) } },
+        )
+        AppSwitchPreference(
+            title = stringResource(Res.string.show_system_apps),
+            summary = stringResource(Res.string.show_system_apps_summary),
+            checked = system, onCheckedChange = { scope.launch { updates.setShowSystemUpdates(it) } },
+        )
+    }
 }
 
 @Composable
 private fun OobeCompletePage(onComplete: () -> Unit) {
-    val logoOffset = remember { Animatable(100f) }
-    val logoAlpha = remember { Animatable(0f) }
-    val buttonAlpha = remember { Animatable(0f) }
-    val exitAlpha = remember { Animatable(1f) }
-    val exitScale = remember { Animatable(1f) }
-    val completionScope = rememberCoroutineScope()
-    var buttonEnabled by remember { mutableStateOf(false) }
-    var isFinishing by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        coroutineScope {
-            launch {
-                delay(300)
-                logoOffset.animateTo(0f, tween(1_500, easing = FastOutSlowInEasing))
-            }
-            launch {
-                delay(300)
-                logoAlpha.animateTo(1f, tween(1_050, easing = LinearOutSlowInEasing))
-            }
-            launch {
-                delay(1_000)
-                buttonAlpha.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
-            }
-            launch {
-                delay(2_000)
-                buttonEnabled = true
-            }
-        }
-    }
-
+    val contentAlpha = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { contentAlpha.animateTo(1f, tween(480, delayMillis = 120)) }
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .systemBarsPadding()
-            .padding(horizontal = 20.dp)
-            .graphicsLayer {
-                alpha = exitAlpha.value
-                scaleX = exitScale.value
-                scaleY = exitScale.value
-            },
+        modifier = Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.weight(1.8f))
-        Box(Modifier.weight(4f).fillMaxWidth()) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(y = logoOffset.value.dp)
-                    .graphicsLayer { alpha = logoAlpha.value },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                AppLauncherIcon(
-                    contentDescription = stringResource(Res.string.app_name),
-                    modifier = Modifier.size(90.dp),
-                )
-                Spacer(Modifier.height(20.dp))
-                Text(
-                    text = stringResource(Res.string.app_name),
-                    color = MiuixTheme.colorScheme.onBackground,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(30.dp))
-                Text(
-                    text = stringResource(Res.string.oobe_complete_title),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontSize = 24.sp,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            AppButton(
-                text = stringResource(Res.string.oobe_start),
-                onClick = {
-                    if (buttonEnabled && !isFinishing) {
-                        isFinishing = true
-                        completionScope.launch {
-                            coroutineScope {
-                                launch { exitAlpha.animateTo(0f, tween(360, easing = LinearOutSlowInEasing)) }
-                                launch { exitScale.animateTo(0.8f, tween(360, easing = FastOutSlowInEasing)) }
-                            }
-                            onComplete()
-                        }
-                    }
-                },
-                enabled = buttonEnabled && !isFinishing,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .widthIn(max = 336.dp)
-                    .padding(bottom = 44.dp)
-                    .graphicsLayer { alpha = buttonAlpha.value },
-                minHeight = 50.dp,
-                cornerRadius = 25.dp,
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(vertical = 24.dp).graphicsLayer { alpha = contentAlpha.value },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            AppLauncherIcon(
+                contentDescription = stringResource(Res.string.app_name),
+                modifier = Modifier.size(90.dp),
+            )
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = stringResource(Res.string.app_name),
+                color = MiuixTheme.colorScheme.onBackground,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(30.dp))
+            Text(
+                text = stringResource(Res.string.oobe_complete_title),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 24.sp,
+                textAlign = TextAlign.Center,
             )
         }
-        Spacer(Modifier.weight(0.2f))
+        OobeGlassAction(text = stringResource(Res.string.oobe_start), onClick = onComplete)
     }
 }
