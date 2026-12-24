@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -841,25 +842,47 @@ private fun AppDetailContent(
         remember(blocks) { blocks.chunked(6) }
     } else emptyList()
     val splitReadme = lspTab == 0 && readmeDocUrl == null && readmeSections.size > 1
+    val detailTabs = when {
+        !isRepositorySource -> emptyList()
+        current.app.source == AppSource.GITHUB -> listOf("README", "Releases")
+        else -> listOf("自述文件", "版本", "信息")
+    }
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .scrollEndHaptic()
             .overScrollVertical()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .pointerInput(lspTab, detailTabs.size) {
+                if (detailTabs.size < 2) return@pointerInput
+                var horizontalDrag = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { horizontalDrag = 0f },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        horizontalDrag += dragAmount
+                    },
+                    onDragEnd = {
+                        val threshold = size.width * 0.18f
+                        when {
+                            horizontalDrag <= -threshold && lspTab < detailTabs.lastIndex -> {
+                                onSelectLspTab(lspTab + 1)
+                            }
+                            horizontalDrag >= threshold && lspTab > 0 -> {
+                                onSelectLspTab(lspTab - 1)
+                            }
+                        }
+                    },
+                )
+            },
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(if (splitReadme) 0.dp else 20.dp),
     ) {
         if (isRepositorySource) {
             item(key = "lspTabs") {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = if (splitReadme) 20.dp else 0.dp)) {
-                    val tabs = if (current.app.source == AppSource.GITHUB) {
-                        listOf("README", "Releases")
-                    } else {
-                        listOf("自述文件", "版本", "信息")
-                    }
                     AppSegmentedCapsuleTabs(
-                        tabs = tabs,
+                        tabs = detailTabs,
                         selectedIndex = lspTab,
                         onSelect = onSelectLspTab,
                         modifier = Modifier.fillMaxWidth(),
