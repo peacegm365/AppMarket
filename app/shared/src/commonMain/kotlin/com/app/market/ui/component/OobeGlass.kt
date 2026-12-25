@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
@@ -46,10 +47,16 @@ internal fun OobeGlassArrow(modifier: Modifier, onClick: () -> Unit, content: @C
 }
 
 @Composable
-internal fun OobeGlassAction(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
+internal fun OobeGlassAction(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    backdrop: Backdrop? = LocalPageGlassBackdrop.current,
+) {
     GlassDialogButton(
         modifier = modifier.widthIn(max = 360.dp).fillMaxWidth().glassPanel(
-            backdrop = LocalPageGlassBackdrop.current,
+            backdrop = backdrop,
             shape = GlassShape(28.dp),
             style = GlassStyles.BionicMediumRegular,
             stroke = GlassTabRowDefaults.stroke(),

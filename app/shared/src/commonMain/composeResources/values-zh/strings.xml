@@ -426,6 +426,7 @@
     <string name="about_appharbor">Trove</string>
     <string name="about_fork_source">Fork 来源</string>
     <string name="about_original_upstream">原始上游</string>
+    <string name="about_license_intro_hyperceiler">欢迎引导界面、转场动画与彩色流光效果参考</string>
     <string name="about_license_intro_miuix">HyperOS 风格 Compose UI 组件库</string>
     <string name="about_license_intro_kyant">Compose 液态玻璃效果实现</string>
     <string name="about_license_intro_cmp">跨平台 Compose UI 运行时</string>

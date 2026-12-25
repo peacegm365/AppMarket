@@ -65,6 +65,7 @@ import com.app.market.resources.about_open_source_licenses
 import com.app.market.resources.about_fork_source
 import com.app.market.resources.about_original_upstream
 import com.app.market.resources.about_project
+import com.app.market.resources.about_license_intro_hyperceiler
 import com.app.market.resources.about_license_intro_miuix
 import com.app.market.resources.about_license_intro_kyant
 import com.app.market.resources.about_license_intro_cmp
@@ -405,6 +406,12 @@ private fun AboutContent(
                     SectionTitle(text = stringResource(Res.string.about_open_source_licenses))
                     TintedSettingsCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp), backdrop) {
                         LicenseRow(
+                            name = "HyperCeiler",
+                            intro = stringResource(Res.string.about_license_intro_hyperceiler),
+                            license = "AGPL-3.0",
+                            onClick = { onOpenUrl("https://github.com/ReChronoRain/HyperCeiler") },
+                        )
+                        LicenseRow(
                             name = "miuix",
                             intro = stringResource(Res.string.about_license_intro_miuix),
                             license = "Apache-2.0",
@@ -622,7 +629,7 @@ internal fun TintedSettingsCard(
             )
         } else modifier,
         colors = CardDefaults.defaultColors(
-            if (source != null) Color.Transparent else colorScheme.surfaceContainer.copy(alpha = 0.82f),
+            if (source != null) Color.Transparent else colorScheme.surfaceContainer.copy(alpha = 0.62f),
             Color.Transparent,
         ),
         content = content,
