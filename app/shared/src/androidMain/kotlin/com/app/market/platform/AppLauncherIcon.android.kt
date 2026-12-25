@@ -44,12 +44,12 @@ private const val NEW = "new"
 private const val CLASSIC = "classic"
 
 private fun Context.aboutIconPrefs() = getSharedPreferences("about_icon", Context.MODE_PRIVATE)
-private fun SharedPreferences.selection(context: Context): String = when (val value = getString(SELECTION, NEW)) {
+private fun SharedPreferences.selection(context: Context): String = when (val value = getString(SELECTION, CLASSIC)) {
     NEW -> NEW
     CLASSIC -> CLASSIC
     else -> if (context.packageManager.getComponentEnabledSetting(
         ComponentName(context.packageName, "com.app.market.LauncherClassic")
-    ) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) CLASSIC else NEW
+    ) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) CLASSIC else NEW
 }
 
 private fun Context.switchLauncherIcon(classic: Boolean) {

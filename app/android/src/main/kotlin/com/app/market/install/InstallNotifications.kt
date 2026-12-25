@@ -38,7 +38,7 @@ internal object InstallNotifications {
 
     private fun iconSelection(context: Context): String =
         context.getSharedPreferences(ICON_PREFS, Context.MODE_PRIVATE)
-            .getString(ICON_SELECTION, "new")
+            .getString(ICON_SELECTION, CLASSIC)
             .orEmpty()
 
     // 成功/下载完成态 3 秒后自动隐藏（通知超时 + 岛 islandTimeout 双保险）

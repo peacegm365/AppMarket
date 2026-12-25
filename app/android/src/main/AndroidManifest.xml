@@ -257,7 +257,7 @@
 
         <activity-alias
             android:name=".LauncherNew"
-            android:exported="true"
+            android:enabled="false"
             android:icon="@drawable/ic_launcher"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -267,7 +267,7 @@
         </activity-alias>
         <activity-alias
             android:name=".LauncherClassic"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:icon="@drawable/about_icon_classic"
             android:targetActivity=".MainActivity">
