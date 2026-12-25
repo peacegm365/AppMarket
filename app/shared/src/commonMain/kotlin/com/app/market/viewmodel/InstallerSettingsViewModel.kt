@@ -85,19 +85,9 @@ class InstallerSettingsViewModel(
 
     suspend fun awaitInstallerSettings() = initialLoad.join()
 
-    suspend fun refreshPrivileges(rootGranted: Boolean = false) {
-        _privileges.value = runCatchingCancellable { controller.installerPrivileges(rootGranted) }
+    suspend fun refreshPrivileges() {
+        _privileges.value = runCatchingCancellable { controller.installerPrivileges() }
             .getOrDefault(com.app.market.domain.model.installer.InstallerPrivileges())
-    }
-
-    suspend fun selectMode(mode: InstallerMode): Boolean {
-        initialLoad.join()
-        if (mode == uiState.value.mode) return true
-        if (!controller.requestInstallModeAuthorization(mode)) return false
-        controller.setMode(mode)
-        _uiState.update { it.copy(mode = mode) }
-        viewModelScope.launch { refreshPrivileges(rootGranted = mode == InstallerMode.ROOT) }
-        return true
     }
 
     private suspend fun loadInitialState() {
@@ -179,6 +169,15 @@ class InstallerSettingsViewModel(
         if (!_uiState.value.customPackageSavePath) return
         _uiState.update { it.copy(deletePackageAfterInstall = value) }
         viewModelScope.launch { controller.setDeletePackageAfterInstall(value) }
+    }
+
+    fun setMode(mode: InstallerMode) {
+        if (mode == InstallerMode.THIRD_PARTY) {
+            showThirdPartyInstallerPicker()
+            return
+        }
+        _uiState.update { it.copy(mode = mode) }
+        viewModelScope.launch { controller.setMode(mode) }
     }
 
     fun showThirdPartyInstallerPicker() {

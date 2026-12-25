@@ -21,8 +21,8 @@ interface InstallerPreferencesRepository {
     /** Root 提权命令（默认 su）。 */
     suspend fun privilegeCommand(): String = "su"
 
-    /** 仅在用户主动选择 Root 并授权成功后识别管理器，页面加载不得触发 su。 */
-    suspend fun installerPrivileges(rootGranted: Boolean = false): com.app.market.domain.model.installer.InstallerPrivileges =
+    /** 探测当前可用特权（root / shizuku / dhizuku / 系统权限）。 */
+    suspend fun installerPrivileges(): com.app.market.domain.model.installer.InstallerPrivileges =
         com.app.market.domain.model.installer.InstallerPrivileges()
 
     suspend fun setPrivilegeCommand(command: String) = Unit

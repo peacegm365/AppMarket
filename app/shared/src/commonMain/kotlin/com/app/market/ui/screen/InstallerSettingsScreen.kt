@@ -21,17 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import com.app.market.platform.UiPlatform
-import com.app.market.resources.oobe_install_permission_denied
-import com.app.market.ui.component.LocalPageGlassBackdrop
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import org.koin.compose.koinInject
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,6 +80,7 @@ import com.app.market.domain.model.installer.InstallerPrivileges
 import com.app.market.viewmodel.InstallerSettingsUiState
 import com.app.market.viewmodel.InstallerSettingsViewModel
 import org.jetbrains.compose.resources.stringResource
+import com.app.market.ui.component.LocalPageGlassBackdrop
 import top.yukonga.miuix.kmp.basic.Text
 import com.app.market.ui.component.AppSwitchPreference as SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -111,7 +101,7 @@ fun InstallerSettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val privileges by viewModel.privileges.collectAsStateWithLifecycle()
-    val onMode = rememberInstallerModeSelection(viewModel, state)
+    LaunchedEffect(viewModel) { viewModel.refreshPrivileges() }
 
     MarketScaffold(
         title = stringResource(Res.string.installer_section),
@@ -133,64 +123,11 @@ fun InstallerSettingsScreen(
                 bottom = innerPadding.calculateBottomPadding() + PageVerticalPadding,
             ),
         ) {
-            installerSettingsItems(state, privileges, viewModel, onMode)
+            installerSettingsItems(state, privileges, viewModel, viewModel::setMode)
         }
     }
-}
 
-@Composable
-internal fun rememberInstallerModeSelection(
-    viewModel: InstallerSettingsViewModel,
-    state: InstallerSettingsUiState,
-): (InstallerMode) -> Unit {
-    val platform = koinInject<UiPlatform>()
-    val scope = rememberCoroutineScope()
-    var selecting by remember { mutableStateOf(false) }
-    var pendingSettings by rememberSaveable { mutableStateOf(false) }
-    var denied by remember { mutableStateOf(false) }
-    LaunchedEffect(viewModel) { viewModel.refreshPrivileges() }
-
-    fun select(mode: InstallerMode, returning: Boolean = false) {
-        if (selecting || pendingSettings) return
-        if (mode == InstallerMode.THIRD_PARTY) {
-            viewModel.showThirdPartyInstallerPicker()
-            return
-        }
-        selecting = true
-        scope.launch {
-            try {
-                if (!viewModel.selectMode(mode)) {
-                    pendingSettings = !returning && mode == InstallerMode.STANDARD && platform.openUnknownSourcesSettings()
-                    denied = !pendingSettings
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                denied = true
-            } finally {
-                selecting = false
-            }
-        }
-    }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        if (pendingSettings) {
-            pendingSettings = false
-            select(InstallerMode.STANDARD, returning = true)
-        }
-    }
     InstallerPicker(state, viewModel::dismissThirdPartyInstallerPicker, viewModel::selectThirdPartyInstaller)
-    GlassAwareDialog(
-        show = denied,
-        summary = stringResource(Res.string.oobe_install_permission_denied),
-        onDismissRequest = { denied = false },
-    ) {
-        AppTextButton(
-            text = stringResource(Res.string.cancel),
-            onClick = { denied = false },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-    return { mode -> select(mode) }
 }
 
 internal fun LazyListScope.installerSettingsItems(

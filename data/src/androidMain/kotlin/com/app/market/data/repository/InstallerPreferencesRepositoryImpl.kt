@@ -120,9 +120,11 @@ internal class InstallerPreferencesRepositoryImpl(
             output.contains("uid=0")
         }.getOrDefault(false)
 
-    override suspend fun installerPrivileges(rootGranted: Boolean): com.app.market.domain.model.installer.InstallerPrivileges =
+    override suspend fun installerPrivileges(): com.app.market.domain.model.installer.InstallerPrivileges =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val rootManager = if (rootGranted) detectRootManager(privilegeCommand()) else ""
+            val command = runCatching { privilegeCommand() }.getOrDefault("su")
+            val root = hasRootAccess(command)
+            val rootManager = if (!root) "" else detectRootManager(command)
             val shizuku = runCatching {
                 val cls = Class.forName("rikka.shizuku.Shizuku")
                 cls.getMethod("pingBinder").invoke(null) as Boolean
@@ -132,7 +134,7 @@ internal class InstallerPreferencesRepositoryImpl(
                 cls.getMethod("isUserManagerReady").invoke(null) as Boolean
             }.getOrDefault(false)
             com.app.market.domain.model.installer.InstallerPrivileges(
-                rootAvailable = rootGranted,
+                rootAvailable = root,
                 rootManager = rootManager,
                 shizukuAvailable = shizuku,
                 dhizukuAvailable = dhizuku,

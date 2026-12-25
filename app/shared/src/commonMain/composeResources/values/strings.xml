@@ -97,7 +97,6 @@
     <string name="oobe_start">Get started</string>
     <string name="oobe_continue">Next</string>
     <string name="oobe_install_permission_title">Choose an installation method</string>
-    <string name="oobe_install_permission_denied">Authorization was not granted or the service is unavailable. Your previous installation method was kept.</string>
     <string name="oobe_reopen">View welcome screen</string>
     <string name="oobe_reopen_summary">View the welcome screen again</string>
     <string name="theme">Theme</string>

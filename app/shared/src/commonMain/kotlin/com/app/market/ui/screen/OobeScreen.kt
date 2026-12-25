@@ -206,7 +206,8 @@ private fun OobeInstallerPage(onContinue: () -> Unit) {
     val viewModel = koinViewModel<InstallerSettingsViewModel>()
     val settings by viewModel.uiState.collectAsStateWithLifecycle()
     val privileges by viewModel.privileges.collectAsStateWithLifecycle()
-    val onMode = rememberInstallerModeSelection(viewModel, settings)
+    LaunchedEffect(viewModel) { viewModel.refreshPrivileges() }
+    InstallerPicker(settings, viewModel::dismissThirdPartyInstallerPicker, viewModel::selectThirdPartyInstaller)
     var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(viewModel) {
         viewModel.awaitInstallerSettings()
@@ -225,7 +226,7 @@ private fun OobeInstallerPage(onContinue: () -> Unit) {
                     fontSize = 30.sp, fontWeight = FontWeight.SemiBold,
                 )
             }
-            if (loaded) installerSettingsItems(settings, privileges, viewModel, onMode)
+            if (loaded) installerSettingsItems(settings, privileges, viewModel, viewModel::setMode)
         }
         OobeGlassAction(
             text = stringResource(Res.string.oobe_continue),
