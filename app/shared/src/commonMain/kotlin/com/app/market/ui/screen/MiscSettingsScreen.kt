@@ -63,11 +63,6 @@ fun MiscSettingsScreen(
         ) {
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    ArrowPreference(
-                        title = stringResource(Res.string.oobe_reopen),
-                        summary = stringResource(Res.string.oobe_reopen_summary),
-                        onClick = onOpenOobe,
-                    )
                     SwitchPreference(
                         title = stringResource(Res.string.strip_name_subtitle),
                         summary = stringResource(Res.string.strip_name_subtitle_summary),
@@ -102,6 +97,11 @@ fun MiscSettingsScreen(
                         title = stringResource(Res.string.misc_share_log),
                         summary = stringResource(Res.string.misc_share_log_summary),
                         onClick = { updatesViewModel.shareLogFile() },
+                    )
+                    ArrowPreference(
+                        title = stringResource(Res.string.oobe_reopen),
+                        summary = stringResource(Res.string.oobe_reopen_summary),
+                        onClick = onOpenOobe,
                     )
                 }
             }

@@ -100,7 +100,10 @@ private fun AboutIconImage(selection: String, contentDescription: String?, modif
         val icon = if (selection == CLASSIC) {
             requireNotNull(context.getDrawable(R.drawable.about_icon_classic)).toBitmap()
         } else {
-            context.packageManager.getApplicationIcon(context.applicationInfo).toBitmap()
+            val alias = ComponentName(context.packageName, "com.app.market.LauncherNew")
+            @Suppress("DEPRECATION")
+            val iconId = context.packageManager.getActivityInfo(alias, PackageManager.MATCH_DISABLED_COMPONENTS).icon
+            requireNotNull(context.getDrawable(iconId)).toBitmap()
         }
         icon.asImageBitmap()
     }

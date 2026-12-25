@@ -98,9 +98,7 @@
     <string name="oobe_start">开始使用</string>
     <string name="oobe_continue">下一步</string>
     <string name="oobe_install_permission_title">选择安装方式</string>
-    <string name="oobe_install_authorizing">正在请求授权…</string>
-    <string name="oobe_install_skip">跳过授权</string>
-    <string name="oobe_install_permission_denied">未获授权或对应服务不可用。你可以改选其他方式或跳过；当前保存的方式不会更改。</string>
+    <string name="oobe_install_permission_denied">未获授权或对应服务不可用。已保留原来的安装方式。</string>
     <string name="oobe_reopen">查看欢迎页面</string>
     <string name="oobe_reopen_summary">重新查看欢迎页面</string>
     <string name="theme">主题</string>

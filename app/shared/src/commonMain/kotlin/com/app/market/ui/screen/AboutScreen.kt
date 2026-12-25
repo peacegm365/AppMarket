@@ -28,6 +28,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.ColumnScope
+import top.yukonga.miuix.kmp.blur.Backdrop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -222,12 +224,8 @@ private fun AboutContent(
     val backdrop = rememberBlurBackdrop()
 
     val isDark = LocalAppDarkTheme.current
-    val blurEnabled by rememberBlurEnabled()
     val effectBackground = remember { isRuntimeShaderSupported() }
 
-    val cardBlendColors = remember(isDark) {
-        if (isDark) ColorBlendToken.Overlay_Extra_Thin_Dark else ColorBlendToken.Pured_Regular_Light
-    }
     val logoBlend = remember(isDark) {
         if (isDark) {
             listOf(
@@ -377,27 +375,7 @@ private fun AboutContent(
             item(key = "about") {
                 Column(modifier = Modifier.heightIn(min = with(density) { viewportHeight.toDp() }).padding(bottom = 12.dp)) {
                     SectionTitle(text = stringResource(Res.string.about_project))
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .then(
-                                if (backdrop != null) {
-                                    Modifier.textureBlur(
-                                        backdrop = backdrop,
-                                        shape = RoundedCornerShape(16.dp),
-                                        blurRadius = 60f,
-                                        noiseCoefficient = BlurDefaults.NoiseCoefficient,
-                                        colors = BlurColors(blendColors = cardBlendColors),
-                                        enabled = true,
-                                    )
-                                } else Modifier
-                            ),
-                        colors = CardDefaults.defaultColors(
-                            if (backdrop != null && blurEnabled) Color.Transparent else colorScheme.surfaceContainer,
-                            Color.Transparent,
-                        ),
-                    ) {
+                    TintedSettingsCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp), backdrop) {
                         AppMarketProjectLinks(onOpenUrl)
                         // 「接收测试版」原来在「更新」分类里，收纳到 AppMarket（关于自身）这一块
                         val selfUpdateVm: UpdatesViewModel = koinViewModel()
@@ -425,27 +403,7 @@ private fun AboutContent(
                         )
                     }
                     SectionTitle(text = stringResource(Res.string.about_open_source_licenses))
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .then(
-                                if (backdrop != null) {
-                                    Modifier.textureBlur(
-                                        backdrop = backdrop,
-                                        shape = RoundedCornerShape(16.dp),
-                                        blurRadius = 60f,
-                                        noiseCoefficient = BlurDefaults.NoiseCoefficient,
-                                        colors = BlurColors(blendColors = cardBlendColors),
-                                        enabled = true,
-                                    )
-                                } else Modifier
-                        ),
-                        colors = CardDefaults.defaultColors(
-                            if (backdrop != null && blurEnabled) Color.Transparent else colorScheme.surfaceContainer,
-                            Color.Transparent,
-                        ),
-                    ) {
+                    TintedSettingsCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp), backdrop) {
                         LicenseRow(
                             name = "miuix",
                             intro = stringResource(Res.string.about_license_intro_miuix),
@@ -639,5 +597,34 @@ internal fun AppMarketProjectLinks(onOpenUrl: (String) -> Unit) {
         title = "HyperCeiler",
         summary = "github.com/ReChronoRain/HyperCeiler",
         onClick = { onOpenUrl("https://github.com/ReChronoRain/HyperCeiler") },
+    )
+}
+
+@Composable
+internal fun TintedSettingsCard(
+    modifier: Modifier,
+    backdrop: Backdrop?,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val blurEnabled by rememberBlurEnabled()
+    val dark = LocalAppDarkTheme.current
+    val blend = if (dark) ColorBlendToken.Overlay_Extra_Thin_Dark else ColorBlendToken.Pured_Regular_Light
+    val source = backdrop?.takeIf { blurEnabled }
+    Card(
+        modifier = if (source != null) {
+            modifier.textureBlur(
+                backdrop = source,
+                shape = RoundedCornerShape(16.dp),
+                blurRadius = 60f,
+                noiseCoefficient = BlurDefaults.NoiseCoefficient,
+                colors = BlurColors(blendColors = blend),
+                enabled = true,
+            )
+        } else modifier,
+        colors = CardDefaults.defaultColors(
+            if (source != null) Color.Transparent else colorScheme.surfaceContainer.copy(alpha = 0.82f),
+            Color.Transparent,
+        ),
+        content = content,
     )
 }

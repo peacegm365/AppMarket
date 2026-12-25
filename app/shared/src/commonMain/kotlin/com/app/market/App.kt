@@ -4,11 +4,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.key
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.TransformOrigin
+import com.app.market.ui.screen.oobeExpandFrom
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.app.market.ui.screen.OobeExpandMillis
 import com.app.market.ui.screen.OobeExpandEasing
 import com.app.market.ui.screen.OobeFadeMillis
@@ -342,20 +340,9 @@ fun App(
                                 if (oobeVisibility.showNavigation || enteringApp) {
                                     val origin = startBounds
                                     val home = Modifier.fillMaxSize()
-                                    Box(if (origin == null) home else home.zIndex(1f).graphicsLayer {
-                                        // Expand from the measured capsule, not the welcome arrow's fixed pivot.
-                                        val width = size.width.coerceAtLeast(1f)
-                                        val height = size.height.coerceAtLeast(1f)
-                                        val progress = expansion.value
-                                        clip = true
-                                        shape = RoundedCornerShape((50 * (1f - progress)).toInt())
-                                        transformOrigin = TransformOrigin.Center
-                                        translationX = (origin.center.x - width / 2f) * (1f - progress)
-                                        translationY = (origin.center.y - height / 2f) * (1f - progress)
-                                        scaleX = lerp(origin.width / width, 1f, progress)
-                                        scaleY = lerp(origin.height / height, 1f, progress)
-                                        alpha = homeAlpha.value
-                                    }) {
+                                    Box(if (origin == null) home else home.zIndex(1f).oobeExpandFrom(
+                                        origin, progress = { expansion.value }, opacity = { homeAlpha.value },
+                                    )) {
                                         key(homeSession) {
                                             AppNavigation(
                                                 externalDetailLink = externalDetailLink,

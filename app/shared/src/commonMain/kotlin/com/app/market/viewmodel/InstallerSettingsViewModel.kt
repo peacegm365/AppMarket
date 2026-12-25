@@ -83,35 +83,20 @@ class InstallerSettingsViewModel(
     val privileges: StateFlow<com.app.market.domain.model.installer.InstallerPrivileges> =
         _privileges.asStateFlow()
 
-    // A full probe can display a root prompt. Only run it on the installer settings screen.
-    suspend fun refreshPrivileges() {
-        _privileges.value = runCatchingCancellable { controller.installerPrivileges() }
+    suspend fun awaitInstallerSettings() = initialLoad.join()
+
+    suspend fun refreshPrivileges(rootGranted: Boolean = false) {
+        _privileges.value = runCatchingCancellable { controller.installerPrivileges(rootGranted) }
             .getOrDefault(com.app.market.domain.model.installer.InstallerPrivileges())
     }
 
-    suspend fun initialInstallerSelection(): InstallerSettingsUiState {
+    suspend fun selectMode(mode: InstallerMode): Boolean {
         initialLoad.join()
-        val candidates = discovery.listCandidates()
-        return uiState.value.copy(installerCandidates = candidates, showInstallerPicker = false)
-    }
-
-    suspend fun authorizeSelection(selection: InstallerSettingsUiState): Boolean {
-        val mode = selection.mode
-        if (mode == InstallerMode.THIRD_PARTY) {
-            val target = selection.thirdPartyInstallerPackage
-            if (target.isBlank() || discovery.listCandidates().none { it.packageName == target }) return false
-            controller.setThirdPartyInstallerPackage(target)
-        } else if (!controller.requestInstallModeAuthorization(mode)) {
-            return false
-        }
+        if (mode == uiState.value.mode) return true
+        if (!controller.requestInstallModeAuthorization(mode)) return false
         controller.setMode(mode)
-        _uiState.update {
-            it.copy(
-                mode = mode,
-                installerCandidates = selection.installerCandidates,
-                thirdPartyInstallerPackage = selection.thirdPartyInstallerPackage,
-            )
-        }
+        _uiState.update { it.copy(mode = mode) }
+        viewModelScope.launch { refreshPrivileges(rootGranted = mode == InstallerMode.ROOT) }
         return true
     }
 
@@ -194,15 +179,6 @@ class InstallerSettingsViewModel(
         if (!_uiState.value.customPackageSavePath) return
         _uiState.update { it.copy(deletePackageAfterInstall = value) }
         viewModelScope.launch { controller.setDeletePackageAfterInstall(value) }
-    }
-
-    fun setMode(mode: InstallerMode) {
-        if (mode == InstallerMode.THIRD_PARTY) {
-            showThirdPartyInstallerPicker()
-            return
-        }
-        _uiState.update { it.copy(mode = mode) }
-        viewModelScope.launch { controller.setMode(mode) }
     }
 
     fun showThirdPartyInstallerPicker() {
