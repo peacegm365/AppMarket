@@ -101,8 +101,8 @@
     <string name="oobe_install_authorizing">正在请求授权…</string>
     <string name="oobe_install_skip">跳过授权</string>
     <string name="oobe_install_permission_denied">未获授权或对应服务不可用。你可以改选其他方式或跳过；当前保存的方式不会更改。</string>
-    <string name="oobe_reopen">oobe</string>
-    <string name="oobe_reopen_summary">重新选择安装方式并检查授权</string>
+    <string name="oobe_reopen">查看欢迎页面</string>
+    <string name="oobe_reopen_summary">重新查看欢迎页面</string>
     <string name="theme">主题</string>
     <string name="theme_summary">外观与导航行为</string>
     <string name="theme_enable_blur">模糊</string>

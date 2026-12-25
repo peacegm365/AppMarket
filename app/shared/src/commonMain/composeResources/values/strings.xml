@@ -100,8 +100,8 @@
     <string name="oobe_install_authorizing">Requesting authorization…</string>
     <string name="oobe_install_skip">Skip authorization</string>
     <string name="oobe_install_permission_denied">Authorization was not granted or the service is unavailable. Choose another method or skip; your saved method was not changed.</string>
-    <string name="oobe_reopen">oobe</string>
-    <string name="oobe_reopen_summary">Choose an installation method and check permissions</string>
+    <string name="oobe_reopen">View welcome screen</string>
+    <string name="oobe_reopen_summary">View the welcome screen again</string>
     <string name="theme">Theme</string>
     <string name="theme_summary">Appearance and navigation behavior</string>
     <string name="theme_enable_blur">Blur</string>
