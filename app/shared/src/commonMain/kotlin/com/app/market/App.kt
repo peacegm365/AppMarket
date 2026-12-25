@@ -1,5 +1,15 @@
 package com.app.market
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.sin
+import kotlin.math.sqrt
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.Image
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -95,6 +105,16 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle as MiuixPaletteStyle
 import com.app.market.ui.theme.PopupTheme
 import com.app.market.ui.component.GlassAwareDialog
 
+// HyperCeiler enter_home_anim / provision_out_anim. Response is the natural period in seconds.
+private val OobeFade = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)
+private val OobeHomeSpring = Easing { fraction ->
+    val damping = 0.65
+    val phase = 2 * PI * fraction * 0.619 / 0.55
+    val frequency = sqrt(1 - damping * damping)
+    val decay = exp(-damping * phase)
+    (1 - decay * (cos(frequency * phase) + damping / frequency * sin(frequency * phase))).toFloat()
+}
+
 @Composable
 fun App(
     externalDetailLink: MarketLink? = null,
@@ -120,6 +140,19 @@ fun App(
             firstUse = !themePrefs.oobeCompleted.value
             if (firstUse == true) themePrefs.setOobeCompleted(true)
         }
+    }
+    var enteringApp by rememberSaveable { mutableStateOf(false) }
+    val homeScale = remember(enteringApp) { Animatable(if (enteringApp) 1.3f else 1f) }
+    val homeAlpha = remember(enteringApp) { Animatable(if (enteringApp) 0f else 1f) }
+    val guideAlpha = remember(enteringApp) { Animatable(1f) }
+    LaunchedEffect(enteringApp) {
+        if (!enteringApp) return@LaunchedEffect
+        launch { homeAlpha.animateTo(1f, tween(230, delayMillis = 60, easing = OobeFade)) }
+        launch { guideAlpha.animateTo(0f, tween(360, easing = OobeFade)) }
+        homeScale.animateTo(1f, tween(619, easing = OobeHomeSpring))
+        firstUse = false
+        oobeRequested = false
+        enteringApp = false
     }
     val oobeVisibility = resolveAppOobeVisibility(
         preferencesInitialized = themePreferencesInitialized && firstUse != null,
@@ -311,19 +344,26 @@ fun App(
                                         contentScale = ContentScale.Crop,
                                     )
                                 }
-                                if (oobeVisibility.showNavigation) {
-                                    AppNavigation(
-                                        externalDetailLink = externalDetailLink,
-                                        externalDetailQuery = externalDetailQuery,
-                                        onExternalDetailConsumed = onExternalDetailConsumed,
-                                        externalSearchKeyword = externalSearchKeyword,
-                                        onExternalSearchConsumed = onExternalSearchConsumed,
-                                        externalOpenDownloads = externalOpenDownloads,
-                                        onExternalDownloadsConsumed = onExternalDownloadsConsumed,
-                                        externalManualQuery = externalManualQuery,
-                                        onExternalManualConsumed = onExternalManualConsumed,
-                                        onOpenOobe = { oobeRequested = true },
-                                    )
+                                if (oobeVisibility.showNavigation || enteringApp) {
+                                    Box(if (!enteringApp) Modifier.fillMaxSize() else Modifier.fillMaxSize().graphicsLayer {
+                                        val scale = homeScale.value
+                                        scaleX = scale
+                                        scaleY = scale
+                                        alpha = homeAlpha.value
+                                    }) {
+                                        AppNavigation(
+                                            externalDetailLink = externalDetailLink,
+                                            externalDetailQuery = externalDetailQuery,
+                                            onExternalDetailConsumed = onExternalDetailConsumed,
+                                            externalSearchKeyword = externalSearchKeyword,
+                                            onExternalSearchConsumed = onExternalSearchConsumed,
+                                            externalOpenDownloads = externalOpenDownloads,
+                                            onExternalDownloadsConsumed = onExternalDownloadsConsumed,
+                                            externalManualQuery = externalManualQuery,
+                                            onExternalManualConsumed = onExternalManualConsumed,
+                                            onOpenOobe = { oobeRequested = true },
+                                        )
+                                    }
                                 }
                                 if (!themePreferencesInitialized) {
                                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -331,12 +371,11 @@ fun App(
                                     }
                                 }
                                 if (oobeVisibility.showOnboarding) {
-                                    OobeScreen(
-                                        onComplete = {
-                                            firstUse = false
-                                            oobeRequested = false
-                                        },
-                                    )
+                                    Box(Modifier.fillMaxSize().graphicsLayer {
+                                        alpha = guideAlpha.value
+                                    }) {
+                                        OobeScreen(enteringApp = enteringApp, onComplete = { enteringApp = true })
+                                    }
                                 }
                             }
                             InstallFailureDialog(

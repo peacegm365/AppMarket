@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -122,12 +123,25 @@ fun InstallerSettingsScreen(
                 bottom = innerPadding.calculateBottomPadding() + PageVerticalPadding,
             ),
         ) {
-            item(key = "mode") {
-                InstallerModeCard(state, privileges, viewModel::setMode)
-            }
+            installerSettingsItems(state, privileges, viewModel, viewModel::setMode)
+        }
+    }
 
-            item(key = "options") {
-                Card(modifier = Modifier.fillMaxWidth()) {
+    InstallerPicker(state, viewModel::dismissThirdPartyInstallerPicker, viewModel::selectThirdPartyInstaller)
+}
+
+internal fun LazyListScope.installerSettingsItems(
+    state: InstallerSettingsUiState,
+    privileges: InstallerPrivileges,
+    viewModel: InstallerSettingsViewModel,
+    onMode: (InstallerMode) -> Unit,
+) {
+    item(key = "mode") {
+        InstallerModeCard(state, privileges, onMode)
+    }
+
+    item(key = "options") {
+        Card(modifier = Modifier.fillMaxWidth()) {
             // 安装来源 / 手动 dex 优化：仅 Root/Shizuku 支持
             //（Dhizuku 会话归属固定、普通安装无 INSTALL_PACKAGES，均不支持）
             if (state.mode == InstallerMode.ROOT || state.mode == InstallerMode.SHIZUKU) {
@@ -271,16 +285,12 @@ fun InstallerSettingsScreen(
                     }
                 }
             }
-                }
-            }
         }
     }
-
-    InstallerPicker(state, viewModel::dismissThirdPartyInstallerPicker, viewModel::selectThirdPartyInstaller)
 }
 
 @Composable
-internal fun InstallerModeCard(
+private fun InstallerModeCard(
     state: InstallerSettingsUiState,
     privileges: InstallerPrivileges,
     onMode: (InstallerMode) -> Unit,

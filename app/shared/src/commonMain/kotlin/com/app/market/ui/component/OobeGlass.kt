@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
@@ -18,6 +19,18 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal expect fun rememberOobeShader(): (DrawScope.(Float, Float) -> Unit)?
+
+@Composable
+internal fun OobeGlassArrow(modifier: Modifier, onClick: () -> Unit, content: @Composable () -> Unit) {
+    GlassIconButton(
+        modifier = modifier,
+        onClick = onClick,
+        size = 70.dp,
+        backdrop = LocalPageGlassBackdrop.current,
+        style = GlassStyles.BionicMediumRegular,
+        content = content,
+    )
+}
 
 @Composable
 internal fun OobeGlassAction(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {

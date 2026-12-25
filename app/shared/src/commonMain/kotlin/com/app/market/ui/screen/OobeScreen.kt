@@ -1,23 +1,35 @@
 package com.app.market.ui.screen
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -36,28 +48,35 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.installer.InstallerMode
-import com.app.market.domain.model.installer.InstallerPrivileges
+import com.app.market.platform.AppLauncherIcon
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.Res
+import com.app.market.resources.app_name
 import com.app.market.resources.cancel
 import com.app.market.resources.oobe_continue
 import com.app.market.resources.oobe_install_authorizing
 import com.app.market.resources.oobe_install_permission_denied
 import com.app.market.resources.oobe_install_permission_title
 import com.app.market.resources.oobe_install_skip
+import com.app.market.ui.component.AppIcons
 import com.app.market.ui.component.AppTextButton
 import com.app.market.ui.component.GlassAwareDialog
 import com.app.market.ui.component.LocalPageGlassBackdrop
 import com.app.market.ui.component.OobeGlassAction
+import com.app.market.ui.component.OobeGlassArrow
 import com.app.market.ui.component.rememberOobeShader
 import com.app.market.ui.theme.LocalAppDarkTheme
 import com.app.market.viewmodel.InstallerSettingsUiState
@@ -67,10 +86,13 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -81,7 +103,7 @@ private val OobeGlowMid = Color(0xFF9AA8F5)
 private val OobeGlowBlue = Color(0xFF4D4AD7)
 
 @Composable
-fun OobeScreen(onComplete: () -> Unit) {
+fun OobeScreen(enteringApp: Boolean, onComplete: () -> Unit) {
     val platform = koinInject<UiPlatform>()
     if (!platform.packageInstallationSupported) {
         LaunchedEffect(Unit) { onComplete() }
@@ -90,15 +112,20 @@ fun OobeScreen(onComplete: () -> Unit) {
     val viewModel = koinViewModel<InstallerSettingsViewModel>()
     val scope = rememberCoroutineScope()
     val backdrop = rememberLayerBackdrop()
+    var configuring by rememberSaveable { mutableStateOf(false) }
+    val settings by viewModel.uiState.collectAsStateWithLifecycle()
+    val privileges by viewModel.privileges.collectAsStateWithLifecycle()
+    var draftMode by rememberSaveable { mutableStateOf<String?>(null) }
+    var draftPackage by rememberSaveable { mutableStateOf<String?>(null) }
     var selection by remember { mutableStateOf(InstallerSettingsUiState()) }
     var loaded by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var pendingSettings by rememberSaveable { mutableStateOf(false) }
     var denied by remember { mutableStateOf(false) }
-    val busy = checking || pendingSettings
+    val busy = checking || pendingSettings || enteringApp
 
     fun advance(returning: Boolean = false) {
-        if (checking || !loaded) return
+        if (checking || enteringApp || !loaded) return
         checking = true
         val draft = selection
         scope.launch {
@@ -128,7 +155,10 @@ fun OobeScreen(onComplete: () -> Unit) {
         } catch (_: Exception) {
             selection = viewModel.uiState.value
         }
-        if (pendingSettings) selection = selection.copy(mode = InstallerMode.STANDARD)
+        selection = selection.copy(
+            mode = draftMode?.let { InstallerMode.valueOf(it) } ?: selection.mode,
+            thirdPartyInstallerPackage = draftPackage ?: selection.thirdPartyInstallerPackage,
+        )
         loaded = true
     }
     if (loaded) {
@@ -143,34 +173,67 @@ fun OobeScreen(onComplete: () -> Unit) {
     Box(Modifier.fillMaxSize().pointerInput(Unit) {
         awaitPointerEventScope { while (true) awaitPointerEvent() }
     }, contentAlignment = Alignment.TopCenter) {
-        OobeColorFlow(Modifier.fillMaxSize().layerBackdrop(backdrop).background(MiuixTheme.colorScheme.background))
+        OobeColorFlow(configuring, Modifier.fillMaxSize().layerBackdrop(backdrop).background(MiuixTheme.colorScheme.background))
         CompositionLocalProvider(LocalPageGlassBackdrop provides backdrop) {
-            Column(
-                modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().systemBarsPadding().padding(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    Text(
-                        text = stringResource(Res.string.oobe_install_permission_title),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 24.dp),
-                        fontSize = 30.sp, fontWeight = FontWeight.SemiBold,
-                    )
-                    InstallerModeCard(selection, InstallerPrivileges()) { mode ->
-                        if (loaded && !busy) {
-                            selection = if (mode == InstallerMode.THIRD_PARTY) {
-                                selection.copy(showInstallerPicker = true)
-                            } else {
-                                selection.copy(mode = mode)
+            AnimatedContent(
+                targetState = configuring,
+                transitionSpec = {
+                    (scaleIn(
+                        animationSpec = tween(520, easing = FastOutSlowInEasing),
+                        initialScale = 0.08f,
+                        transformOrigin = TransformOrigin(0.5f, 0.88f),
+                    ) + fadeIn(tween(320, delayMillis = 140))) togetherWith fadeOut(tween(140))
+                },
+                modifier = Modifier.fillMaxSize(),
+                label = "oobe-welcome",
+            ) { showSettings ->
+                if (!showSettings) {
+                    OobeWelcomePage { configuring = true }
+                } else {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        Column(
+                            modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().systemBarsPadding().imePadding().padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            // Only mode and installer are drafts. All other controls use live settings.
+                            val draft = settings.copy(
+                                mode = selection.mode,
+                                thirdPartyInstallerPackage = selection.thirdPartyInstallerPackage,
+                                installerCandidates = selection.installerCandidates,
+                            )
+                            LazyColumn(
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                item(key = "title") {
+                                    Text(
+                                        text = stringResource(Res.string.oobe_install_permission_title),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 20.dp),
+                                        fontSize = 30.sp, fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                                if (loaded) {
+                                    installerSettingsItems(draft, privileges, viewModel) { mode ->
+                                        if (!busy) {
+                                            selection = if (mode == InstallerMode.THIRD_PARTY) {
+                                                selection.copy(showInstallerPicker = true)
+                                            } else {
+                                                draftMode = mode.name
+                                                selection.copy(mode = mode)
+                                            }
+                                        }
+                                    }
+                                }
                             }
+                            Spacer(Modifier.height(12.dp))
+                            OobeGlassAction(
+                                text = stringResource(if (busy) Res.string.oobe_install_authorizing else Res.string.oobe_continue),
+                                enabled = loaded && !busy,
+                                onClick = { advance() },
+                            )
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                OobeGlassAction(
-                    text = stringResource(if (busy) Res.string.oobe_install_authorizing else Res.string.oobe_continue),
-                    enabled = loaded && !busy,
-                    onClick = { advance() },
-                )
             }
         }
     }
@@ -178,6 +241,8 @@ fun OobeScreen(onComplete: () -> Unit) {
         state = selection,
         onDismiss = { selection = selection.copy(showInstallerPicker = false) },
         onSelect = { candidate ->
+            draftMode = InstallerMode.THIRD_PARTY.name
+            draftPackage = candidate.packageName
             selection = selection.copy(
                 mode = InstallerMode.THIRD_PARTY,
                 thirdPartyInstallerPackage = candidate.packageName,
@@ -193,7 +258,7 @@ fun OobeScreen(onComplete: () -> Unit) {
         Column {
             AppTextButton(
                 text = stringResource(Res.string.oobe_install_skip),
-                onClick = onComplete,
+                onClick = { denied = false; onComplete() },
                 modifier = Modifier.fillMaxWidth(),
             )
             AppTextButton(
@@ -206,12 +271,99 @@ fun OobeScreen(onComplete: () -> Unit) {
 }
 
 @Composable
+private fun OobeWelcomePage(
+    onContinue: () -> Unit,
+) {
+    val logoScale = remember { Animatable(0.5f) }
+    val logoAlpha = remember { Animatable(0f) }
+    val buttonScale = remember { Animatable(0.98f) }
+    val buttonAlpha = remember { Animatable(0f) }
+    var buttonEnabled by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        coroutineScope {
+            launch {
+                logoScale.animateTo(0.95f, tween(440, easing = FastOutSlowInEasing))
+                logoScale.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
+            }
+            launch {
+                delay(60)
+                logoAlpha.animateTo(1f, tween(300, easing = LinearOutSlowInEasing))
+            }
+            launch {
+                delay(1_200)
+                buttonAlpha.animateTo(1f, tween(500, easing = LinearOutSlowInEasing))
+            }
+            launch {
+                delay(1_200)
+                buttonScale.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
+                buttonEnabled = true
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().systemBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(vertical = 24.dp).graphicsLayer {
+                    scaleX = logoScale.value
+                    scaleY = logoScale.value
+                    alpha = logoAlpha.value
+                },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            AppLauncherIcon(
+                contentDescription = stringResource(Res.string.app_name),
+                modifier = Modifier.size(90.dp),
+            )
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = stringResource(Res.string.app_name),
+                color = MiuixTheme.colorScheme.onBackground,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            )
+        }
+        OobeGlassArrow(
+            onClick = { if (buttonEnabled) onContinue() },
+            modifier = Modifier
+                .size(70.dp)
+                .graphicsLayer {
+                    scaleX = buttonScale.value
+                    scaleY = buttonScale.value
+                    alpha = buttonAlpha.value
+                },
+        ) {
+            Icon(
+                imageVector = AppIcons.Basic.ArrowRight,
+                contentDescription = stringResource(Res.string.oobe_continue),
+                modifier = Modifier.size(29.dp, 20.dp),
+            )
+        }
+        Spacer(Modifier.height(40.dp))
+    }
+}
+
+@Composable
 private fun OobeColorFlow(
+    configuring: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val shader = rememberOobeShader()
     val dark = LocalAppDarkTheme.current
-    val opacity = if (dark) 0.21f else 0.62f
+    val opacity by animateFloatAsState(
+        targetValue = when {
+            dark -> if (configuring) 0.21f else 0.36f
+            configuring -> 0.62f
+            else -> 1f
+        },
+        animationSpec = tween(480), label = "oobe-flow-opacity",
+    )
     val flow = rememberInfiniteTransition(label = "oobe-color-flow")
     val time by flow.animateFloat(
         initialValue = 0f,
