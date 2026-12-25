@@ -94,6 +94,8 @@
     <!-- Settings -->
     <string name="settings">设置</string>
     <string name="general">通用</string>
+    <string name="oobe_complete_title">设置完毕</string>
+    <string name="oobe_start">开始使用</string>
     <string name="oobe_continue">下一步</string>
     <string name="oobe_install_permission_title">选择安装方式</string>
     <string name="oobe_install_authorizing">正在请求授权…</string>

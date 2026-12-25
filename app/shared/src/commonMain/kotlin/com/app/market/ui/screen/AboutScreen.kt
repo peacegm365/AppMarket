@@ -398,16 +398,7 @@ private fun AboutContent(
                             Color.Transparent,
                         ),
                     ) {
-                        ArrowPreference(
-                            title = "GitLab项目地址",
-                            summary = "gitlab.com/FengGuan/AppMarket",
-                            onClick = { onOpenUrl("https://gitlab.com/FengGuan/AppMarket") },
-                        )
-                        ArrowPreference(
-                            title = "GitHub项目地址",
-                            summary = "github.com/peacegm365/AppMarket",
-                            onClick = { onOpenUrl("https://github.com/peacegm365/AppMarket") },
-                        )
+                        AppMarketProjectLinks(onOpenUrl)
                         // 「接收测试版」原来在「更新」分类里，收纳到 AppMarket（关于自身）这一块
                         val selfUpdateVm: UpdatesViewModel = koinViewModel()
                         val receivePrerelease by selfUpdateVm.receivePrerelease.collectAsStateWithLifecycle()
@@ -630,4 +621,18 @@ private fun LicenseBadge(text: String) {
             color = Color.White,
         )
     }
+}
+
+@Composable
+internal fun AppMarketProjectLinks(onOpenUrl: (String) -> Unit) {
+    ArrowPreference(
+        title = "GitLab项目地址",
+        summary = "gitlab.com/FengGuan/AppMarket",
+        onClick = { onOpenUrl("https://gitlab.com/FengGuan/AppMarket") },
+    )
+    ArrowPreference(
+        title = "GitHub项目地址",
+        summary = "github.com/peacegm365/AppMarket",
+        onClick = { onOpenUrl("https://github.com/peacegm365/AppMarket") },
+    )
 }

@@ -93,6 +93,8 @@
     <!-- Settings -->
     <string name="settings">Settings</string>
     <string name="general">General</string>
+    <string name="oobe_complete_title">Setup complete</string>
+    <string name="oobe_start">Get started</string>
     <string name="oobe_continue">Next</string>
     <string name="oobe_install_permission_title">Choose an installation method</string>
     <string name="oobe_install_authorizing">Requesting authorization…</string>

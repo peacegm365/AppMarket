@@ -1,15 +1,18 @@
 package com.app.market
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.key
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.exp
-import kotlin.math.sin
-import kotlin.math.sqrt
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.app.market.ui.screen.OobeExpandMillis
+import com.app.market.ui.screen.OobeExpandEasing
+import com.app.market.ui.screen.OobeFadeMillis
+import com.app.market.ui.screen.OobeFadeDelay
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.Image
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -105,16 +108,6 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle as MiuixPaletteStyle
 import com.app.market.ui.theme.PopupTheme
 import com.app.market.ui.component.GlassAwareDialog
 
-// HyperCeiler enter_home_anim / provision_out_anim. Response is the natural period in seconds.
-private val OobeFade = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)
-private val OobeHomeSpring = Easing { fraction ->
-    val damping = 0.65
-    val phase = 2 * PI * fraction * 0.619 / 0.55
-    val frequency = sqrt(1 - damping * damping)
-    val decay = exp(-damping * phase)
-    (1 - decay * (cos(frequency * phase) + damping / frequency * sin(frequency * phase))).toFloat()
-}
-
 @Composable
 fun App(
     externalDetailLink: MarketLink? = null,
@@ -141,18 +134,20 @@ fun App(
             if (firstUse == true) themePrefs.setOobeCompleted(true)
         }
     }
-    var enteringApp by rememberSaveable { mutableStateOf(false) }
-    val homeScale = remember(enteringApp) { Animatable(if (enteringApp) 1.3f else 1f) }
-    val homeAlpha = remember(enteringApp) { Animatable(if (enteringApp) 0f else 1f) }
+    var startBounds by remember { mutableStateOf<Rect?>(null) }
+    val enteringApp = startBounds != null
+    var homeSession by rememberSaveable { mutableStateOf(0) }
+    val expansion = remember(enteringApp) { Animatable(0f) }
+    val homeAlpha = remember(enteringApp) { Animatable(0f) }
     val guideAlpha = remember(enteringApp) { Animatable(1f) }
     LaunchedEffect(enteringApp) {
         if (!enteringApp) return@LaunchedEffect
-        launch { homeAlpha.animateTo(1f, tween(230, delayMillis = 60, easing = OobeFade)) }
-        launch { guideAlpha.animateTo(0f, tween(360, easing = OobeFade)) }
-        homeScale.animateTo(1f, tween(619, easing = OobeHomeSpring))
+        launch { homeAlpha.animateTo(1f, tween(OobeFadeMillis)) }
+        launch { guideAlpha.animateTo(0f, tween(OobeFadeMillis, delayMillis = OobeFadeDelay)) }
+        expansion.animateTo(1f, tween(OobeExpandMillis, easing = OobeExpandEasing))
         firstUse = false
         oobeRequested = false
-        enteringApp = false
+        startBounds = null
     }
     val oobeVisibility = resolveAppOobeVisibility(
         preferencesInitialized = themePreferencesInitialized && firstUse != null,
@@ -345,24 +340,36 @@ fun App(
                                     )
                                 }
                                 if (oobeVisibility.showNavigation || enteringApp) {
-                                    Box(if (!enteringApp) Modifier.fillMaxSize() else Modifier.fillMaxSize().graphicsLayer {
-                                        val scale = homeScale.value
-                                        scaleX = scale
-                                        scaleY = scale
+                                    val origin = startBounds
+                                    val home = Modifier.fillMaxSize()
+                                    Box(if (origin == null) home else home.zIndex(1f).graphicsLayer {
+                                        // Expand from the measured capsule, not the welcome arrow's fixed pivot.
+                                        val width = size.width.coerceAtLeast(1f)
+                                        val height = size.height.coerceAtLeast(1f)
+                                        val progress = expansion.value
+                                        clip = true
+                                        shape = RoundedCornerShape((50 * (1f - progress)).toInt())
+                                        transformOrigin = TransformOrigin.Center
+                                        translationX = (origin.center.x - width / 2f) * (1f - progress)
+                                        translationY = (origin.center.y - height / 2f) * (1f - progress)
+                                        scaleX = lerp(origin.width / width, 1f, progress)
+                                        scaleY = lerp(origin.height / height, 1f, progress)
                                         alpha = homeAlpha.value
                                     }) {
-                                        AppNavigation(
-                                            externalDetailLink = externalDetailLink,
-                                            externalDetailQuery = externalDetailQuery,
-                                            onExternalDetailConsumed = onExternalDetailConsumed,
-                                            externalSearchKeyword = externalSearchKeyword,
-                                            onExternalSearchConsumed = onExternalSearchConsumed,
-                                            externalOpenDownloads = externalOpenDownloads,
-                                            onExternalDownloadsConsumed = onExternalDownloadsConsumed,
-                                            externalManualQuery = externalManualQuery,
-                                            onExternalManualConsumed = onExternalManualConsumed,
-                                            onOpenOobe = { oobeRequested = true },
-                                        )
+                                        key(homeSession) {
+                                            AppNavigation(
+                                                externalDetailLink = externalDetailLink,
+                                                externalDetailQuery = externalDetailQuery,
+                                                onExternalDetailConsumed = onExternalDetailConsumed,
+                                                externalSearchKeyword = externalSearchKeyword,
+                                                onExternalSearchConsumed = onExternalSearchConsumed,
+                                                externalOpenDownloads = externalOpenDownloads,
+                                                onExternalDownloadsConsumed = onExternalDownloadsConsumed,
+                                                externalManualQuery = externalManualQuery,
+                                                onExternalManualConsumed = onExternalManualConsumed,
+                                                onOpenOobe = { oobeRequested = true },
+                                            )
+                                        }
                                     }
                                 }
                                 if (!themePreferencesInitialized) {
@@ -374,7 +381,13 @@ fun App(
                                     Box(Modifier.fillMaxSize().graphicsLayer {
                                         alpha = guideAlpha.value
                                     }) {
-                                        OobeScreen(enteringApp = enteringApp, onComplete = { enteringApp = true })
+                                        OobeScreen(enteringApp = enteringApp) { bounds ->
+                                            if (startBounds == null) {
+                                                // A replay must land on the configured home tab, not the Misc route.
+                                                if (oobeRequested) homeSession++
+                                                startBounds = bounds
+                                            }
+                                        }
                                     }
                                 }
                             }
