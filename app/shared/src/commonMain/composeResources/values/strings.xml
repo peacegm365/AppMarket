@@ -425,7 +425,7 @@
     <string name="about_appharbor">Trove</string>
     <string name="about_fork_source">Fork source</string>
     <string name="about_original_upstream">Original upstream</string>
-    <string name="about_license_intro_hyperceiler">Reference for onboarding, page transitions and animated glow effects</string>
+    <string name="about_license_intro_hyperceiler">OOBE reference</string>
     <string name="about_license_intro_miuix">HyperOS-style Compose UI component library</string>
     <string name="about_license_intro_kyant">Compose liquid glass effect implementation</string>
     <string name="about_license_intro_cmp">Cross-platform Compose UI runtime</string>
