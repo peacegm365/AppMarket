@@ -121,10 +121,10 @@ internal fun Modifier.oobeExpandFrom(
 ): Modifier = graphicsLayer {
     val p = progress().coerceIn(0f, 1f)
     shape = GenericShape { bounds, _ ->
-        val left = lerp(origin.left, bounds.left, p)
-        val top = lerp(origin.top, bounds.top, p)
-        val right = lerp(origin.right, bounds.right, p)
-        val bottom = lerp(origin.bottom, bounds.bottom, p)
+        val left = lerp(origin.left, 0f, p)
+        val top = lerp(origin.top, 0f, p)
+        val right = lerp(origin.right, bounds.width, p)
+        val bottom = lerp(origin.bottom, bounds.height, p)
         val radius = origin.height * 0.5f * (1f - p)
         addRoundRect(
             RoundRect(
