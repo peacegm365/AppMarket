@@ -9,8 +9,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import com.app.market.ui.screen.OobeExpandMillis
 import com.app.market.ui.screen.OobeExpandEasing
-import com.app.market.ui.screen.OobeFadeMillis
-import com.app.market.ui.screen.OobeFadeDelay
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.Image
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -139,11 +137,8 @@ fun App(
     val enteringApp = startBounds != null
     var homeSession by rememberSaveable { mutableStateOf(0) }
     val expansion = remember(enteringApp) { Animatable(0f) }
-    val homeAlpha = remember(enteringApp) { Animatable(1f) }
-    val guideAlpha = remember(enteringApp) { Animatable(1f) }
     LaunchedEffect(enteringApp) {
         if (!enteringApp) return@LaunchedEffect
-        launch { guideAlpha.animateTo(0f, tween(OobeFadeMillis, delayMillis = OobeFadeDelay)) }
         expansion.animateTo(1f, tween(OobeExpandMillis, easing = OobeExpandEasing))
         firstUse = false
         oobeRequested = false
@@ -343,7 +338,7 @@ fun App(
                                     val origin = startBounds
                                     val home = Modifier.fillMaxSize()
                                     Box(if (origin == null) home else home.zIndex(1f).oobeExpandFrom(
-                                        origin, progress = { expansion.value }, opacity = { homeAlpha.value },
+                                        origin, progress = { expansion.value }, opacity = { 1f },
                                     )) {
                                         key(homeSession) {
                                             AppNavigation(
@@ -367,15 +362,11 @@ fun App(
                                     }
                                 }
                                 if (oobeVisibility.showOnboarding) {
-                                    Box(Modifier.fillMaxSize().graphicsLayer {
-                                        alpha = guideAlpha.value
-                                    }) {
-                                        OobeScreen(enteringApp = enteringApp) { bounds ->
-                                            if (startBounds == null) {
-                                                // A replay must land on the configured home tab, not the Misc route.
-                                                if (oobeRequested) homeSession++
-                                                startBounds = bounds
-                                            }
+                                    OobeScreen(enteringApp = enteringApp) { bounds ->
+                                        if (startBounds == null) {
+                                            // A replay must land on the configured home tab, not the Misc route.
+                                            if (oobeRequested) homeSession++
+                                            startBounds = bounds
                                         }
                                     }
                                 }
