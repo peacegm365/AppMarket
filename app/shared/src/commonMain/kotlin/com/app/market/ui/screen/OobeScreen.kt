@@ -1,6 +1,7 @@
 package com.app.market.ui.screen
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -42,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -53,12 +55,17 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -125,6 +132,42 @@ private fun Modifier.oobeButtonPop(progress: Float): Modifier = graphicsLayer {
     scaleY = scaleX
     translationY = -6.dp.toPx() * pop
 }
+
+// Core Animation's default timing curve; the linear playhead also samples it in reverse.
+private val WelcomeTiming = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
+private const val WelcomeLiftEnd = 0.16f
+private const val WelcomeCoverTime = 0.78f
+
+private fun welcomeBlend(progress: Float): Float =
+    WelcomeTiming.transform(((progress - 0.68f) / (1f - 0.68f)).coerceIn(0f, 1f))
+
+@Composable
+private fun WelcomeButtonTransition(button: GraphicsLayer, bounds: Rect, progress: Float?) {
+    var overlayOrigin by remember { mutableStateOf(Offset.Zero) }
+    Canvas(Modifier.fillMaxSize()
+        .onGloballyPositioned { overlayOrigin = it.positionInRoot() }
+        .graphicsLayer {
+            alpha = progress?.let { 1f - welcomeBlend(it) } ?: 0f
+        },
+    ) {
+        if (progress == null || bounds.width <= 0f || bounds.height <= 0f) return@Canvas
+        val lift = WelcomeTiming.transform((progress / WelcomeLiftEnd).coerceIn(0f, 1f))
+        val growth = welcomeGrowth(progress)
+        val start = bounds.center - overlayOrigin - Offset(0f, 6.dp.toPx() * lift)
+        val target = start + (center - start) * growth
+        // A circle with the screen's diagonal as its diameter reaches all four corners.
+        val coverScale = Offset(size.width, size.height).getDistance() / minOf(bounds.width, bounds.height)
+        val scale = lerp(1f + 0.12f * lift, max(1.12f, coverScale), growth)
+        withTransform({
+            translate(target.x, target.y)
+            scale(scale, scale, pivot = Offset.Zero)
+            translate(-bounds.width / 2f, -bounds.height / 2f)
+        }) { drawLayer(button) }
+    }
+}
+
+private fun welcomeGrowth(progress: Float): Float =
+    WelcomeTiming.transform(((progress - WelcomeLiftEnd) / (WelcomeCoverTime - WelcomeLiftEnd)).coerceIn(0f, 1f))
 
 // Reveal the destination through a rounded window that grows from the launch button.
 internal fun Modifier.oobeExpandFrom(
@@ -200,7 +243,9 @@ fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: 
 
     val revealing = transitionPage
     val source = revealing?.let { previous(it) }
-    val opening = oobeRevealProgress(playhead.value)
+    val welcomeLayer = rememberGraphicsLayer()
+    val welcomeProgress = if (source == OobeStep.Welcome) playhead.value else null
+    val opening = welcomeProgress?.let(::welcomeGrowth) ?: oobeRevealProgress(playhead.value)
     val configuring = when {
         revealing == OobeStep.Installer -> opening
         source == OobeStep.Installer -> 1f - opening
@@ -209,9 +254,18 @@ fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: 
     }
     fun pageLayer(page: OobeStep): Modifier = Modifier.fillMaxSize().then(
         when {
-            page == revealing -> {
-                val origin = if (source == OobeStep.Installer) installerButton else welcomeButton
-                Modifier.oobeExpandFrom(origin, progress = { opening }, opacity = { if (opening > 0f) 1f else 0f })
+            page == revealing && welcomeProgress != null -> Modifier.graphicsLayer {
+                alpha = welcomeBlend(welcomeProgress)
+            }
+            page == revealing -> Modifier.oobeExpandFrom(
+                installerButton,
+                progress = { opening },
+                opacity = { if (opening > 0f) 1f else 0f },
+            )
+            page == OobeStep.Welcome && welcomeProgress != null -> Modifier.graphicsLayer {
+                scaleX = lerp(1f, 0.86f, opening)
+                scaleY = scaleX
+                alpha = 1f - opening
             }
             page == source -> Modifier.graphicsLayer { alpha = 1f - opening }
             revealing == null && page == step -> Modifier
@@ -229,7 +283,8 @@ fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: 
         Box(pageLayer(OobeStep.Welcome)) {
             OobeWelcomePage(
                 ready = active(OobeStep.Welcome),
-                buttonPop = buttonPop(OobeStep.Welcome),
+                buttonLayer = welcomeLayer,
+                hideButton = welcomeProgress != null,
                 onContinue = { bounds ->
                     welcomeButton = bounds
                     navigate(if (hasInstaller) OobeStep.Installer else OobeStep.Complete, forward = true)
@@ -258,6 +313,7 @@ fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: 
                 if (!enteringApp) OobeBack(back)
             }
         }
+        WelcomeButtonTransition(welcomeLayer, welcomeButton, welcomeProgress)
     }
 }
 
@@ -383,7 +439,12 @@ private val CubicOut = Easing { t -> 1f - (1f - t) * (1f - t) * (1f - t) }
 
 // HyperCeiler Provision f85cae5: provision_startup_layout.xml and AnimHelper.startPage*.
 @Composable
-private fun OobeWelcomePage(ready: Boolean, buttonPop: Float, onContinue: (Rect) -> Unit) {
+private fun OobeWelcomePage(
+    ready: Boolean,
+    buttonLayer: GraphicsLayer,
+    hideButton: Boolean,
+    onContinue: (Rect) -> Unit,
+) {
     var buttonBounds by remember { mutableStateOf(Rect.Zero) }
     val logoScale = remember { Animatable(0.5f) }
     val logoAlpha = remember { Animatable(0f) }
@@ -417,11 +478,16 @@ private fun OobeWelcomePage(ready: Boolean, buttonPop: Float, onContinue: (Rect)
                     OobeGlassArrow(
                         modifier = Modifier.align(Alignment.BottomCenter).padding(4.5.dp).size(70.dp)
                             .onGloballyPositioned { buttonBounds = it.boundsInRoot() }
-                            .oobeButtonPop(buttonPop)
                             .graphicsLayer {
                                 scaleX = 0.9f + button.value * 0.1f
                                 scaleY = scaleX
                                 alpha = button.value
+                            }
+                            .drawWithContent {
+                                if (!hideButton) {
+                                    buttonLayer.record { this@drawWithContent.drawContent() }
+                                    drawLayer(buttonLayer)
+                                }
                             },
                         onClick = {
                             if (ready && button.value == 1f && buttonBounds.width > 0f && buttonBounds.height > 0f) {
