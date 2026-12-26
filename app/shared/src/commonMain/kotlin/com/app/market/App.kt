@@ -65,6 +65,7 @@ import com.app.market.domain.repository.InstallerPreferencesRepository
 import com.app.market.domain.repository.ProfileRepository
 import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.domain.repository.UpdatePreferencesRepository
+import com.app.market.i18n.AppStringsStore
 import com.app.market.platform.ApplyPredictiveBackPreference
 import com.app.market.platform.UiPlatform
 import com.app.market.platform.rememberSystemMonetSeed
@@ -91,8 +92,8 @@ import com.app.market.ui.theme.LocalAppDarkTheme
 import com.app.market.ui.theme.LocalLiquidBottomBarStyle
 import com.app.market.ui.theme.LocalEnableNavigationBadge
 import com.app.market.ui.util.LocalStripAppNameSubtitle
-import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.stringResource
+import com.app.market.i18n.appGetString as getString
+import com.app.market.i18n.appStringResource as stringResource
 import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -124,6 +125,8 @@ fun App(
     val updatePrefs = koinInject<UpdatePreferencesRepository>()
     val themePrefs = koinInject<ThemePreferencesRepository>()
     val themePreferencesInitialized by themePrefs.initialized.collectAsStateWithLifecycle()
+    val appLanguagePreference by themePrefs.appLanguage.collectAsStateWithLifecycle()
+    LaunchedEffect(appLanguagePreference) { AppStringsStore.load(appLanguagePreference) }
     var oobeRequested by rememberSaveable { mutableStateOf(false) }
     var firstUse by rememberSaveable { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(themePreferencesInitialized) {

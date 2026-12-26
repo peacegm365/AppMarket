@@ -26,6 +26,8 @@ internal class ThemePreferencesRepositoryImpl(
 ) : ThemePreferencesRepository {
     private val _initialized = MutableStateFlow(false)
     override val initialized: StateFlow<Boolean> = _initialized.asStateFlow()
+    private val _appLanguage = MutableStateFlow("")
+    override val appLanguage: StateFlow<String> = _appLanguage.asStateFlow()
     private val _enableBlur = MutableStateFlow(ThemePreferenceKeys.EnableBlur.default)
     override val enableBlur: StateFlow<Boolean> = _enableBlur.asStateFlow()
     private val _liquidBottomBarStyle = MutableStateFlow("os4")
@@ -75,6 +77,9 @@ internal class ThemePreferencesRepositoryImpl(
 
     init {
         val arrivals = listOf(
+            observe("appLanguage", preferences.observe(ThemePreferenceKeys.AppLanguage)) {
+                _appLanguage.value = it.orEmpty().takeIf { code -> code in setOf("en", "zh", "ja", "ko", "de", "fr", "es", "ru") }.orEmpty()
+            },
             observe("enableBlur", preferences.observe(ThemePreferenceKeys.EnableBlur)) { _enableBlur.value = it },
             observe("liquidBottomBarStyle", preferences.observe(ThemePreferenceKeys.LiquidBottomBarStyle)) { raw ->
                 _liquidBottomBarStyle.value = if (raw == "classic") "classic" else "os4"
@@ -178,6 +183,10 @@ internal class ThemePreferencesRepositoryImpl(
     override suspend fun setDownloadSourceBadge(value: DownloadSourceBadge) =
         preferences.put(ThemePreferenceKeys.DownloadSourceBadge, value.key)
 
+    override suspend fun setAppLanguage(value: String) = preferences.put(
+        ThemePreferenceKeys.AppLanguage,
+        value.takeIf { it in setOf("en", "zh", "ja", "ko", "de", "fr", "es", "ru") }.orEmpty(),
+    )
     override suspend fun setEnableBlur(value: Boolean) = preferences.put(ThemePreferenceKeys.EnableBlur, value)
     override suspend fun setLiquidBottomBarStyle(value: String) {
         require(value == "classic" || value == "os4")

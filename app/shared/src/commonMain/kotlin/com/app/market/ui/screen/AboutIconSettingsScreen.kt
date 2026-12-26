@@ -15,7 +15,7 @@ import com.app.market.resources.about_icon_settings
 import com.app.market.ui.component.BackgroundAwareCard
 import com.app.market.ui.component.MarketScaffold
 import com.app.market.ui.component.PageVerticalPadding
-import org.jetbrains.compose.resources.stringResource
+import com.app.market.i18n.appStringResource as stringResource
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 

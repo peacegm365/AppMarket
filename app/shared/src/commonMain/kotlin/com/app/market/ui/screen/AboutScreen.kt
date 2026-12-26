@@ -38,6 +38,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.app.market.resources.receive_prerelease_summary
+import com.app.market.resources.receive_prerelease
+import com.app.market.resources.about_license_intro_komi
+import com.app.market.resources.about_github_repository
+import com.app.market.resources.about_gitlab_repository
 import com.app.market.viewmodel.UpdatesViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -95,7 +100,7 @@ import com.app.market.ui.component.blur.ColorBlendToken
 import com.app.market.ui.component.blur.rememberBlurBackdrop
 import com.app.market.ui.component.blur.rememberBlurEnabled
 import com.app.market.ui.component.effect.OsBackground
-import org.jetbrains.compose.resources.stringResource
+import com.app.market.i18n.appStringResource as stringResource
 import com.app.market.ui.component.BackgroundAwareCard as Card
 import com.app.market.ui.component.AppSwitchPreference as SwitchPreference
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -382,8 +387,8 @@ private fun AboutContent(
                         val selfUpdateVm: UpdatesViewModel = koinViewModel()
                         val receivePrerelease by selfUpdateVm.receivePrerelease.collectAsStateWithLifecycle()
                         SwitchPreference(
-                            title = "接收测试版",
-                            summary = "是否接收 GitLab 预发布（Upcoming Release）的测试版本",
+                            title = stringResource(Res.string.receive_prerelease),
+                            summary = stringResource(Res.string.receive_prerelease_summary),
                             checked = receivePrerelease,
                             onCheckedChange = selfUpdateVm::setReceivePrerelease,
                         )
@@ -461,7 +466,7 @@ private fun AboutContent(
                         )
                         LicenseRow(
                             name = "Komi Store",
-                            intro = "GitHub 榜单与发现参考项目",
+                            intro = stringResource(Res.string.about_license_intro_komi),
                             license = "Apache-2.0",
                             onClick = { onOpenUrl("https://github.com/komi-store/komi-store") },
                         )
@@ -591,12 +596,12 @@ private fun LicenseBadge(text: String) {
 @Composable
 internal fun AppMarketProjectLinks(onOpenUrl: (String) -> Unit) {
     ArrowPreference(
-        title = "GitLab项目地址",
+        title = stringResource(Res.string.about_gitlab_repository),
         summary = "gitlab.com/FengGuan/AppMarket",
         onClick = { onOpenUrl("https://gitlab.com/FengGuan/AppMarket") },
     )
     ArrowPreference(
-        title = "GitHub项目地址",
+        title = stringResource(Res.string.about_github_repository),
         summary = "github.com/peacegm365/AppMarket",
         onClick = { onOpenUrl("https://github.com/peacegm365/AppMarket") },
     )

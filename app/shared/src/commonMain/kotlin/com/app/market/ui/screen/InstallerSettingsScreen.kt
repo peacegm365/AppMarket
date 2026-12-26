@@ -79,7 +79,7 @@ import com.app.market.domain.model.installer.InstallerCandidate
 import com.app.market.domain.model.installer.InstallerPrivileges
 import com.app.market.viewmodel.InstallerSettingsUiState
 import com.app.market.viewmodel.InstallerSettingsViewModel
-import org.jetbrains.compose.resources.stringResource
+import com.app.market.i18n.appStringResource as stringResource
 import com.app.market.ui.component.LocalPageGlassBackdrop
 import top.yukonga.miuix.kmp.basic.Text
 import com.app.market.ui.component.AppSwitchPreference as SwitchPreference
@@ -92,6 +92,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.app.market.resources.installer_mode_system
+import com.app.market.resources.privilege_command_label
+import com.app.market.resources.running_as_system_app
+import com.app.market.resources.available_privilege
 import com.app.market.resources.installer_mode_system_summary
 
 @Composable
@@ -158,7 +161,7 @@ internal fun LazyListScope.installerSettingsItems(
                                     commandDraft.value = value
                                     viewModel.setPrivilegeCommand(value)
                                 },
-                                label = "自定义提权命令（默认 su）",
+                                label = stringResource(Res.string.privilege_command_label),
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                             )
@@ -305,7 +308,7 @@ private fun InstallerModeCard(
         InstallerModeRow(
             label = stringResource(Res.string.installer_mode_system),
             summary = if (privileges.systemAvailable) {
-                "正在作为系统应用运行"
+                stringResource(Res.string.running_as_system_app)
             } else {
                 stringResource(Res.string.installer_mode_system_summary)
             },
@@ -315,7 +318,7 @@ private fun InstallerModeCard(
         InstallerModeRow(
             label = stringResource(Res.string.installer_mode_root),
             summary = if (privileges.rootAvailable) {
-                "可用（${privileges.rootManager}）"
+                stringResource(Res.string.available_privilege, privileges.rootManager)
             } else {
                 stringResource(Res.string.installer_mode_root_summary)
             },
@@ -325,7 +328,7 @@ private fun InstallerModeCard(
         InstallerModeRow(
             label = stringResource(Res.string.installer_mode_shizuku),
             summary = if (privileges.shizukuAvailable) {
-                "可用（Shizuku）"
+                stringResource(Res.string.available_privilege, "Shizuku")
             } else {
                 stringResource(Res.string.installer_mode_shizuku_summary)
             },
@@ -335,7 +338,7 @@ private fun InstallerModeCard(
         InstallerModeRow(
             label = stringResource(Res.string.installer_mode_dhizuku),
             summary = if (privileges.dhizukuAvailable) {
-                "可用（Dhizuku）"
+                stringResource(Res.string.available_privilege, "Dhizuku")
             } else {
                 stringResource(Res.string.installer_mode_dhizuku_summary)
             },

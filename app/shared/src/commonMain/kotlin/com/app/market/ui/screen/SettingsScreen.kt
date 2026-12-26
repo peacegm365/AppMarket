@@ -29,7 +29,7 @@ import com.app.market.ui.component.LocalMainTabActionCapsuleSuppressed
 import com.app.market.ui.component.MainTabScaffold
 import com.app.market.ui.component.mainTabPadding
 import com.app.market.ui.component.PageVerticalPadding
-import org.jetbrains.compose.resources.stringResource
+import com.app.market.i18n.appStringResource as stringResource
 import com.app.market.ui.component.BackgroundAwareCard as Card
 import com.app.market.ui.component.AppArrowPreference as ArrowPreference
 import top.yukonga.miuix.kmp.utils.overScrollVertical

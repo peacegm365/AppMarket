@@ -33,7 +33,7 @@ import com.app.market.resources.Res
 import com.app.market.resources.about_icon_classic
 import com.app.market.resources.about_icon_new
 import com.app.market.resources.about_icon_launcher_error
-import org.jetbrains.compose.resources.stringResource
+import com.app.market.i18n.appStringResource as stringResource
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 

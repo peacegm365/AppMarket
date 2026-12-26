@@ -42,6 +42,11 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.app.market.resources.default
+import com.app.market.resources.bottom_bar_icon_spacing
+import com.app.market.resources.bottom_bar_height
+import com.app.market.resources.bottom_bar_size
+import com.app.market.resources.bottom_bar_customize
 import com.app.market.domain.model.preference.HomePage
 import com.app.market.resources.home_page
 import com.app.market.resources.home_page_apps
@@ -124,7 +129,7 @@ import com.app.market.ui.component.SectionTitle
 import com.app.market.viewmodel.ThemeSettingsUiState
 import com.app.market.viewmodel.ThemeSettingsViewModel
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
+import com.app.market.i18n.appStringResource as stringResource
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Text
@@ -853,7 +858,7 @@ private fun BottomBarCustomizeBlock(
         label = "bottomBarCustomizeArrow",
     )
     BasicComponent(
-        title = "底栏自定义",
+        title = stringResource(Res.string.bottom_bar_customize),
         endActions = {
             Image(
                 modifier = Modifier
@@ -875,7 +880,7 @@ private fun BottomBarCustomizeBlock(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             BottomBarSliderRow(
-                title = "底栏大小",
+                title = stringResource(Res.string.bottom_bar_size),
                 value = scale,
                 range = 0.8f..1.2f,
                 defaultValue = 1f,
@@ -883,7 +888,7 @@ private fun BottomBarCustomizeBlock(
                 onValueChange = onScale,
             )
             BottomBarSliderRow(
-                title = "底栏高度",
+                title = stringResource(Res.string.bottom_bar_height),
                 value = height,
                 range = 8f..36f,
                 defaultValue = 24f,
@@ -891,7 +896,7 @@ private fun BottomBarCustomizeBlock(
                 onValueChange = onHeight,
             )
             BottomBarSliderRow(
-                title = "图标间距",
+                title = stringResource(Res.string.bottom_bar_icon_spacing),
                 value = margin,
                 range = 45f..75f,
                 defaultValue = 65f,
@@ -915,7 +920,7 @@ private fun BottomBarSliderRow(
     var showDialog by rememberSaveable { mutableStateOf(false) }
     // 数值为默认值时直接显示「默认」；字号与「界面缩放」行一致（不覆盖 fontSize）
     val valueText = if (kotlin.math.abs(value - defaultValue) < 0.001f) {
-        "默认"
+        stringResource(Res.string.default)
     } else if (isPercent) {
         "${(value * 100).toInt()}%"
     } else {

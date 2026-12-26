@@ -52,7 +52,7 @@ import com.app.market.ui.util.localDateOf
 import com.app.market.viewmodel.HistoricalVersionsViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.datetime.number
-import org.jetbrains.compose.resources.stringResource
+import com.app.market.i18n.appStringResource as stringResource
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical

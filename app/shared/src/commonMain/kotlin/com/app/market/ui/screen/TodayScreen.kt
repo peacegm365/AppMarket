@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.domain.model.today.TodayArticle
 import com.app.market.domain.model.today.TodayFeaturedItem
+import com.app.market.resources.today_default_title
 import com.app.market.resources.Res
 import com.app.market.resources.golden_award
 import com.app.market.resources.nav_today
@@ -78,7 +79,7 @@ import com.app.market.ui.util.todayAppSummary
 import com.app.market.viewmodel.TodayViewModel
 import com.app.market.viewmodel.UpdatesViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
-import org.jetbrains.compose.resources.stringResource
+import com.app.market.i18n.appStringResource as stringResource
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import com.app.market.ui.component.BackgroundAwareCard as Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -566,7 +567,7 @@ private fun EditorialFeatureContent(
     item: TodayFeaturedItem,
     modifier: Modifier = Modifier,
 ) {
-    val label = item.awardName.ifBlank { "今日推荐" }
+    val label = item.awardName.ifBlank { stringResource(Res.string.today_default_title) }
     val appName = (item.app ?: item.apps.singleOrNull())?.displayName
     Column(
         modifier = modifier

@@ -147,6 +147,31 @@ import com.app.market.resources.app_version_code
 import com.app.market.resources.cancel
 import com.app.market.resources.cancel_download
 import com.app.market.resources.confirm
+import com.app.market.resources.detail_attachments
+import com.app.market.resources.detail_back_to_source
+import com.app.market.resources.detail_collaborators
+import com.app.market.resources.detail_collapse_versions
+import com.app.market.resources.detail_document_load_failed
+import com.app.market.resources.detail_history_load_failed
+import com.app.market.resources.detail_homepage
+import com.app.market.resources.detail_installed_label
+import com.app.market.resources.detail_loading_dots
+import com.app.market.resources.detail_module_attachments
+import com.app.market.resources.detail_no_older_versions
+import com.app.market.resources.detail_open_source_link
+import com.app.market.resources.detail_package_name_label
+import com.app.market.resources.detail_readme_load_failed
+import com.app.market.resources.detail_show_versions
+import com.app.market.resources.detail_tab_info
+import com.app.market.resources.detail_tab_readme
+import com.app.market.resources.detail_tab_versions
+import com.app.market.resources.install
+import com.app.market.resources.no_translatable_content
+import com.app.market.resources.translation
+import com.app.market.resources.translation_failed
+import com.app.market.resources.translation_in_progress
+import com.app.market.resources.translated
+import com.app.market.resources.update_required
 import com.app.market.resources.manual_pick_version
 import com.app.market.resources.manual_update_version_code
 import com.app.market.resources.no_historical_versions
@@ -220,7 +245,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.number
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.stringResource
+import com.app.market.i18n.appStringResource as stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import com.app.market.ui.theme.PopupTheme
@@ -320,13 +345,14 @@ fun AppDetailScreen(
     } else {
         translation.readme.isNotBlank() || translation.readmeHtml.isNotBlank()
     }
+    val noTranslatableContent = stringResource(Res.string.no_translatable_content)
     val toggleTranslation: () -> Unit = {
         if (!translation.loading) if (hasTranslationForTab) {
             translation = DetailTranslationState()
         } else {
             val detail = current
             if (detail == null) {
-                translation = DetailTranslationState(error = "还没有可翻译的内容")
+                translation = DetailTranslationState(error = noTranslatableContent)
             } else {
                 translation = DetailTranslationState(active = true, loading = true)
                 val translationTab = detailTab
@@ -364,7 +390,7 @@ fun AppDetailScreen(
     PopupTheme {
         GlassAwareDialog(
             show = translation.error.isNotBlank(),
-            title = "翻译失败",
+            title = stringResource(Res.string.translation_failed),
             onDismissRequest = { translation = translation.copy(error = "") },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -379,10 +405,10 @@ fun AppDetailScreen(
     }
     // 翻译状态通过无障碍描述提示，按钮本身只保留图标。
     val translationLabel = when {
-        translation.loading -> "翻译中"
-        hasTranslationForTab -> "已翻译"
-        translation.error.isNotBlank() -> "翻译失败"
-        else -> "翻译"
+        translation.loading -> stringResource(Res.string.translation_in_progress)
+        hasTranslationForTab -> stringResource(Res.string.translated)
+        translation.error.isNotBlank() -> stringResource(Res.string.translation_failed)
+        else -> stringResource(Res.string.translation)
     }
     val translationButton: @Composable () -> Unit = {
         GlassTopAppBarIconButton(
@@ -496,7 +522,7 @@ fun AppDetailScreen(
                             ) {
                                 Icon(
                                     imageVector = AppIcons.Link,
-                                    contentDescription = "打开来源链接",
+                                    contentDescription = stringResource(Res.string.detail_open_source_link),
                                     tint = MiuixTheme.colorScheme.onSurface,
                                 )
                             }
@@ -845,7 +871,11 @@ private fun AppDetailContent(
     val detailTabs = when {
         !isRepositorySource -> emptyList()
         current.app.source == AppSource.GITHUB -> listOf("README", "Releases")
-        else -> listOf("自述文件", "版本", "信息")
+        else -> listOf(
+            stringResource(Res.string.detail_tab_readme),
+            stringResource(Res.string.detail_tab_versions),
+            stringResource(Res.string.detail_tab_info),
+        )
     }
     LazyColumn(
         modifier = Modifier
@@ -941,7 +971,7 @@ private fun AppDetailContent(
         ) {
             item(key = "readmeRetry") {
                 RetryHintCard(
-                    text = "README 没加载出来（GitHub 接口偶发失败）· 点此重试",
+                    text = stringResource(Res.string.detail_readme_load_failed),
                     onClick = viewModel::retryLoad,
                 )
             }
@@ -1060,7 +1090,7 @@ private fun AppDetailContent(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = "模块附件",
+                                        text = stringResource(Res.string.detail_module_attachments),
                                         style = MiuixTheme.textStyles.body2,
                                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                         modifier = Modifier.weight(1f),
@@ -2325,19 +2355,22 @@ private fun LsposedModuleHeader(current: AppDetail) {
                 color = MiuixTheme.colorScheme.onSurface,
             )
             Text(
-                text = "包名：" + app.packageName,
+                text = stringResource(Res.string.detail_package_name_label, app.packageName),
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (installed) {
                     LsposedChip(
-                        text = "✓ " + "已安装 " + app.installedVersionName.ifBlank { app.installedVersionCode.toString() },
+                        text = stringResource(
+                            Res.string.detail_installed_label,
+                            app.installedVersionName.ifBlank { app.installedVersionCode.toString() },
+                        ),
                         highlight = false,
                     )
                 }
                 if (installed && app.installedVersionCode < app.versionCode) {
-                    LsposedChip(text = "需要更新", highlight = true)
+                    LsposedChip(text = stringResource(Res.string.update_required), highlight = true)
                 }
             }
         }
@@ -2579,10 +2612,10 @@ private fun GitHubRepoHeader(
     val installed = app.installedVersionCode > 0L
     val repoPath = (app.publisherName + "/" + app.displayName).trim('/')
     val actionText = when (actionKind) {
-        AppActionKind.INSTALL -> "安装"
-        AppActionKind.UPDATE -> "更新"
-        AppActionKind.OPEN -> "打开"
-        AppActionKind.RESERVE -> "预约"
+        AppActionKind.INSTALL -> stringResource(Res.string.install)
+        AppActionKind.UPDATE -> stringResource(Res.string.update)
+        AppActionKind.OPEN -> stringResource(Res.string.open)
+        AppActionKind.RESERVE -> stringResource(Res.string.reserve)
     }
     Card(
         modifier = Modifier
@@ -2626,13 +2659,16 @@ private fun GitHubRepoHeader(
                     if (installed) {
                         Spacer(Modifier.width(8.dp))
                         LsposedChip(
-                            text = "已安装 " + app.installedVersionName.ifBlank { app.installedVersionCode.toString() },
+                            text = stringResource(
+                                Res.string.detail_installed_label,
+                                app.installedVersionName.ifBlank { app.installedVersionCode.toString() },
+                            ),
                             highlight = false,
                         )
                     }
                     if (installed && app.installedVersionCode < app.versionCode) {
                         Spacer(Modifier.width(6.dp))
-                        LsposedChip(text = "需要更新", highlight = true)
+                        LsposedChip(text = stringResource(Res.string.update_required), highlight = true)
                     }
                 }
             }
@@ -2787,7 +2823,7 @@ private fun LsposedModuleVersions(
             if (assets.size > 1) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "附件",
+                        text = stringResource(Res.string.detail_attachments),
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.weight(1f),
@@ -2818,7 +2854,8 @@ private fun LsposedReleaseHistory(
         if (releasesLoading) return
         if (showBadges) {
             RetryHintCard(
-                text = if (releases.isEmpty()) "历史版本没取到（GitHub 接口偶发失败）· 点此重试" else "暂无更早版本",
+                text = if (releases.isEmpty()) stringResource(Res.string.detail_history_load_failed)
+                else stringResource(Res.string.detail_no_older_versions),
                 onClick = if (releases.isEmpty()) viewModel::retryLoad else null,
             )
         }
@@ -2838,7 +2875,8 @@ private fun LsposedReleaseHistory(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = if (expanded) "收起历史版本" else "显示历史版本",
+                text = if (expanded) stringResource(Res.string.detail_collapse_versions)
+                else stringResource(Res.string.detail_show_versions),
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier
@@ -2979,7 +3017,7 @@ private fun LsposedModuleInfo(
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "主页",
+                        text = stringResource(Res.string.detail_homepage),
                         style = MiuixTheme.textStyles.title3,
                         color = MiuixTheme.colorScheme.onSurface,
                     )
@@ -2995,7 +3033,7 @@ private fun LsposedModuleInfo(
         }
         if (detail.collaborators.isNotEmpty()) {
             Text(
-                text = "协作者",
+                text = stringResource(Res.string.detail_collaborators),
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.padding(horizontal = 28.dp),
@@ -3066,7 +3104,7 @@ private fun LsposedReadmeDoc(
             )
             Spacer(Modifier.width(4.dp))
             Text(
-                text = "返回 · " + url.substringAfterLast('/'),
+                text = stringResource(Res.string.detail_back_to_source, url.substringAfterLast('/')),
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.primary,
             )
@@ -3074,7 +3112,9 @@ private fun LsposedReadmeDoc(
         val loaded = text
         if (loaded == null || !url.isMarkdownDoc()) {
             Text(
-                text = loaded ?: if (failed) "无法加载该文档" else "加载中…",
+                text = loaded ?: stringResource(
+                    if (failed) Res.string.detail_document_load_failed else Res.string.detail_loading_dots
+                ),
                 style = MiuixTheme.textStyles.body2.copy(
                     fontFamily = FontFamily.Monospace,
                     lineHeight = 20.sp,

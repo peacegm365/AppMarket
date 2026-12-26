@@ -6,6 +6,8 @@ import com.app.market.data.local.StringPreferenceKey
 object ThemePreferenceKeys {
     private const val NS = "theme_preferences"
     val EnableBlur = BooleanPreferenceKey(NS, "enable_blur")
+    /** App locale language code; empty means follow system. */
+    val AppLanguage = StringPreferenceKey(NS, "app_language")
     /** 底栏样式：classic=iOS / os4=OS4。 */
     val LiquidBottomBarStyle = StringPreferenceKey(NS, "liquid_bottom_bar_style")
     /** 每个页面的右上角功能：pageKey -> off/search/download，序列化 key:value 逗号分隔。 */

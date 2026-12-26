@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 /** Persisted appearance and navigation preferences shared by all UI targets. */
 interface ThemePreferencesRepository {
     val initialized: StateFlow<Boolean>
+    val appLanguage: StateFlow<String>
+    suspend fun setAppLanguage(value: String)
     val enableBlur: StateFlow<Boolean>
     val liquidBottomBarStyle: StateFlow<String>
     /** 每个页面的右上角功能：pageKey -> off / search / download。 */
