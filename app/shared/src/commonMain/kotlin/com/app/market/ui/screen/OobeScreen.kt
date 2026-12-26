@@ -78,6 +78,7 @@ import com.app.market.resources.oobe_continue
 import com.app.market.resources.oobe_install_permission_title
 import com.app.market.resources.oobe_start
 import com.app.market.ui.component.AppIcons
+import com.app.market.ui.component.CollapsibleMarketScaffold
 import com.app.market.ui.component.LocalPageGlassBackdrop
 import com.app.market.ui.component.OobeGlassAction
 import com.app.market.ui.component.OobeGlassArrow
