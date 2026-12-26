@@ -131,7 +131,8 @@ internal fun MarketGlassTopAppBar(
     val wallpaperBlurAlpha = remember(scrollBehavior, isContentScrolled) {
         { scrollBehavior?.state?.collapsedFraction?.coerceIn(0f, 1f) ?: if (isContentScrolled) 1f else 0f }
     }
-    val bandColor = if (glassMode) Color.Transparent else surfaceColor
+    val useProgressiveBackdrop = blurEnabled && backdrop != null && (!glassMode || wallpaperBackdrop != null)
+    val bandColor = if (glassMode || useProgressiveBackdrop) Color.Transparent else surfaceColor
     val bandBrush = remember(bandColor) { GlassTopAppBarDefaults.bandBrush(bandColor) }
     val wrapWallPaperControls = wrapWallpaperControls && glassMode && wallpaperBackdrop != null && backdrop != null
     val resolvedNavigationIcon: @Composable () -> Unit = {
@@ -152,10 +153,10 @@ internal fun MarketGlassTopAppBar(
     }
 
     Box(modifier) {
-        if (glassMode && blurEnabled && wallpaperBackdrop != null && backdrop != null) {
+        if (useProgressiveBackdrop && backdrop != null) {
             Box(
                 Modifier.matchParentSize()
-                    .graphicsLayer { alpha = wallpaperBlurAlpha().coerceIn(0f, 1f) }
+                    .graphicsLayer { alpha = wallpaperBlurAlpha().coerceIn(0f, 1f) * resolvedBackgroundAlpha() }
                     .progressiveTextureBlur(
                         backdrop = backdrop,
                         shape = RectangleShape,
@@ -173,8 +174,8 @@ internal fun MarketGlassTopAppBar(
                 largeTitle = largeTitle,
                 scrollBehavior = scrollBehavior,
                 isContentScrolled = isContentScrolled,
-                backdrop = if (glassMode) null else backdrop,
-                progressiveBlur = blurEnabled && !glassMode,
+                backdrop = null,
+                progressiveBlur = false,
                 bandBrush = bandBrush,
                 defaultWindowInsetsPadding = defaultWindowInsetsPadding,
                 titleAlpha = titleAlpha,
