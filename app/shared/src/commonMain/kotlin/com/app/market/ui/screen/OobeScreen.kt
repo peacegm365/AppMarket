@@ -113,29 +113,27 @@ private enum class OobeStep { Welcome, Installer, Complete }
 internal const val OobeExpandMillis = 520
 internal val OobeExpandEasing = FastOutSlowInEasing
 
-// Scale the incoming surface from the measured launch control, not a fixed screen pivot.
+// Reveal the destination through a rounded window that grows from the launch button.
 internal fun Modifier.oobeExpandFrom(
     origin: Rect,
     progress: () -> Float,
     opacity: () -> Float,
 ): Modifier = graphicsLayer {
-    val p = progress()
-    val width = size.width.coerceAtLeast(1f)
-    val height = size.height.coerceAtLeast(1f)
-    scaleX = lerp(origin.width / width, 1f, p)
-    scaleY = lerp(origin.height / height, 1f, p)
-    translationX = (origin.center.x - width / 2f) * (1f - p)
-    translationY = (origin.center.y - height / 2f) * (1f - p)
-    val radius = origin.height * 0.5f * (1f - p)
+    val p = progress().coerceIn(0f, 1f)
     shape = GenericShape { bounds, _ ->
+        val left = lerp(origin.left, bounds.left, p)
+        val top = lerp(origin.top, bounds.top, p)
+        val right = lerp(origin.right, bounds.right, p)
+        val bottom = lerp(origin.bottom, bounds.bottom, p)
+        val radius = origin.height * 0.5f * (1f - p)
         addRoundRect(
             RoundRect(
-                Rect(Offset.Zero, bounds),
-                CornerRadius(radius / scaleX.coerceAtLeast(0.001f), radius / scaleY.coerceAtLeast(0.001f)),
+                Rect(left, top, right, bottom),
+                CornerRadius(radius, radius),
             ),
         )
     }
-    clip = p < 1f
+    clip = true
     alpha = opacity()
 }
 
