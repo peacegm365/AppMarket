@@ -71,6 +71,7 @@ import com.app.market.resources.proxy_core_restart_removed
 import com.app.market.resources.proxy_core_uninstall_busy
 import com.app.market.resources.proxy_core_uninstall
 import com.app.market.resources.proxy_core_uninstall_failed
+import com.app.market.resources.proxy_core_download
 import com.app.market.resources.proxy_core_downloading_short
 import com.app.market.resources.proxy_core_update
 import com.app.market.resources.proxy_core_redownload
@@ -159,6 +160,9 @@ fun ProxySettingsScreen(onBack: () -> Unit) {
     val subscriptionInfo by clash.subscriptionInfo.collectAsStateWithLifecycle()
 
     val scope = rememberCoroutineScope()
+    val proxyPortInvalid = stringResource(Res.string.proxy_port_invalid)
+    val proxyCorePortInvalid = stringResource(Res.string.proxy_core_port_invalid)
+    val proxyCoreUninstallFailed = stringResource(Res.string.proxy_core_uninstall_failed)
     var subscriptionInput by remember(subscriptionUrl) { mutableStateOf(subscriptionUrl) }
     var switchError by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -189,13 +193,13 @@ fun ProxySettingsScreen(onBack: () -> Unit) {
         try {
             val requestedPort = if (randomPort) 0 else {
                 portInput.toIntOrNull()?.takeIf { it in 1024..65535 }
-                    ?: throw IllegalArgumentException(stringResource(Res.string.proxy_port_invalid))
+                    ?: throw IllegalArgumentException(proxyPortInvalid)
             }
             repository.setEnabled(false)
             clash.setMixedPort(requestedPort)
             clash.start(subscriptionInput.ifBlank { subscriptionUrl })
             val actualPort = clash.mixedPort.value
-            check(actualPort in 1..65535) { stringResource(Res.string.proxy_core_port_invalid) }
+            check(actualPort in 1..65535) { proxyCorePortInvalid }
             repository.setMixedPort(actualPort.toString())
             repository.setType("http")
             repository.setHost("127.0.0.1")
@@ -513,7 +517,7 @@ fun ProxySettingsScreen(onBack: () -> Unit) {
                             } catch (error: kotlinx.coroutines.CancellationException) {
                                 throw error
                             } catch (error: Exception) {
-                                switchError = error.message ?: stringResource(Res.string.proxy_core_uninstall_failed)
+                                switchError = error.message ?: proxyCoreUninstallFailed
                             } finally {
                                 uninstallingCore = false
                                 busy = false

@@ -184,9 +184,8 @@ fun OobeScreen(enteringApp: Boolean, onComplete: (Rect) -> Unit) {
                     val frame = lerpRect(button, Rect(Offset.Zero, size), opening)
                     val radius = button.height * 0.5f * (1f - opening)
                     val path = Path().apply { addRoundRect(RoundRect(frame, CornerRadius(radius))) }
-                    clipPath(path) {
-                        drawContent()
-                        drawRect(OobeButtonColor.copy(alpha = 1f - fade))
+                    this@drawWithContent.drawContent()
+                    drawRect(OobeButtonColor.copy(alpha = 1f - fade))
                         inset(button.left, button.top, size.width - button.right, size.height - button.bottom) {
                             inset(size.width * 41f / 140f, size.height * 50f / 140f) {
                                 drawWelcomeArrow((1f - opening * 5f).coerceAtLeast(0f))
