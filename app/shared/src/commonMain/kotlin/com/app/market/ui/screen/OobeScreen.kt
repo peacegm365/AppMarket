@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
@@ -120,12 +121,12 @@ internal fun Modifier.oobeExpandFrom(
     opacity: () -> Float,
 ): Modifier = graphicsLayer {
     val p = progress().coerceIn(0f, 1f)
+    val radius = origin.height * 0.5f
     shape = GenericShape { bounds, _ ->
         val left = lerp(origin.left, 0f, p)
         val top = lerp(origin.top, 0f, p)
         val right = lerp(origin.right, bounds.width, p)
         val bottom = lerp(origin.bottom, bounds.height, p)
-        val radius = origin.height * 0.5f * (1f - p)
         addRoundRect(
             RoundRect(
                 Rect(left, top, right, bottom),
@@ -133,7 +134,13 @@ internal fun Modifier.oobeExpandFrom(
             ),
         )
     }
-    clip = true
+    clip = p < 1f
+    scaleX = lerp(0.94f, 1f, p)
+    scaleY = scaleX
+    transformOrigin = TransformOrigin(
+        pivotFractionX = (origin.center.x / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f),
+        pivotFractionY = (origin.center.y / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f),
+    )
     alpha = opacity()
 }
 
@@ -142,6 +149,7 @@ fun OobeScreen(enteringApp: Boolean, onComplete: (Rect) -> Unit) {
     val hasInstaller = koinInject<UiPlatform>().packageInstallationSupported
     var step by rememberSaveable { mutableStateOf(OobeStep.Welcome) }
     var transitionPage by remember { mutableStateOf(OobeStep.Welcome) }
+    var showWelcomeUnderlay by remember { mutableStateOf(true) }
     var button by remember { mutableStateOf(Rect.Zero) }
     var welcomeButton by remember { mutableStateOf(Rect.Zero) }
     var installerButton by remember { mutableStateOf(Rect.Zero) }
@@ -154,7 +162,12 @@ fun OobeScreen(enteringApp: Boolean, onComplete: (Rect) -> Unit) {
         if (distance > 0f) {
             open.animateTo(target, tween((OobeExpandMillis * distance).roundToInt(), easing = LinearEasing))
         }
-        if (step == OobeStep.Welcome) transitionPage = OobeStep.Welcome
+        if (step == OobeStep.Welcome) {
+            transitionPage = OobeStep.Welcome
+            showWelcomeUnderlay = true
+        } else {
+            showWelcomeUnderlay = false
+        }
     }
     val back: () -> Unit = {
         if (!enteringApp) {
@@ -178,14 +191,16 @@ fun OobeScreen(enteringApp: Boolean, onComplete: (Rect) -> Unit) {
     val opening = OobeExpandEasing.transform(open.value)
     OobeBackground(configuring = if (hasInstaller && transitionPage == OobeStep.Installer) opening else 0f) {
         // Keep the measured control alive while the destination expands over it.
-        OobeWelcomePage(
-            ready = step == OobeStep.Welcome && open.value == 0f,
-            onBounds = { welcomeButton = it },
-            onContinue = {
-                button = welcomeButton
-                step = if (hasInstaller) OobeStep.Installer else OobeStep.Complete
-            },
-        )
+        if (showWelcomeUnderlay) {
+            OobeWelcomePage(
+                ready = step == OobeStep.Welcome && open.value == 0f,
+                onBounds = { welcomeButton = it },
+                onContinue = {
+                    button = welcomeButton
+                    step = if (hasInstaller) OobeStep.Installer else OobeStep.Complete
+                },
+            )
+        }
         if (transitionPage != OobeStep.Welcome || open.value > 0f) {
             Box(
                 Modifier.fillMaxSize()
