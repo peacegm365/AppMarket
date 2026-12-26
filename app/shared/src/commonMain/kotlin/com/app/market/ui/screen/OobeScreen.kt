@@ -1,6 +1,7 @@
 package com.app.market.ui.screen
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -12,6 +13,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.verticalScroll
@@ -40,11 +43,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.lerp as lerpRect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -52,7 +53,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -79,7 +79,6 @@ import com.app.market.resources.oobe_continue
 import com.app.market.resources.oobe_install_permission_title
 import com.app.market.resources.oobe_start
 import com.app.market.ui.component.AppIcons
-import com.app.market.ui.component.GlassTopAppBarIconButton
 import com.app.market.ui.component.LocalPageGlassBackdrop
 import com.app.market.ui.component.OobeButtonColor
 import com.app.market.ui.component.OobeGlassAction
@@ -176,25 +175,11 @@ fun OobeScreen(enteringApp: Boolean, onComplete: (Rect) -> Unit) {
         }
         if (step != OobeStep.Welcome || open.value > 0f) {
             val fade = ((open.value * OobeExpandMillis - OobeFadeDelay) / OobeFadeMillis).coerceIn(0f, 1f)
-            Box(Modifier.fillMaxSize().drawWithContent {
-                if (opening >= 1f || button.isEmpty) {
-                    drawContent()
-                } else {
-                    // Expand a rounded window, not the text and cards inside it.
-                    val frame = lerpRect(button, Rect(Offset.Zero, size), opening)
-                    val radius = button.height * 0.5f * (1f - opening)
-                    val path = Path().apply { addRoundRect(RoundRect(frame, CornerRadius(radius))) }
-                    clipPath(path) {
-                        this@drawWithContent.drawContent()
-                        drawRect(OobeButtonColor.copy(alpha = 1f - fade))
-                        inset(button.left, button.top, size.width - button.right, size.height - button.bottom) {
-                            inset(size.width * 41f / 140f, size.height * 50f / 140f) {
-                                drawWelcomeArrow((1f - opening * 5f).coerceAtLeast(0f))
-                            }
-                        }
-                    }
-                }
-            }) {
+            Box(
+                Modifier.fillMaxSize()
+                    .oobeExpandFrom(button, progress = { opening }, opacity = { 1f })
+                    .background(OobeButtonColor),
+            ) {
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade }) {
                     if (hasInstaller) {
                         Box(Modifier.fillMaxSize().graphicsLayer { translationX = -size.width * sliding }) {
@@ -220,10 +205,12 @@ fun OobeScreen(enteringApp: Boolean, onComplete: (Rect) -> Unit) {
 
 @Composable
 private fun OobeBack(onBack: () -> Unit) {
-    Box(Modifier.systemBarsPadding().padding(start = 16.dp, top = 8.dp)) {
-        GlassTopAppBarIconButton(onClick = onBack) {
-            Icon(imageVector = AppIcons.Back, contentDescription = stringResource(Res.string.back), tint = MiuixTheme.colorScheme.onSurface)
-        }
+    Box(
+        Modifier.systemBarsPadding().padding(start = 16.dp, top = 8.dp)
+            .size(48.dp).clickable(onClick = onBack),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(imageVector = AppIcons.Back, contentDescription = stringResource(Res.string.back), tint = MiuixTheme.colorScheme.onSurface)
     }
 }
 
@@ -261,9 +248,16 @@ private fun OobeInstallerPage(onContinue: () -> Unit) {
     val listLayer = rememberLayerBackdrop()
     val background = LocalPageGlassBackdrop.current
     val actionBackdrop = if (background == null) listLayer else rememberCombinedBackdrop(background, listLayer)
-    Box(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(top = 56.dp), contentAlignment = Alignment.TopCenter) {
+    val listState = rememberLazyListState()
+    val compactTitleAlpha by animateFloatAsState(
+        targetValue = if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 48) 1f else 0f,
+        animationSpec = tween(180),
+        label = "oobe-compact-title",
+    )
+    Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
         LazyColumn(
-            modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().layerBackdrop(listLayer),
+            state = listState,
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(top = 56.dp).layerBackdrop(listLayer),
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -275,6 +269,19 @@ private fun OobeInstallerPage(onContinue: () -> Unit) {
                 )
             }
             if (loaded) installerSettingsItems(settings, privileges, viewModel, viewModel::setMode)
+        }
+        Box(
+            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(56.dp).graphicsLayer {
+                alpha = compactTitleAlpha
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = stringResource(Res.string.oobe_install_permission_title),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
         }
         OobeGlassAction(
             text = stringResource(Res.string.oobe_continue),

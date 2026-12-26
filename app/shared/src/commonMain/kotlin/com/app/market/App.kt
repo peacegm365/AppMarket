@@ -139,11 +139,10 @@ fun App(
     val enteringApp = startBounds != null
     var homeSession by rememberSaveable { mutableStateOf(0) }
     val expansion = remember(enteringApp) { Animatable(0f) }
-    val homeAlpha = remember(enteringApp) { Animatable(0f) }
+    val homeAlpha = remember(enteringApp) { Animatable(1f) }
     val guideAlpha = remember(enteringApp) { Animatable(1f) }
     LaunchedEffect(enteringApp) {
         if (!enteringApp) return@LaunchedEffect
-        launch { homeAlpha.animateTo(1f, tween(OobeFadeMillis)) }
         launch { guideAlpha.animateTo(0f, tween(OobeFadeMillis, delayMillis = OobeFadeDelay)) }
         expansion.animateTo(1f, tween(OobeExpandMillis, easing = OobeExpandEasing))
         firstUse = false
