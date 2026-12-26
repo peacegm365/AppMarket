@@ -1,7 +1,6 @@
 package com.app.market.ui.screen
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -29,7 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.verticalScroll
@@ -54,6 +52,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -80,7 +79,6 @@ import com.app.market.resources.oobe_install_permission_title
 import com.app.market.resources.oobe_start
 import com.app.market.ui.component.AppIcons
 import com.app.market.ui.component.LocalPageGlassBackdrop
-import com.app.market.ui.component.OobeButtonColor
 import com.app.market.ui.component.OobeGlassAction
 import com.app.market.ui.component.OobeGlassArrow
 import com.app.market.ui.component.liquid.rememberCombinedBackdrop
@@ -177,13 +175,12 @@ fun OobeScreen(enteringApp: Boolean, onComplete: (Rect) -> Unit) {
             val fade = ((open.value * OobeExpandMillis - OobeFadeDelay) / OobeFadeMillis).coerceIn(0f, 1f)
             Box(
                 Modifier.fillMaxSize()
-                    .oobeExpandFrom(button, progress = { opening }, opacity = { 1f })
-                    .background(OobeButtonColor),
+                    .oobeExpandFrom(button, progress = { opening }, opacity = { 1f }),
             ) {
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade }) {
                     if (hasInstaller) {
                         Box(Modifier.fillMaxSize().graphicsLayer { translationX = -size.width * sliding }) {
-                            OobeInstallerPage {
+                            OobeInstallerPage(onBack = back) {
                                 if (step == OobeStep.Installer && opening == 1f) step = OobeStep.Complete
                             }
                         }
@@ -196,7 +193,7 @@ fun OobeScreen(enteringApp: Boolean, onComplete: (Rect) -> Unit) {
                                 (hasInstaller && sliding < 1f), onComplete)
                         }
                     }
-                    if (!enteringApp) OobeBack(back)
+                    if (!enteringApp && step == OobeStep.Complete) OobeBack(back)
                 }
             }
         }
@@ -233,7 +230,7 @@ private fun OobeBackground(configuring: Float, content: @Composable () -> Unit) 
 }
 
 @Composable
-private fun OobeInstallerPage(onContinue: () -> Unit) {
+private fun OobeInstallerPage(onBack: () -> Unit, onContinue: () -> Unit) {
     val viewModel = koinViewModel<InstallerSettingsViewModel>()
     val settings by viewModel.uiState.collectAsStateWithLifecycle()
     val privileges by viewModel.privileges.collectAsStateWithLifecycle()
@@ -244,51 +241,40 @@ private fun OobeInstallerPage(onContinue: () -> Unit) {
         viewModel.awaitInstallerSettings()
         loaded = true
     }
-    // Cards read only the background. The floating action reads both layers, never itself.
-    val listLayer = rememberLayerBackdrop()
-    val background = LocalPageGlassBackdrop.current
-    val actionBackdrop = if (background == null) listLayer else rememberCombinedBackdrop(background, listLayer)
-    val listState = rememberLazyListState()
-    val compactTitleAlpha by animateFloatAsState(
-        targetValue = if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 48) 1f else 0f,
-        animationSpec = tween(180),
-        label = "oobe-compact-title",
-    )
-    Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(top = 56.dp).layerBackdrop(listLayer),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item(key = "title") {
-                Text(
-                    text = stringResource(Res.string.oobe_install_permission_title),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 20.dp),
-                    fontSize = 30.sp, fontWeight = FontWeight.SemiBold,
-                )
-            }
-            if (loaded) installerSettingsItems(settings, privileges, viewModel, viewModel::setMode)
-        }
-        Box(
-            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(56.dp).graphicsLayer {
-                alpha = compactTitleAlpha
-            },
-            contentAlignment = Alignment.Center,
-        ) {
+
+    CollapsibleMarketScaffold(
+        title = stringResource(Res.string.oobe_install_permission_title),
+        onBack = onBack,
+        expandedContent = {
             Text(
                 text = stringResource(Res.string.oobe_install_permission_title),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                style = MiuixTheme.textStyles.title1,
                 color = MiuixTheme.colorScheme.onSurface,
+                maxLines = 2,
+            )
+        },
+    ) { innerPadding, backdropModifier, scrollBehavior ->
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().then(backdropModifier)
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = innerPadding.calculateTopPadding() + 12.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 104.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (loaded) installerSettingsItems(settings, privileges, viewModel, viewModel::setMode)
+            }
+            OobeGlassAction(
+                text = stringResource(Res.string.oobe_continue),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 24.dp),
+                onClick = onContinue,
             )
         }
-        OobeGlassAction(
-            text = stringResource(Res.string.oobe_continue),
-            backdrop = actionBackdrop,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 24.dp),
-            onClick = onContinue,
-        )
     }
 }
 
