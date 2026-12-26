@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -93,7 +94,6 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.launch
 import com.app.market.i18n.appStringResource as stringResource
@@ -112,7 +112,19 @@ private val OobeGlowBlue = Color(0xFF4D4AD7)
 private enum class OobeStep { Welcome, Installer, Complete }
 
 internal const val OobeExpandMillis = 520
-internal val OobeExpandEasing = FastOutSlowInEasing
+// Use the same linear playhead for the button lift and the reveal, including on back.
+private const val ButtonPeak = 0.2f
+
+internal fun oobeRevealProgress(progress: Float): Float =
+    FastOutSlowInEasing.transform(((progress - ButtonPeak) / (1f - ButtonPeak)).coerceIn(0f, 1f))
+
+private fun Modifier.oobeButtonPop(progress: Float): Modifier = graphicsLayer {
+    val lift = (1f - abs(progress / ButtonPeak - 1f)).coerceIn(0f, 1f)
+    val pop = LinearOutSlowInEasing.transform(lift)
+    scaleX = 1f + 0.12f * pop
+    scaleY = scaleX
+    translationY = -6.dp.toPx() * pop
+}
 
 // Reveal the destination through a rounded window that grows from the launch button.
 internal fun Modifier.oobeExpandFrom(
@@ -145,85 +157,105 @@ internal fun Modifier.oobeExpandFrom(
 }
 
 @Composable
-fun OobeScreen(enteringApp: Boolean, onComplete: (Rect) -> Unit) {
+fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: (Rect) -> Unit) {
     val hasInstaller = koinInject<UiPlatform>().packageInstallationSupported
     var step by rememberSaveable { mutableStateOf(OobeStep.Welcome) }
-    var transitionPage by remember { mutableStateOf(OobeStep.Welcome) }
-    var showWelcomeUnderlay by remember { mutableStateOf(true) }
-    var button by remember { mutableStateOf(Rect.Zero) }
+    var transitionPage by remember { mutableStateOf<OobeStep?>(null) }
+    var installerVisited by remember { mutableStateOf(hasInstaller && step != OobeStep.Welcome) }
+    var completeVisited by remember { mutableStateOf(step == OobeStep.Complete) }
     var welcomeButton by remember { mutableStateOf(Rect.Zero) }
     var installerButton by remember { mutableStateOf(Rect.Zero) }
     val scope = rememberCoroutineScope()
-    val open = remember { Animatable(if (step == OobeStep.Welcome) 0f else 1f) }
-    LaunchedEffect(step) {
-        if (step != OobeStep.Welcome) transitionPage = step
-        val target = if (step == OobeStep.Welcome) 0f else 1f
-        val distance = abs(target - open.value)
-        if (distance > 0f) {
-            open.animateTo(target, tween((OobeExpandMillis * distance).roundToInt(), easing = LinearEasing))
-        }
-        if (step == OobeStep.Welcome) {
-            transitionPage = OobeStep.Welcome
-            showWelcomeUnderlay = true
-        } else {
-            showWelcomeUnderlay = false
+    var playhead by remember { mutableStateOf(Animatable(0f)) }
+
+    fun previous(page: OobeStep) = if (hasInstaller && page == OobeStep.Complete) {
+        OobeStep.Installer
+    } else {
+        OobeStep.Welcome
+    }
+
+    fun navigate(destination: OobeStep, forward: Boolean) {
+        if (enteringApp || transitionPage != null) return
+        val page = if (forward) destination else step
+        val animation = Animatable(if (forward) 0f else 1f)
+        playhead = animation
+        transitionPage = page
+        if (page == OobeStep.Installer) installerVisited = true
+        if (page == OobeStep.Complete) completeVisited = true
+        scope.launch {
+            animation.animateTo(if (forward) 1f else 0f, tween(OobeExpandMillis, easing = LinearEasing))
+            step = destination
+            transitionPage = null
         }
     }
+
     val back: () -> Unit = {
-        if (!enteringApp) {
-            when {
-                hasInstaller && step == OobeStep.Complete -> {
-                    button = installerButton
-                    step = OobeStep.Installer
-                }
-                step == OobeStep.Installer -> {
-                    button = welcomeButton
-                    step = OobeStep.Welcome
-                }
-            }
-        }
+        if (step != OobeStep.Welcome) navigate(previous(step), forward = false)
     }
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),
-        isBackEnabled = step != OobeStep.Welcome || open.value > 0f,
+        isBackEnabled = step != OobeStep.Welcome || transitionPage != null,
         onBackCompleted = back,
     )
-    val opening = OobeExpandEasing.transform(open.value)
-    OobeBackground(configuring = if (hasInstaller && transitionPage == OobeStep.Installer) opening else 0f) {
-        // Keep the measured control alive while the destination expands over it.
-        if (showWelcomeUnderlay) {
+
+    val revealing = transitionPage
+    val source = revealing?.let { previous(it) }
+    val opening = oobeRevealProgress(playhead.value)
+    val configuring = when {
+        revealing == OobeStep.Installer -> opening
+        source == OobeStep.Installer -> 1f - opening
+        step == OobeStep.Installer -> 1f
+        else -> 0f
+    }
+    fun pageLayer(page: OobeStep): Modifier = Modifier.fillMaxSize().then(
+        when {
+            page == revealing -> {
+                val origin = if (source == OobeStep.Installer) installerButton else welcomeButton
+                Modifier.oobeExpandFrom(origin, progress = { opening }, opacity = { if (opening > 0f) 1f else 0f })
+            }
+            page == source -> Modifier.graphicsLayer { alpha = 1f - opening }
+            revealing == null && page == step -> Modifier
+            // An inactive page keeps its composition and scroll state without being drawn or hit-tested.
+            else -> Modifier.layout { measurable, constraints ->
+                val content = measurable.measure(constraints)
+                layout(content.width, content.height) {}
+            }
+        },
+    )
+    fun buttonPop(page: OobeStep) = if (page == source) playhead.value else 0f
+    fun active(page: OobeStep) = step == page && revealing == null && !enteringApp
+
+    OobeBackground(configuring = configuring) {
+        Box(pageLayer(OobeStep.Welcome)) {
             OobeWelcomePage(
-                ready = step == OobeStep.Welcome && open.value == 0f,
-                onBounds = { welcomeButton = it },
-                onContinue = {
-                    button = welcomeButton
-                    step = if (hasInstaller) OobeStep.Installer else OobeStep.Complete
+                ready = active(OobeStep.Welcome),
+                buttonPop = buttonPop(OobeStep.Welcome),
+                onContinue = { bounds ->
+                    welcomeButton = bounds
+                    navigate(if (hasInstaller) OobeStep.Installer else OobeStep.Complete, forward = true)
                 },
             )
         }
-        if (transitionPage != OobeStep.Welcome || open.value > 0f) {
-            Box(
-                Modifier.fillMaxSize()
-                    .oobeExpandFrom(button, progress = { opening }, opacity = { 1f }),
-            ) {
-                if (hasInstaller && transitionPage == OobeStep.Installer) {
-                    OobeInstallerPage(onBack = back) { bounds ->
-                        if (step == OobeStep.Installer && open.value == 1f) {
-                            installerButton = bounds
-                            button = bounds
-                            scope.launch {
-                                open.snapTo(0f)
-                                step = OobeStep.Complete
-                            }
-                        }
-                    }
-                } else {
-                    OobeCompletePage(enteringApp || step != OobeStep.Complete || opening < 1f) { bounds ->
-                        button = bounds
-                        onComplete(bounds)
-                    }
+        if (installerVisited) {
+            Box(pageLayer(OobeStep.Installer)) {
+                OobeInstallerPage(
+                    onBack = back,
+                    active = active(OobeStep.Installer),
+                    buttonPop = buttonPop(OobeStep.Installer),
+                ) { bounds ->
+                    installerButton = bounds
+                    navigate(OobeStep.Complete, forward = true)
                 }
-                if (!enteringApp && step == OobeStep.Complete) OobeBack(back)
+            }
+        }
+        if (completeVisited) {
+            Box(pageLayer(OobeStep.Complete)) {
+                OobeCompletePage(
+                    enabled = active(OobeStep.Complete),
+                    buttonPop = if (enteringApp) appEnterProgress() else 0f,
+                    onStart = onComplete,
+                )
+                if (!enteringApp) OobeBack(back)
             }
         }
     }
@@ -259,7 +291,12 @@ private fun OobeBackground(configuring: Float, content: @Composable () -> Unit) 
 }
 
 @Composable
-private fun OobeInstallerPage(onBack: () -> Unit, onContinue: (Rect) -> Unit) {
+private fun OobeInstallerPage(
+    onBack: () -> Unit,
+    active: Boolean,
+    buttonPop: Float,
+    onContinue: (Rect) -> Unit,
+) {
     val viewModel = koinViewModel<InstallerSettingsViewModel>()
     val settings by viewModel.uiState.collectAsStateWithLifecycle()
     val privileges by viewModel.privileges.collectAsStateWithLifecycle()
@@ -301,8 +338,10 @@ private fun OobeInstallerPage(onBack: () -> Unit, onContinue: (Rect) -> Unit) {
             var continueBounds by remember { mutableStateOf(Rect.Zero) }
             OobeGlassAction(
                 text = stringResource(Res.string.oobe_continue),
+                enabled = active && continueBounds.width > 0f && continueBounds.height > 0f,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 24.dp)
-                    .onGloballyPositioned { continueBounds = it.boundsInRoot() },
+                    .onGloballyPositioned { continueBounds = it.boundsInRoot() }
+                    .oobeButtonPop(buttonPop),
                 onClick = { onContinue(continueBounds) },
             )
         }
@@ -310,7 +349,7 @@ private fun OobeInstallerPage(onBack: () -> Unit, onContinue: (Rect) -> Unit) {
 }
 
 @Composable
-private fun OobeCompletePage(enteringApp: Boolean, onStart: (Rect) -> Unit) {
+private fun OobeCompletePage(enabled: Boolean, buttonPop: Float, onStart: (Rect) -> Unit) {
     var buttonBounds by remember { mutableStateOf(Rect.Zero) }
     Box(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp)) {
         Column(
@@ -331,9 +370,10 @@ private fun OobeCompletePage(enteringApp: Boolean, onStart: (Rect) -> Unit) {
         }
         OobeGlassAction(
             text = stringResource(Res.string.oobe_start),
-            enabled = !enteringApp && buttonBounds.width > 0f && buttonBounds.height > 0f,
+            enabled = enabled && buttonBounds.width > 0f && buttonBounds.height > 0f,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 44.dp)
-                .onGloballyPositioned { buttonBounds = it.boundsInRoot() },
+                .onGloballyPositioned { buttonBounds = it.boundsInRoot() }
+                .oobeButtonPop(buttonPop),
             onClick = { onStart(buttonBounds) },
         )
     }
@@ -343,7 +383,8 @@ private val CubicOut = Easing { t -> 1f - (1f - t) * (1f - t) * (1f - t) }
 
 // HyperCeiler Provision f85cae5: provision_startup_layout.xml and AnimHelper.startPage*.
 @Composable
-private fun OobeWelcomePage(ready: Boolean, onBounds: (Rect) -> Unit, onContinue: () -> Unit) {
+private fun OobeWelcomePage(ready: Boolean, buttonPop: Float, onContinue: (Rect) -> Unit) {
+    var buttonBounds by remember { mutableStateOf(Rect.Zero) }
     val logoScale = remember { Animatable(0.5f) }
     val logoAlpha = remember { Animatable(0f) }
     val button = remember { Animatable(0f) }
@@ -375,15 +416,16 @@ private fun OobeWelcomePage(ready: Boolean, onBounds: (Rect) -> Unit, onContinue
                     Box(Modifier.padding(top = 20.dp).then(brand)) { OobeTitle() }
                     OobeGlassArrow(
                         modifier = Modifier.align(Alignment.BottomCenter).padding(4.5.dp).size(70.dp)
-                            .onGloballyPositioned { onBounds(it.boundsInRoot()) }
+                            .onGloballyPositioned { buttonBounds = it.boundsInRoot() }
+                            .oobeButtonPop(buttonPop)
                             .graphicsLayer {
                                 scaleX = 0.9f + button.value * 0.1f
                                 scaleY = scaleX
                                 alpha = button.value
                             },
                         onClick = {
-                            if (ready && button.value == 1f) {
-                                onContinue()
+                            if (ready && button.value == 1f && buttonBounds.width > 0f && buttonBounds.height > 0f) {
+                                onContinue(buttonBounds)
                             }
                         },
                     ) {

@@ -8,7 +8,8 @@ import com.app.market.ui.screen.oobeExpandFrom
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import com.app.market.ui.screen.OobeExpandMillis
-import com.app.market.ui.screen.OobeExpandEasing
+import com.app.market.ui.screen.oobeRevealProgress
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.Image
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -139,7 +140,7 @@ fun App(
     val expansion = remember(enteringApp) { Animatable(0f) }
     LaunchedEffect(enteringApp) {
         if (!enteringApp) return@LaunchedEffect
-        expansion.animateTo(1f, tween(OobeExpandMillis, easing = OobeExpandEasing))
+        expansion.animateTo(1f, tween(OobeExpandMillis, easing = LinearEasing))
         firstUse = false
         oobeRequested = false
         startBounds = null
@@ -338,7 +339,9 @@ fun App(
                                     val origin = startBounds
                                     val home = Modifier.fillMaxSize()
                                     Box(if (origin == null) home else home.zIndex(1f).oobeExpandFrom(
-                                        origin, progress = { expansion.value }, opacity = { 1f },
+                                        origin,
+                                        progress = { oobeRevealProgress(expansion.value) },
+                                        opacity = { if (oobeRevealProgress(expansion.value) > 0f) 1f else 0f },
                                     )) {
                                         key(homeSession) {
                                             AppNavigation(
@@ -362,7 +365,7 @@ fun App(
                                     }
                                 }
                                 if (oobeVisibility.showOnboarding) {
-                                    OobeScreen(enteringApp = enteringApp) { bounds ->
+                                    OobeScreen(enteringApp = enteringApp, appEnterProgress = { expansion.value }) { bounds ->
                                         if (startBounds == null) {
                                             // A replay must land on the configured home tab, not the Misc route.
                                             if (oobeRequested) homeSession++
