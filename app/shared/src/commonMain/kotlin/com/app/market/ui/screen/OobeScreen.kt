@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,15 +41,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
@@ -66,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -114,33 +111,8 @@ private enum class OobeStep { Welcome, Installer, Complete }
 internal const val OobeExpandMillis = 520
 internal val OobeExpandEasing = FastOutSlowInEasing
 
-// Reveal the destination through a rounded window that grows from the launch button.
-internal fun Modifier.oobeExpandFrom(
-    origin: Rect,
-    progress: () -> Float,
-    opacity: () -> Float,
-): Modifier = graphicsLayer {
-    val p = progress().coerceIn(0f, 1f)
-    val radius = origin.height * 0.5f
-    shape = GenericShape { bounds, _ ->
-        val left = lerp(origin.left, 0f, p)
-        val top = lerp(origin.top, 0f, p)
-        val right = lerp(origin.right, bounds.width, p)
-        val bottom = lerp(origin.bottom, bounds.height, p)
-        addRoundRect(
-            RoundRect(
-                Rect(left, top, right, bottom),
-                CornerRadius(radius, radius),
-            ),
-        )
-    }
-    clip = p < 1f
-    scaleX = lerp(0.94f, 1f, p)
-    scaleY = scaleX
-    transformOrigin = TransformOrigin(
-        pivotFractionX = (origin.center.x / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f),
-        pivotFractionY = (origin.center.y / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f),
-    )
+// Keep the destination at its natural size underneath the expanding source button.
+internal fun Modifier.oobeDestinationLayer(opacity: () -> Float): Modifier = graphicsLayer {
     alpha = opacity()
 }
 
@@ -194,6 +166,7 @@ fun OobeScreen(enteringApp: Boolean, onComplete: (Rect) -> Unit) {
         if (showWelcomeUnderlay) {
             OobeWelcomePage(
                 ready = step == OobeStep.Welcome && open.value == 0f,
+                transitionProgress = opening,
                 onBounds = { welcomeButton = it },
                 onContinue = {
                     button = welcomeButton
@@ -204,7 +177,7 @@ fun OobeScreen(enteringApp: Boolean, onComplete: (Rect) -> Unit) {
         if (transitionPage != OobeStep.Welcome || open.value > 0f) {
             Box(
                 Modifier.fillMaxSize()
-                    .oobeExpandFrom(button, progress = { opening }, opacity = { 1f }),
+                    .oobeDestinationLayer(opacity = { 1f }),
             ) {
                 if (hasInstaller && transitionPage == OobeStep.Installer) {
                     OobeInstallerPage(onBack = back) { bounds ->
@@ -343,7 +316,12 @@ private val CubicOut = Easing { t -> 1f - (1f - t) * (1f - t) * (1f - t) }
 
 // HyperCeiler Provision f85cae5: provision_startup_layout.xml and AnimHelper.startPage*.
 @Composable
-private fun OobeWelcomePage(ready: Boolean, onBounds: (Rect) -> Unit, onContinue: () -> Unit) {
+private fun OobeWelcomePage(
+    ready: Boolean,
+    transitionProgress: Float,
+    onBounds: (Rect) -> Unit,
+    onContinue: () -> Unit,
+) {
     val logoScale = remember { Animatable(0.5f) }
     val logoAlpha = remember { Animatable(0f) }
     val button = remember { Animatable(0f) }
@@ -355,12 +333,14 @@ private fun OobeWelcomePage(ready: Boolean, onBounds: (Rect) -> Unit, onContinue
         launch { logoAlpha.animateTo(1f, tween(300, delayMillis = 60, easing = LinearOutSlowInEasing)) }
         button.animateTo(1f, tween(450, delayMillis = 1340, easing = CubicOut))
     }
-    val brand = Modifier.graphicsLayer {
-        scaleX = logoScale.value
-        scaleY = logoScale.value
-        alpha = logoAlpha.value
-    }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().zIndex(2f)) {
+        val buttonScale = 1f + transitionProgress.coerceIn(0f, 1f) *
+            (maxOf(maxWidth, maxHeight) / 35.dp - 1f).coerceAtLeast(0f)
+        val brand = Modifier.graphicsLayer {
+            scaleX = logoScale.value
+            scaleY = logoScale.value
+            alpha = logoAlpha.value * (1f - transitionProgress.coerceIn(0f, 1f))
+        }
         // Keep the three weights bounded even in a short landscape window.
         val titleHeight = with(LocalDensity.current) { 45.28.sp.toDp() }
         val pageHeight = maxOf(maxHeight, 90.dp + (titleHeight + 112.dp) * 2.25f)
@@ -377,7 +357,8 @@ private fun OobeWelcomePage(ready: Boolean, onBounds: (Rect) -> Unit, onContinue
                         modifier = Modifier.align(Alignment.BottomCenter).padding(4.5.dp).size(70.dp)
                             .onGloballyPositioned { onBounds(it.boundsInRoot()) }
                             .graphicsLayer {
-                                scaleX = 0.9f + button.value * 0.1f
+                                val introScale = 0.9f + button.value * 0.1f
+                                scaleX = introScale * buttonScale
                                 scaleY = scaleX
                                 alpha = button.value
                             },

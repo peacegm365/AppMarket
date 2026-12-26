@@ -4,7 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.key
 import androidx.compose.ui.geometry.Rect
-import com.app.market.ui.screen.oobeExpandFrom
+import com.app.market.ui.screen.oobeDestinationLayer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import com.app.market.ui.screen.OobeExpandMillis
@@ -337,8 +337,8 @@ fun App(
                                 if (oobeVisibility.showNavigation || enteringApp) {
                                     val origin = startBounds
                                     val home = Modifier.fillMaxSize()
-                                    Box(if (origin == null) home else home.zIndex(1f).oobeExpandFrom(
-                                        origin, progress = { expansion.value }, opacity = { 1f },
+                                    Box(if (origin == null) home else home.zIndex(1f).oobeDestinationLayer(
+                                        opacity = { 1f },
                                     )) {
                                         key(homeSession) {
                                             AppNavigation(
