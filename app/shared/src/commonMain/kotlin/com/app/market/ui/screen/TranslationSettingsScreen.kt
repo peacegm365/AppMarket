@@ -42,6 +42,7 @@ import com.app.market.resources.test_connection
 import com.app.market.resources.available_result
 import com.app.market.resources.test_failed
 import com.app.market.resources.Res
+import com.app.market.i18n.appGetString
 import com.app.market.i18n.appStringResource as stringResource
 import com.app.market.domain.repository.TranslationRepository
 import com.app.market.ui.component.AppSpinnerPreference
@@ -172,7 +173,7 @@ fun TranslationSettingsScreen(onBack: () -> Unit) {
                                                 .onSuccess { models = it }
                                                 .onFailure {
                                                     testFailed = true
-                                                    testResult = it.message ?: stringResource(Res.string.fetch_models_failed)
+                                                    testResult = it.message ?: appGetString(Res.string.fetch_models_failed)
                                                 }
                                             busy = false
                                         }
@@ -215,10 +216,10 @@ fun TranslationSettingsScreen(onBack: () -> Unit) {
                                     testFailed = false
                                     scope.launch {
                                         runCatching { translations.testConnection() }
-                                            .onSuccess { testResult = stringResource(Res.string.available_result, it.take(60)) }
+                                            .onSuccess { testResult = appGetString(Res.string.available_result, it.take(60)) }
                                             .onFailure {
                                                 testFailed = true
-                                                testResult = it.message ?: stringResource(Res.string.test_failed)
+                                                testResult = it.message ?: appGetString(Res.string.test_failed)
                                             }
                                         busy = false
                                     }

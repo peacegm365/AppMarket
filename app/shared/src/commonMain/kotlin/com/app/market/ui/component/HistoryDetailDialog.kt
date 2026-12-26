@@ -1,5 +1,6 @@
 package com.app.market.ui.component
 
+import com.app.market.resources.Res
 import com.app.market.resources.installer_mode_third_party
 import com.app.market.resources.installer_mode_root
 import com.app.market.resources.installer_mode_system
