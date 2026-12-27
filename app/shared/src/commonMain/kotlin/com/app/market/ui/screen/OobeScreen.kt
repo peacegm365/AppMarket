@@ -1,5 +1,8 @@
 package com.app.market.ui.screen
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -8,11 +11,14 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -22,8 +28,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.verticalScroll
@@ -33,39 +40,48 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.app.market.platform.AppLauncherIcon
-import com.app.market.platform.OobeWelcomeMotion
-import com.app.market.platform.OobeWelcomeMotionHost
 import com.app.market.platform.UiPlatform
-import com.app.market.platform.rememberOobeStageLauncher
-import com.app.market.platform.supportsOobeNativeStageActivities
 import com.app.market.resources.Res
 import com.app.market.resources.app_name
 import com.app.market.resources.back
@@ -76,18 +92,19 @@ import com.app.market.resources.oobe_start
 import com.app.market.ui.component.AppIcons
 import com.app.market.ui.component.CollapsibleMarketScaffold
 import com.app.market.ui.component.LocalPageGlassBackdrop
+import com.app.market.ui.component.OobeButtonColor
 import com.app.market.ui.component.OobeGlassAction
 import com.app.market.ui.component.OobeGlassArrow
 import com.app.market.ui.component.rememberOobeShader
-import com.app.market.ui.navigation.MarketNavDisplay
-import com.app.market.ui.navigation.Navigator
 import com.app.market.ui.theme.LocalAppBackgroundImage
 import com.app.market.ui.theme.LocalAppDarkTheme
 import com.app.market.viewmodel.InstallerSettingsViewModel
-import kotlinx.serialization.Serializable
-import top.yukonga.miuix.kmp.nav.core.NavKey
-import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.sin
 import com.app.market.i18n.appStringResource as stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -97,19 +114,14 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-@Serializable
-private sealed interface OobePage : NavKey {
-    @Serializable
-    data object Welcome : OobePage
+private val OobeGlowRed = Color(0xFFF52828)
+private val OobeGlowMid = Color(0xFF9AA8F5)
+private val OobeGlowBlue = Color(0xFF4D4AD7)
 
-    @Serializable
-    data object Installer : OobePage
-
-    @Serializable
-    data object Complete : OobePage
-}
+private enum class OobePage { Welcome, Installer, Complete }
 
 internal const val OobeExpandMillis = 520
+// Use the same linear playhead for the button lift and the reveal, including on back.
 private const val ButtonPeak = 0.2f
 
 internal fun oobeRevealProgress(progress: Float): Float =
@@ -121,6 +133,27 @@ private fun Modifier.oobeButtonPop(progress: Float): Modifier = graphicsLayer {
     scaleX = 1f + 0.12f * pop
     scaleY = scaleX
     translationY = -6.dp.toPx() * pop
+}
+
+private val WelcomeTiming = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
+private val SlideTiming = Easing { t -> ((1.0 - cos(PI * t)) / 2.0).toFloat() }
+
+// Draw the live glass button above the incoming page, without taking a bitmap snapshot.
+@Composable
+private fun WelcomeButtonTransition(button: GraphicsLayer, bounds: Rect, progress: Float) {
+    Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - progress }) {
+        val radius = bounds.width / 2f
+        val target = bounds.center + (center - bounds.center) * progress
+        val scale = lerp(1f, center.getDistance() / radius, progress)
+        withTransform({
+            translate(target.x, target.y)
+            scale(scale, scale, pivot = Offset.Zero)
+            translate(-radius, -radius)
+        }) {
+            drawCircle(OobeButtonColor, radius, Offset(radius, radius))
+            drawLayer(button)
+        }
+    }
 }
 
 // Reveal the destination through a rounded window that grows from the launch button.
@@ -156,78 +189,95 @@ internal fun Modifier.oobeExpandFrom(
 @Composable
 fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: (Rect) -> Unit) {
     val hasInstaller = koinInject<UiPlatform>().packageInstallationSupported
-    var nativeStageActive by remember { mutableStateOf(false) }
-    var welcomeButtonVisible by remember { mutableStateOf(true) }
-    val stageLauncher = rememberOobeStageLauncher(
-        onComplete = onComplete,
-        onCancelled = {
-            nativeStageActive = false
-            welcomeButtonVisible = true
+    val firstPage = if (hasInstaller) OobePage.Installer else OobePage.Complete
+    var page by rememberSaveable { mutableStateOf(OobePage.Welcome) }
+    val transition = updateTransition(page, label = "oobe")
+    // 0..1 expands from the arrow; 1..2 slides a full screen. Back retraces the same path.
+    val position by transition.animateFloat(
+        transitionSpec = {
+            if (initialState == OobePage.Welcome || targetState == OobePage.Welcome) {
+                tween(OobeExpandMillis, easing = LinearEasing)
+            } else {
+                tween(350, easing = SlideTiming)
+            }
         },
-    )
-    val backStack = rememberNavBackStack<OobePage>(OobePage.Welcome)
-    val navigator = remember(backStack) { Navigator(backStack) }
-
-    fun openNativeStage(bounds: Rect) {
-        if (enteringApp || nativeStageActive) return
-        nativeStageActive = true
-        stageLauncher.launch(
-            hasInstaller = hasInstaller,
-            bounds = bounds,
-            onExitStarted = { welcomeButtonVisible = false },
-            onExitFinished = {},
-        )
+        label = "oobe-page",
+    ) {
+        when (it) {
+            OobePage.Welcome -> 0f
+            OobePage.Installer -> 1f
+            OobePage.Complete -> if (hasInstaller) 2f else 1f
+        }
     }
+    val opening = WelcomeTiming.transform(position.coerceIn(0f, 1f))
+    val slide = (position - 1f).coerceIn(0f, 1f)
+    val ready = !enteringApp && transition.currentState == page
+    val buttonLayer = rememberGraphicsLayer()
+    var buttonBounds by remember { mutableStateOf(Rect.Zero) }
+    var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
+    val welcomeScroll = rememberScrollState()
+    val installerScroll = rememberLazyListState()
 
-    if (supportsOobeNativeStageActivities) {
-        OobeBackground(configuring = 0f) {
+    fun back() {
+        if (enteringApp || transition.currentState != page) return
+        page = if (page == OobePage.Complete && hasInstaller) OobePage.Installer else OobePage.Welcome
+    }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = page != OobePage.Welcome || transition.currentState != OobePage.Welcome,
+        onBackCompleted = ::back,
+    )
+
+    OobeBackground(configuring = opening, onPositioned = { viewportOrigin = it }) {
+        val bounds = buttonBounds.translate(-viewportOrigin)
+        if (page == OobePage.Welcome || transition.currentState == OobePage.Welcome) {
             OobeWelcomePage(
-                ready = !enteringApp && !nativeStageActive,
-                hideButton = !welcomeButtonVisible,
-                onContinue = ::openNativeStage,
+                ready = ready && page == OobePage.Welcome,
+                scroll = welcomeScroll,
+                buttonLayer = buttonLayer,
+                opening = opening,
+                onButtonPositioned = { buttonBounds = it },
+                onContinue = { page = firstPage },
             )
         }
-    } else {
-        MarketNavDisplay(navigator) { swipeBackDirection ->
-            entry<OobePage.Welcome>() {
-                OobeWelcomePage(
-                    ready = !enteringApp && navigator.current() == OobePage.Welcome,
-                    hideButton = false,
-                ) { navigator.push(if (hasInstaller) OobePage.Installer else OobePage.Complete) }
-            }
-            entry<OobePage.Installer>(swipeDismiss = swipeBackDirection) {
-                OobeInstallerPage(
-                    onBack = { navigator.pop() },
-                    active = !enteringApp && navigator.current() == OobePage.Installer,
-                    onContinue = { navigator.push(OobePage.Complete) },
-                )
-            }
-            entry<OobePage.Complete>(swipeDismiss = swipeBackDirection) {
-                OobeCompletePage(
-                    enabled = !enteringApp && navigator.current() == OobePage.Complete,
-                    buttonPop = if (enteringApp) appEnterProgress() else 0f,
-                    onStart = onComplete,
-                )
-                if (hasInstaller && !enteringApp) OobeBack { navigator.pop() }
+        if (page != OobePage.Welcome || transition.currentState != OobePage.Welcome) {
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                if (opening < 1f && !bounds.isEmpty) {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val offset = (bounds.center - center) * (1f - opening)
+                    translationX = offset.x
+                    translationY = offset.y
+                    scaleX = lerp(bounds.width / size.width.coerceAtLeast(1f), 1f, opening)
+                    scaleY = lerp(bounds.height / size.height.coerceAtLeast(1f), 1f, opening)
+                }
+                alpha = opening
+            }) {
+                if (hasInstaller && (page == OobePage.Installer || transition.currentState == OobePage.Installer)) {
+                    Box(Modifier.fillMaxSize().graphicsLayer { translationX = -size.width * slide }) {
+                        OobeInstallerPage(
+                            onBack = ::back,
+                            active = ready && page == OobePage.Installer,
+                            scroll = installerScroll,
+                            onContinue = { page = OobePage.Complete },
+                        )
+                    }
+                }
+                if (page == OobePage.Complete || transition.currentState == OobePage.Complete) {
+                    Box(Modifier.fillMaxSize().graphicsLayer {
+                        translationX = if (hasInstaller) size.width * (1f - slide) else 0f
+                    }) {
+                        OobeCompletePage(
+                            enabled = ready && page == OobePage.Complete,
+                            buttonPop = if (enteringApp) appEnterProgress() else 0f,
+                            onStart = onComplete,
+                        )
+                        if (!enteringApp) OobeBack(::back)
+                    }
+                }
             }
         }
-    }
-}
-
-@Composable
-fun OobeStandaloneStage(
-    installer: Boolean,
-    showBack: Boolean,
-    onBack: () -> Unit,
-    onContinue: () -> Unit,
-    onStart: (Rect) -> Unit,
-) {
-    OobeBackground(configuring = if (installer) 1f else 0f) {
-        if (installer) {
-            OobeInstallerPage(onBack = onBack, active = true, onContinue = onContinue)
-        } else {
-            OobeCompletePage(enabled = true, buttonPop = 0f, onStart = onStart)
-            if (showBack) OobeBack(onBack)
+        if (opening > 0f && opening < 1f && !bounds.isEmpty) {
+            WelcomeButtonTransition(buttonLayer, bounds, opening)
         }
     }
 }
@@ -244,11 +294,12 @@ private fun OobeBack(onBack: () -> Unit) {
 }
 
 @Composable
-private fun OobeBackground(configuring: Float, content: @Composable () -> Unit) {
+private fun OobeBackground(configuring: Float, onPositioned: (Offset) -> Unit, content: @Composable () -> Unit) {
     val backdrop = rememberLayerBackdrop()
     Box(
         Modifier.fillMaxSize()
             .clipToBounds()
+            .onGloballyPositioned { onPositioned(it.positionInRoot()) }
             .pointerInput(Unit) {
                 awaitPointerEventScope { while (true) awaitPointerEvent() }
             },
@@ -269,6 +320,7 @@ private fun OobeBackground(configuring: Float, content: @Composable () -> Unit) 
 private fun OobeInstallerPage(
     onBack: () -> Unit,
     active: Boolean,
+    scroll: LazyListState,
     onContinue: () -> Unit,
 ) {
     val viewModel = koinViewModel<InstallerSettingsViewModel>()
@@ -299,6 +351,7 @@ private fun OobeInstallerPage(
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().then(backdropModifier)) {
                 LazyColumn(
+                    state = scroll,
                     modifier = Modifier.fillMaxSize().layerBackdrop(listBackdrop)
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
@@ -354,48 +407,72 @@ private fun OobeCompletePage(enabled: Boolean, buttonPop: Float, onStart: (Rect)
     }
 }
 
+private val CubicOut = Easing { t -> 1f - (1f - t) * (1f - t) * (1f - t) }
+
 @Composable
 private fun OobeWelcomePage(
     ready: Boolean,
-    hideButton: Boolean,
-    onContinue: (Rect) -> Unit,
+    scroll: ScrollState,
+    buttonLayer: GraphicsLayer,
+    opening: Float,
+    onButtonPositioned: (Rect) -> Unit,
+    onContinue: () -> Unit,
 ) {
-    var buttonBounds by remember { mutableStateOf(Rect.Zero) }
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.weight(30f))
-        OobeWelcomeMotionHost(OobeWelcomeMotion.Brand, Modifier.size(90.dp)) {
-            AppLauncherIcon(stringResource(Res.string.app_name), Modifier.fillMaxSize())
+    // Re-entering from the guide should restore the finished logo, not replay the intro.
+    val intro = remember { ready }
+    val logoScale = remember { Animatable(if (intro) 0.5f else 1f) }
+    val logoAlpha = remember { Animatable(if (intro) 0f else 1f) }
+    val button = remember { Animatable(if (intro) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (!intro) return@LaunchedEffect
+        launch {
+            logoScale.animateTo(0.95f, tween(440, easing = Easing { sin(it * PI / 2).toFloat() }))
+            logoScale.animateTo(1f, tween(700, easing = CubicOut))
         }
-        Box(Modifier.weight(40f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            OobeWelcomeMotionHost(
-                OobeWelcomeMotion.Brand,
-                Modifier.padding(top = 20.dp).wrapContentSize(),
-            ) { OobeTitle() }
-            OobeWelcomeMotionHost(
-                OobeWelcomeMotion.Continue,
-                Modifier.align(Alignment.BottomCenter).padding(4.5.dp).wrapContentSize()
-                    .graphicsLayer { alpha = if (hideButton) 0f else 1f },
+        launch { logoAlpha.animateTo(1f, tween(300, delayMillis = 60, easing = LinearOutSlowInEasing)) }
+        button.animateTo(1f, tween(450, delayMillis = 1340, easing = CubicOut))
+    }
+    val brand = Modifier.graphicsLayer {
+        scaleX = logoScale.value * lerp(1f, 0.86f, opening)
+        scaleY = scaleX
+        alpha = logoAlpha.value * (1f - opening)
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Keep the three weights bounded even in a short landscape window.
+        val titleHeight = with(LocalDensity.current) { 45.28.sp.toDp() }
+        val pageHeight = maxOf(maxHeight, 90.dp + (titleHeight + 112.dp) * 2.25f)
+        Box(Modifier.fillMaxSize().verticalScroll(scroll, enabled = ready)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().height(pageHeight),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                OobeGlassArrow(
-                    modifier = Modifier.size(70.dp)
-                        .onGloballyPositioned { buttonBounds = it.boundsInWindow() },
-                    onClick = {
-                        if (ready && buttonBounds.width > 0f && buttonBounds.height > 0f) {
-                            onContinue(buttonBounds)
+                Spacer(Modifier.weight(30f))
+                AppLauncherIcon(stringResource(Res.string.app_name), brand.size(90.dp))
+                Box(Modifier.weight(40f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.padding(top = 20.dp).then(brand)) { OobeTitle() }
+                    OobeGlassArrow(
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(4.5.dp).size(70.dp)
+                            .onGloballyPositioned { onButtonPositioned(Rect(it.positionInRoot(), it.size.toSize())) }
+                            .graphicsLayer {
+                                scaleX = 0.9f + button.value * 0.1f
+                                scaleY = scaleX
+                                alpha = button.value
+                            }
+                            .drawWithContent {
+                                buttonLayer.record { this@drawWithContent.drawContent() }
+                                if (opening == 0f) drawLayer(buttonLayer)
+                            },
+                        onClick = { if (ready && button.value == 1f) onContinue() },
+                    ) {
+                        val description = stringResource(Res.string.oobe_continue)
+                        Canvas(Modifier.size(29.dp, 20.dp).semantics { contentDescription = description }) {
+                            drawWelcomeArrow(1f)
                         }
-                    },
-                ) {
-                    val description = stringResource(Res.string.oobe_continue)
-                    Canvas(Modifier.size(29.dp, 20.dp).semantics { contentDescription = description }) {
-                        drawWelcomeArrow(1f)
                     }
                 }
+                Spacer(Modifier.weight(20f))
             }
         }
-        Spacer(Modifier.weight(20f))
     }
 }
 
@@ -441,12 +518,117 @@ private fun OobeColorFlow(
         ),
         label = "oobe-color-flow-time",
     )
+    val admissionTime = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        admissionTime.animateTo(
+            targetValue = 1.6f,
+            animationSpec = tween(durationMillis = 1_600, easing = LinearEasing),
+        )
+    }
 
     Canvas(modifier = modifier) {
         if (shader != null) {
-            shader.invoke(this, time, opacity)
-        } else {
-            drawRect(MiuixTheme.colorScheme.background)
+            shader.invoke(this, max(time, admissionTime.value), opacity)
+            return@Canvas
         }
+        drawOobeColorFlow(
+            time = time,
+            opacity = opacity,
+            admissionTime = admissionTime.value,
+        )
+    }
+}
+
+private fun DrawScope.drawOobeColorFlow(
+    time: Float,
+    opacity: Float,
+    admissionTime: Float,
+) {
+    val width = size.width
+    val height = size.height
+    val radius = max(width, height) * 0.82f
+    val phase = time / 12f * (2f * PI.toFloat())
+    val driftX = sin(phase.toDouble()).toFloat()
+    val driftY = cos((phase * 0.73f).toDouble()).toFloat()
+    val center = Offset(
+        x = width * (0.38f + driftX * 0.16f),
+        y = height * (0.4f + driftY * 0.12f),
+    )
+    val secondCenter = Offset(
+        x = width * (0.7f - driftY * 0.14f),
+        y = height * (0.55f + driftX * 0.13f),
+    )
+    val circleTime = admissionTime * 0.9f
+    val maskTime = (circleTime - 0.3f).coerceIn(0f, 1f)
+    val revealProgress = 1f - (1f - maskTime) * (1f - maskTime)
+
+    val flowLayers: DrawScope.() -> Unit = {
+        drawRect(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0f to OobeGlowRed.copy(alpha = 0.51f),
+                    0.36f to OobeGlowMid.copy(alpha = 0.27f),
+                    0.72f to OobeGlowBlue.copy(alpha = 0.2f),
+                    1f to Color.Transparent,
+                ),
+                center = center,
+                radius = radius,
+            ),
+            alpha = opacity,
+        )
+        drawRect(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0f to OobeGlowBlue.copy(alpha = 0.54f),
+                    0.48f to OobeGlowMid.copy(alpha = 0.17f),
+                    1f to Color.Transparent,
+                ),
+                center = secondCenter,
+                radius = radius * 0.9f,
+            ),
+            alpha = opacity,
+        )
+
+        if (circleTime <= 1f) {
+            val easedProgress = circleTime / (1.4f - circleTime * 0.4f)
+            val outer = easedProgress.coerceIn(0.005f, 0.98f)
+            val inner = (outer - 0.4f).coerceAtLeast(0f)
+            val span = outer - inner
+            drawRect(
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0f to Color.Transparent,
+                        (inner + span * 0.02f) to Color.Transparent,
+                        (inner + span * 0.2f) to Color(0xFF803407).copy(alpha = 0.4f),
+                        (inner + span * 0.48f) to Color(0xFF0018A7).copy(alpha = 0.38f),
+                        (inner + span * 0.78f) to Color(0xFF80E7A7).copy(alpha = 0.51f),
+                        outer to Color(0xFFFFE7A7).copy(alpha = 0.18f),
+                        1f to Color.Transparent,
+                    ),
+                    center = Offset(width * 0.5f, height * 0.4f),
+                    radius = radius,
+                ),
+                alpha = opacity,
+            )
+        }
+    }
+
+    if (revealProgress < 1f) {
+        val revealRadius = max(width, height) * revealProgress.coerceAtLeast(0.001f)
+        val origin = Offset(width * 0.5f, height * 0.4f)
+        val reveal = Path().apply {
+            addOval(
+                Rect(
+                    left = origin.x - revealRadius,
+                    top = origin.y - revealRadius,
+                    right = origin.x + revealRadius,
+                    bottom = origin.y + revealRadius,
+                ),
+            )
+        }
+        clipPath(reveal) { flowLayers() }
+    } else {
+        flowLayers()
     }
 }

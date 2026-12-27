@@ -47,17 +47,6 @@ dependencyResolutionManagement {
                     includeGroupAndSubgroups("top.yukonga.miuix.kmp")
                 }
             }
-            maven {
-                name = "HyperCeilerPackages"
-                url = uri("https://maven.pkg.github.com/ReChronoRain/HyperCeiler")
-                credentials {
-                    username = "token"
-                    password = ghPackagesToken
-                }
-                content {
-                    includeGroup("fan.miuix")
-                }
-            }
         }
     }
 }

@@ -59,8 +59,6 @@ kotlin {
             implementation(project(":kyant-backdrop"))
             implementation(libs.androidx.activity)
             implementation(libs.androidx.core.ktx)
-            implementation(libs.miuix.animation)
-            implementation(libs.miuix.transition)
         }
 
         desktopMain.dependencies {
