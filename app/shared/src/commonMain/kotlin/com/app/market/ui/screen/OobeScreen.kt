@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -63,6 +62,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -70,12 +70,10 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
@@ -99,17 +97,21 @@ import com.app.market.ui.component.LocalPageGlassBackdrop
 import com.app.market.ui.component.OobeButtonColor
 import com.app.market.ui.component.OobeGlassAction
 import com.app.market.ui.component.OobeGlassArrow
-import com.app.market.ui.component.liquid.rememberCombinedBackdrop
 import com.app.market.ui.component.rememberOobeShader
+import com.app.market.ui.navigation.MarketNavDisplay
+import com.app.market.ui.navigation.Navigator
 import com.app.market.ui.theme.LocalAppBackgroundImage
 import com.app.market.ui.theme.LocalAppDarkTheme
 import com.app.market.viewmodel.InstallerSettingsViewModel
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import top.yukonga.miuix.kmp.nav.core.NavKey
+import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
-import kotlinx.coroutines.launch
 import com.app.market.i18n.appStringResource as stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -123,7 +125,14 @@ private val OobeGlowRed = Color(0xFFF52828)
 private val OobeGlowMid = Color(0xFF9AA8F5)
 private val OobeGlowBlue = Color(0xFF4D4AD7)
 
-private enum class OobeStep { Welcome, Installer, Complete }
+@Serializable
+private sealed interface OobePage : NavKey {
+    @Serializable
+    data object Installer : OobePage
+
+    @Serializable
+    data object Complete : OobePage
+}
 
 internal const val OobeExpandMillis = 520
 // Use the same linear playhead for the button lift and the reveal, including on back.
@@ -155,7 +164,8 @@ private fun WelcomeButtonTransition(button: ImageBitmap, bounds: Rect, viewportO
     }
     Canvas(
         Modifier.fillMaxSize()
-            .graphicsLayer { alpha = 1f - WelcomeTiming.transform(progress) },
+            .graphicsLayer { alpha = 1f - WelcomeTiming.transform(progress) }
+            .zIndex(2f),
     ) {
         val lift = welcomeLift(progress)
         val growth = WelcomeTiming.transform(progress)
@@ -211,135 +221,148 @@ internal fun Modifier.oobeExpandFrom(
 @Composable
 fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: (Rect) -> Unit) {
     val hasInstaller = koinInject<UiPlatform>().packageInstallationSupported
-    var step by rememberSaveable { mutableStateOf(OobeStep.Welcome) }
-    var transitionPage by remember { mutableStateOf<OobeStep?>(null) }
-    var installerVisited by remember { mutableStateOf(hasInstaller && step != OobeStep.Welcome) }
-    var completeVisited by remember { mutableStateOf(step == OobeStep.Complete) }
+    val initialPage = if (hasInstaller) OobePage.Installer else OobePage.Complete
+    val backStack = rememberNavBackStack<OobePage>(initialPage)
+    val navigator = remember(backStack) { Navigator(backStack) }
+    var showingWelcome by rememberSaveable { mutableStateOf(true) }
+    var navMounted by remember { mutableStateOf(false) }
+    var welcomeTransitioning by remember { mutableStateOf(false) }
+    var returningToWelcome by remember { mutableStateOf(false) }
     var welcomeButton by remember { mutableStateOf(Rect.Zero) }
     var welcomeSnapshot by remember { mutableStateOf<ImageBitmap?>(null) }
     var capturingWelcomeButton by remember { mutableStateOf(false) }
+    val welcomeLayer = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
-    var playhead by remember { mutableStateOf(Animatable(0f)) }
+    var welcomePlayhead by remember { mutableStateOf(Animatable(0f)) }
+    var transitionOrigin by remember { mutableStateOf(Offset.Zero) }
 
-    fun previous(page: OobeStep) = if (hasInstaller && page == OobeStep.Complete) {
-        OobeStep.Installer
-    } else {
-        OobeStep.Welcome
-    }
-
-    fun navigate(destination: OobeStep, forward: Boolean) {
-        if (enteringApp || transitionPage != null) return
-        val page = if (forward) destination else step
-        val animation = Animatable(if (forward) 0f else 1f)
-        playhead = animation
-        transitionPage = page
-        if (page == OobeStep.Installer) installerVisited = true
-        if (page == OobeStep.Complete) completeVisited = true
+    fun returnToWelcome() {
+        if (enteringApp || showingWelcome || welcomeTransitioning || navigator.current() != initialPage) return
+        val animation = Animatable(1f)
+        welcomePlayhead = animation
+        showingWelcome = true
+        welcomeTransitioning = true
+        returningToWelcome = true
         scope.launch {
-            animation.animateTo(if (forward) 1f else 0f, tween(OobeExpandMillis, easing = LinearEasing))
-            step = destination
-            transitionPage = null
+            try {
+                animation.animateTo(0f, tween(OobeExpandMillis, easing = LinearEasing))
+            } finally {
+                welcomeTransitioning = false
+                returningToWelcome = false
+            }
         }
     }
 
-    val back: () -> Unit = {
-        if (step != OobeStep.Welcome) navigate(previous(step), forward = false)
+    fun openWelcomeDestination(bounds: Rect) {
+        if (enteringApp || capturingWelcomeButton || welcomeTransitioning) return
+        capturingWelcomeButton = true
+        scope.launch {
+            try {
+                welcomeSnapshot = welcomeLayer.toImageBitmap()
+                welcomeButton = bounds
+                val animation = Animatable(0f)
+                welcomePlayhead = animation
+                welcomeTransitioning = true
+                animation.animateTo(1f, tween(OobeExpandMillis, easing = LinearEasing))
+                navMounted = true
+                showingWelcome = false
+            } finally {
+                welcomeTransitioning = false
+                capturingWelcomeButton = false
+            }
+        }
     }
+
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),
-        isBackEnabled = step != OobeStep.Welcome || transitionPage != null,
-        onBackCompleted = back,
+        isBackEnabled = !showingWelcome && !welcomeTransitioning && backStack.size == 1,
+        onBackCompleted = ::returnToWelcome,
     )
 
-    val revealing = transitionPage
-    val source = revealing?.let { previous(it) }
-    val welcomeLayer = rememberGraphicsLayer()
-    val welcomeProgress = if (source == OobeStep.Welcome && welcomeSnapshot != null) playhead.value else null
-    var transitionOrigin by remember { mutableStateOf(Offset.Zero) }
-    val opening = WelcomeTiming.transform(playhead.value)
-    val pageDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+    val welcomeProgress = if (welcomeTransitioning && welcomeSnapshot != null) welcomePlayhead.value else null
+    val opening = WelcomeTiming.transform(welcomePlayhead.value)
     val configuring = when {
-        revealing == OobeStep.Installer -> opening
-        source == OobeStep.Installer -> 1f - opening
-        step == OobeStep.Installer -> 1f
-        else -> 0f
+        welcomeTransitioning -> opening
+        showingWelcome -> 0f
+        else -> 1f
     }
-    fun pageLayer(page: OobeStep): Modifier = Modifier.fillMaxSize().then(
-        when {
-            page == revealing && welcomeProgress != null -> Modifier.graphicsLayer {
-                val origin = welcomeButton.center - transitionOrigin
-                val pageCenter = Offset(size.width / 2f, size.height / 2f)
-                val liftedOrigin = origin - Offset(0f, 6.dp.toPx() * welcomeLift(welcomeProgress))
-                val center = liftedOrigin + (pageCenter - liftedOrigin) * opening
-                scaleX = lerp((welcomeButton.width / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f), 1f, opening)
-                scaleY = lerp((welcomeButton.height / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f), 1f, opening)
-                translationX = center.x - pageCenter.x
-                translationY = center.y - pageCenter.y
-                alpha = opening
-            }
-            page == revealing -> Modifier.graphicsLayer {
-                translationX = pageDirection * size.width * (1f - opening)
-            }
-            page == OobeStep.Welcome && welcomeProgress != null -> Modifier.graphicsLayer {
-                scaleX = lerp(1f, 0.86f, opening)
-                scaleY = scaleX
-                alpha = 1f - opening
-            }
-            page == source -> Modifier.graphicsLayer {
-                translationX = -pageDirection * size.width * 0.25f * opening
-            }
-            revealing == null && page == step -> Modifier
-            // An inactive page keeps its composition and scroll state without being drawn or hit-tested.
-            else -> Modifier.layout { measurable, constraints ->
-                val content = measurable.measure(constraints)
-                layout(content.width, content.height) {}
-            }
-        },
-    )
-    fun active(page: OobeStep) = step == page && revealing == null && !enteringApp
 
     OobeBackground(configuring = configuring, onPositioned = { transitionOrigin = it }) {
-        Box(pageLayer(OobeStep.Welcome)) {
+        Box(
+            Modifier.fillMaxSize().zIndex(if (returningToWelcome) 1f else 0f)
+                .then(if (welcomeTransitioning) Modifier.graphicsLayer {
+                    scaleX = lerp(1f, 0.86f, opening)
+                    scaleY = scaleX
+                    alpha = 1f - opening
+                } else Modifier)
+                .then(if (showingWelcome || welcomeTransitioning) Modifier else Modifier.layout { measurable, constraints ->
+                    val content = measurable.measure(constraints)
+                    layout(content.width, content.height) {}
+                }),
+        ) {
             OobeWelcomePage(
-                ready = active(OobeStep.Welcome) && !capturingWelcomeButton,
+                ready = showingWelcome && !welcomeTransitioning && !capturingWelcomeButton && !enteringApp,
                 buttonLayer = welcomeLayer,
                 hideButton = welcomeProgress != null,
-                onContinue = { bounds ->
-                    if (!capturingWelcomeButton) {
-                        capturingWelcomeButton = true
-                        scope.launch {
-                            try {
-                                welcomeSnapshot = welcomeLayer.toImageBitmap()
-                                welcomeButton = bounds
-                                navigate(if (hasInstaller) OobeStep.Installer else OobeStep.Complete, forward = true)
-                            } finally {
-                                capturingWelcomeButton = false
-                            }
-                        }
-                    }
-                },
+                onContinue = ::openWelcomeDestination,
             )
         }
-        if (installerVisited) {
-            Box(pageLayer(OobeStep.Installer)) {
-                OobeInstallerPage(
-                    onBack = back,
-                    active = active(OobeStep.Installer),
-                ) {
-                    navigate(OobeStep.Complete, forward = true)
+
+        if (welcomeTransitioning && !returningToWelcome) {
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    val origin = welcomeButton.center - transitionOrigin
+                    val pageCenter = Offset(size.width / 2f, size.height / 2f)
+                    val liftedOrigin = origin - Offset(0f, 6.dp.toPx() * welcomeLift(welcomePlayhead.value))
+                    val center = liftedOrigin + (pageCenter - liftedOrigin) * opening
+                    scaleX = lerp((welcomeButton.width / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f), 1f, opening)
+                    scaleY = lerp((welcomeButton.height / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f), 1f, opening)
+                    translationX = center.x - pageCenter.x
+                    translationY = center.y - pageCenter.y
+                    alpha = opening
+                },
+            ) {
+                if (hasInstaller) {
+                    OobeInstallerPage(onBack = {}, active = false, onContinue = {})
+                } else {
+                    OobeCompletePage(enabled = false, buttonPop = 0f, onStart = {})
                 }
             }
         }
-        if (completeVisited) {
-            Box(pageLayer(OobeStep.Complete)) {
-                OobeCompletePage(
-                    enabled = active(OobeStep.Complete),
-                    buttonPop = if (enteringApp) appEnterProgress() else 0f,
-                    onStart = onComplete,
-                )
-                if (!enteringApp) OobeBack(back)
+
+        if (navMounted) {
+            Box(
+                Modifier.fillMaxSize().then(
+                    if (!showingWelcome || returningToWelcome) Modifier else Modifier.layout { measurable, constraints ->
+                        val content = measurable.measure(constraints)
+                        layout(content.width, content.height) {}
+                    },
+                ),
+            ) {
+                MarketNavDisplay(navigator) { swipeBackDirection ->
+                    entry<OobePage.Installer>(swipeDismiss = swipeBackDirection) {
+                        OobeInstallerPage(
+                            onBack = ::returnToWelcome,
+                            active = !showingWelcome && !welcomeTransitioning && navigator.current() == OobePage.Installer,
+                            onContinue = { navigator.push(OobePage.Complete) },
+                        )
+                    }
+                    entry<OobePage.Complete>(swipeDismiss = swipeBackDirection) {
+                        OobeCompletePage(
+                            enabled = !showingWelcome && !welcomeTransitioning && navigator.current() == OobePage.Complete,
+                            buttonPop = if (enteringApp) appEnterProgress() else 0f,
+                            onStart = onComplete,
+                        )
+                        if (!enteringApp) {
+                            OobeBack {
+                                if (hasInstaller) navigator.pop() else returnToWelcome()
+                            }
+                        }
+                    }
+                }
             }
         }
+
         val snapshot = welcomeSnapshot
         if (snapshot != null && welcomeProgress != null) {
             WelcomeButtonTransition(snapshot, welcomeButton, transitionOrigin, welcomeProgress)
