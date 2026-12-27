@@ -235,6 +235,7 @@ fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: 
                 ready = ready && page == OobePage.Welcome,
                 scroll = welcomeScroll,
                 opening = opening,
+                buttonBounds = bounds,
                 onButtonPositioned = { buttonBounds = it },
                 onContinue = { page = firstPage },
             )
@@ -406,6 +407,7 @@ private fun OobeWelcomePage(
     ready: Boolean,
     scroll: ScrollState,
     opening: Float,
+    buttonBounds: Rect,
     onButtonPositioned: (Rect) -> Unit,
     onContinue: () -> Unit,
 ) {
