@@ -428,7 +428,19 @@ private fun OobeWelcomePage(
         scaleY = logoScale.value
         alpha = logoAlpha.value * (1f - opening)
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        Modifier.fillMaxSize().graphicsLayer {
+            val exit = FastOutSlowInEasing.transform(opening.coerceIn(0f, 1f))
+            val scale = lerp(1f, 0.9f, exit)
+            scaleX = scale
+            scaleY = scale
+            alpha = lerp(1f, 0.72f, exit)
+            transformOrigin = TransformOrigin(
+                pivotFractionX = (buttonBounds.center.x / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f),
+                pivotFractionY = (buttonBounds.center.y / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f),
+            )
+        },
+    ) {
         // Keep the three weights bounded even in a short landscape window.
         val titleHeight = with(LocalDensity.current) { 45.28.sp.toDp() }
         val pageHeight = maxOf(maxHeight, 90.dp + (titleHeight + 112.dp) * 2.25f)
