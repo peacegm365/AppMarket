@@ -138,20 +138,37 @@ private fun Modifier.oobeButtonPop(progress: Float): Modifier = graphicsLayer {
 private val WelcomeTiming = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
 private val SlideTiming = Easing { t -> ((1.0 - cos(PI * t)) / 2.0).toFloat() }
 
-// Draw the live glass button above the incoming page, without taking a bitmap snapshot.
+// The destination page itself grows out of the welcome button.
 @Composable
-private fun WelcomeButtonTransition(button: GraphicsLayer, bounds: Rect, progress: Float) {
-    Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - progress }) {
-        val radius = bounds.width / 2f
-        val target = bounds.center + (center - bounds.center) * progress
-        val scale = lerp(1f, center.getDistance() / radius, progress)
+private fun WelcomePageMorph(page: GraphicsLayer, bounds: Rect, progress: Float) {
+    Canvas(Modifier.fillMaxSize()) {
+        val p = progress.coerceIn(0f, 1f)
+        val scaleX = lerp(bounds.width / size.width.coerceAtLeast(1f), 1f, p)
+        val scaleY = lerp(bounds.height / size.height.coerceAtLeast(1f), 1f, p)
+        val destination = center
+        val source = bounds.center
+        val cornerRadius = lerp(
+            bounds.height / (2f * scaleY.coerceAtLeast(0.001f)),
+            28.dp.toPx(),
+            p,
+        )
+        val roundedPage = Path().apply {
+            addRoundRect(
+                RoundRect(
+                    Rect(0f, 0f, size.width, size.height),
+                    CornerRadius(cornerRadius, cornerRadius),
+                ),
+            )
+        }
         withTransform({
-            translate(target.x, target.y)
-            scale(scale, scale, pivot = Offset.Zero)
-            translate(-radius, -radius)
+            translate(
+                source.x + (destination.x - source.x) * p,
+                source.y + (destination.y - source.y) * p,
+            )
+            scale(scaleX, scaleY, pivot = Offset.Zero)
+            translate(-size.width / 2f, -size.height / 2f)
         }) {
-            drawCircle(OobeButtonColor, radius, Offset(radius, radius))
-            drawLayer(button)
+            clipPath(roundedPage) { drawLayer(page) }
         }
     }
 }
@@ -212,7 +229,7 @@ fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: 
     val opening = WelcomeTiming.transform(position.coerceIn(0f, 1f))
     val slide = (position - 1f).coerceIn(0f, 1f)
     val ready = !enteringApp && transition.currentState == page
-    val buttonLayer = rememberGraphicsLayer()
+    val destinationPage = rememberGraphicsLayer()
     var buttonBounds by remember { mutableStateOf(Rect.Zero) }
     var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
     val welcomeScroll = rememberScrollState()
@@ -234,23 +251,15 @@ fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: 
             OobeWelcomePage(
                 ready = ready && page == OobePage.Welcome,
                 scroll = welcomeScroll,
-                buttonLayer = buttonLayer,
                 opening = opening,
                 onButtonPositioned = { buttonBounds = it },
                 onContinue = { page = firstPage },
             )
         }
         if (page != OobePage.Welcome || transition.currentState != OobePage.Welcome) {
-            Box(Modifier.fillMaxSize().graphicsLayer {
-                if (opening < 1f && !bounds.isEmpty) {
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val offset = (bounds.center - center) * (1f - opening)
-                    translationX = offset.x
-                    translationY = offset.y
-                    scaleX = lerp(bounds.width / size.width.coerceAtLeast(1f), 1f, opening)
-                    scaleY = lerp(bounds.height / size.height.coerceAtLeast(1f), 1f, opening)
-                }
-                alpha = opening
+            Box(Modifier.fillMaxSize().drawWithContent {
+                destinationPage.record { this@drawWithContent.drawContent() }
+                if (opening >= 1f) drawLayer(destinationPage)
             }) {
                 if (hasInstaller && (page == OobePage.Installer || transition.currentState == OobePage.Installer)) {
                     Box(Modifier.fillMaxSize().graphicsLayer { translationX = -size.width * slide }) {
@@ -277,7 +286,7 @@ fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: 
             }
         }
         if (opening > 0f && opening < 1f && !bounds.isEmpty) {
-            WelcomeButtonTransition(buttonLayer, bounds, opening)
+            WelcomePageMorph(destinationPage, bounds, opening)
         }
     }
 }
@@ -413,7 +422,6 @@ private val CubicOut = Easing { t -> 1f - (1f - t) * (1f - t) * (1f - t) }
 private fun OobeWelcomePage(
     ready: Boolean,
     scroll: ScrollState,
-    buttonLayer: GraphicsLayer,
     opening: Float,
     onButtonPositioned: (Rect) -> Unit,
     onContinue: () -> Unit,
@@ -459,8 +467,7 @@ private fun OobeWelcomePage(
                                 alpha = button.value
                             }
                             .drawWithContent {
-                                buttonLayer.record { this@drawWithContent.drawContent() }
-                                if (opening == 0f) drawLayer(buttonLayer)
+                                if (opening == 0f) drawContent()
                             },
                         onClick = { if (ready && button.value == 1f) onContinue() },
                     ) {
