@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,9 +32,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
@@ -52,6 +54,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -165,7 +168,6 @@ import com.app.market.resources.detail_show_versions
 import com.app.market.resources.detail_tab_info
 import com.app.market.resources.detail_tab_readme
 import com.app.market.resources.detail_tab_versions
-import com.app.market.resources.install
 import com.app.market.resources.no_translatable_content
 import com.app.market.resources.translation
 import com.app.market.resources.translation_failed
@@ -268,6 +270,8 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.springAnimateToPage
+import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -336,7 +340,19 @@ fun AppDetailScreen(
     val translations = koinInject<TranslationRepository>()
     val translationScope = rememberCoroutineScope()
     var translation by remember { mutableStateOf(DetailTranslationState()) }
-    var detailTab by rememberSaveable(appId) { mutableIntStateOf(0) }
+    val detailTabs = when (current?.app?.source) {
+        AppSource.GITHUB -> listOf("README", "Releases")
+        AppSource.LSPOSED -> listOf(
+            stringResource(Res.string.detail_tab_readme),
+            stringResource(Res.string.detail_tab_versions),
+            stringResource(Res.string.detail_tab_info),
+        )
+        else -> emptyList()
+    }
+    val detailPager = if (detailTabs.isEmpty()) null else key(appId, packageName, source) {
+        rememberPagerState { detailTabs.size }
+    }
+    val detailTab = detailPager?.currentPage ?: 0
     val moduleReleases by viewModel.moduleReleases.collectAsStateWithLifecycle()
     // 浏览器插件式整页翻译：按当前页签把正文换成译文，再点一次恢复原文
     // 「已翻译」只认当前页签真实存在的译文：失败/没翻过/换页签都不算
@@ -677,8 +693,8 @@ fun AppDetailScreen(
                                 },
                             ) {
                             AppDetailContent(
-                                lspTab = detailTab,
-                                onSelectLspTab = { detailTab = it },
+                                detailTabs = detailTabs,
+                                detailPager = detailPager,
                                 current = detail,
                                 downloadStates = downloadStates,
                                 contentPadding = contentPadding,
@@ -765,8 +781,8 @@ private fun rememberDetailBlocks(
 
 @Composable
 private fun AppDetailContent(
-    lspTab: Int,
-    onSelectLspTab: (Int) -> Unit,
+    detailTabs: List<String>,
+    detailPager: PagerState?,
     current: AppDetail,
     downloadStates: State<Map<String, DownloadState>>,
     contentPadding: PaddingValues,
@@ -818,7 +834,6 @@ private fun AppDetailContent(
     val updateTimeLabel = stringResource(Res.string.app_update_time)
     val introduction = current.introduction.ifBlank { current.brief }
     val uriHandler = LocalUriHandler.current
-    // LSPosed 模块详情：自述文件 / 版本 / 信息 三个页签（下标由上层持有，翻译按钮要用）
     var readmeDocUrl by rememberSaveable(current.app.appId) { mutableStateOf<String?>(null) }
     var readmeHistory by rememberSaveable(current.app.appId) { mutableStateOf<List<String>>(emptyList()) }
     val onReadmeBack: () -> Unit = {
@@ -845,7 +860,7 @@ private fun AppDetailContent(
     var showCommentsSheet by rememberSaveable(current.app.appId) { mutableStateOf(false) }
     var historyExpanded by rememberSaveable(current.app.openLink, current.app.packageName) { mutableStateOf(false) }
     val releaseHistory by viewModel.moduleReleases.collectAsStateWithLifecycle()
-    val isRepositorySource = current.app.source in AppSource.RepositorySources
+    val isRepositorySource = detailPager != null
     // 在页签外准备两份正文，切换页签只读取已解析的块。译文、原文或链接根地址改变才重新解析。
     val readmeBlocks = if (isRepositorySource) {
         val html = LocalTranslatedReadmeHtml.current
@@ -867,82 +882,12 @@ private fun AppDetailContent(
         val blocks = readmeBlocks.value
         remember(blocks) { blocks.chunked(6) }
     } else emptyList()
-    val splitReadme = lspTab == 0 && readmeDocUrl == null && readmeSections.size > 1
-    val detailTabs = when {
-        !isRepositorySource -> emptyList()
-        current.app.source == AppSource.GITHUB -> listOf("README", "Releases")
-        else -> listOf(
-            stringResource(Res.string.detail_tab_readme),
-            stringResource(Res.string.detail_tab_versions),
-            stringResource(Res.string.detail_tab_info),
-        )
-    }
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .scrollEndHaptic()
-            .overScrollVertical()
-            .nestedScroll(scrollBehavior.nestedScrollConnection)
-            .pointerInput(lspTab, detailTabs.size) {
-                if (detailTabs.size < 2) return@pointerInput
-                var horizontalDrag = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { horizontalDrag = 0f },
-                    onHorizontalDrag = { change, dragAmount ->
-                        change.consume()
-                        horizontalDrag += dragAmount
-                    },
-                    onDragEnd = {
-                        val threshold = size.width * 0.18f
-                        when {
-                            horizontalDrag <= -threshold && lspTab < detailTabs.lastIndex -> {
-                                onSelectLspTab(lspTab + 1)
-                            }
-                            horizontalDrag >= threshold && lspTab > 0 -> {
-                                onSelectLspTab(lspTab - 1)
-                            }
-                        }
-                    },
-                )
-            },
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(if (splitReadme) 0.dp else 20.dp),
-    ) {
-        if (isRepositorySource) {
-            item(key = "lspTabs") {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = if (splitReadme) 20.dp else 0.dp)) {
-                    AppSegmentedCapsuleTabs(
-                        tabs = detailTabs,
-                        selectedIndex = lspTab,
-                        onSelect = onSelectLspTab,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-            if (current.app.source == AppSource.GITHUB) {
-                item(key = "githubHeader") {
-                    val ghDownloadState = remember(current.app.packageName) {
-                        derivedStateOf { downloadStates.value[current.app.packageName] }
-                    }
-                    val ghActionKind = current.app.actionKind()
-                    GitHubRepoHeader(
-                        current = current,
-                        actionKind = ghActionKind,
-                        downloadState = ghDownloadState.value,
-                        onAction = {
-                            when (ghActionKind) {
-                                AppActionKind.OPEN -> viewModel.openApp(current.app)
-                                AppActionKind.INSTALL, AppActionKind.UPDATE -> viewModel.install(current.app)
-                                AppActionKind.RESERVE -> Unit
-                            }
-                        },
-                        onResumeDownload = { viewModel.install(current.app) },
-                        onInstallDownloaded = viewModel::installDownloaded,
-                        onCancel = viewModel::cancelDownload,
-                    )
-                }
-            }
-        }
+    val splitReadme = readmeDocUrl == null && readmeSections.size > 1
+    val listModifier = Modifier.fillMaxSize()
+        .scrollEndHaptic()
+        .overScrollVertical()
+        .nestedScroll(scrollBehavior.nestedScrollConnection)
+    val detailItems: LazyListScope.(Int) -> Unit = { page ->
         if (!isRepositorySource) {
         item(key = "stats") {
             AppDetailStatsRow(
@@ -965,8 +910,8 @@ private fun AppDetailContent(
         }
         }
 
-        val showReadmeTab = !isRepositorySource || lspTab == 0
-        if (isRepositorySource && current.app.source == AppSource.GITHUB && lspTab == 0 &&
+        val showReadmeTab = !isRepositorySource || page == 0
+        if (isRepositorySource && current.app.source == AppSource.GITHUB && page == 0 &&
             current.introductionHtml.isBlank()
         ) {
             item(key = "readmeRetry") {
@@ -986,14 +931,14 @@ private fun AppDetailContent(
                     onOpenLink = onOpenReadmeLink,
                 )
             }
-        } else if (splitReadme) {
+        } else if (showReadmeTab && splitReadme) {
             itemsIndexed(readmeSections, key = { index, _ -> "readme:$index" }) { index, section ->
                 val first = index == 0
                 val last = index == readmeSections.lastIndex
                 CardSegmentContainer(
                     isFirst = first,
                     isLast = last,
-                    modifier = Modifier.padding(top = if (first) 20.dp else 0.dp, bottom = if (last) 20.dp else 0.dp),
+                    modifier = Modifier.padding(bottom = if (last) 20.dp else 0.dp),
                 ) {
                     ModuleReadmeText(
                         blocks = section,
@@ -1030,15 +975,14 @@ private fun AppDetailContent(
             }
         }
 
-        item(key = "appinfo") {
-            if (isRepositorySource && lspTab != 2) return@item
-            if (isRepositorySource) {
+        if (isRepositorySource && page == 2) {
+            item(key = "appinfo") {
                 LsposedModuleInfo(
                     detail = current,
                     onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
                 )
-                return@item
             }
+        } else if (!isRepositorySource) item(key = "appinfo") {
             DetailSection(
                 title = appInfoTitle,
             ) {
@@ -1111,7 +1055,7 @@ private fun AppDetailContent(
             }
         }
 
-        if (isRepositorySource && lspTab == 1) {
+        if (isRepositorySource && page == 1) {
             item(key = "lspVersions") {
                 val moduleAction = current.app.actionKind()
                 val moduleDownloadState = remember(current.app.packageName) {
@@ -1142,9 +1086,6 @@ private fun AppDetailContent(
                     onCancel = viewModel::cancelDownload,
                 )
             }
-        }
-
-        if (isRepositorySource && lspTab == 1) {
             item(key = "lspHistory") {
                 LsposedReleaseHistory(
                     viewModel = viewModel,
@@ -1204,7 +1145,46 @@ private fun AppDetailContent(
                 }
             }
         }
+    }
 
+    if (detailPager == null) {
+        LazyColumn(
+            modifier = listModifier,
+            contentPadding = contentPadding,
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) { detailItems(0) }
+    } else {
+        val scope = rememberCoroutineScope()
+        val direction = LocalLayoutDirection.current
+        Column(
+            Modifier.fillMaxSize().padding(
+                start = contentPadding.calculateStartPadding(direction),
+                top = contentPadding.calculateTopPadding(),
+                end = contentPadding.calculateEndPadding(direction),
+            ),
+        ) {
+            AppSegmentedCapsuleTabs(
+                tabs = detailTabs,
+                selectedIndex = detailPager.currentPage,
+                onSelect = { index -> scope.launch { detailPager.springAnimateToPage(index) } },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            )
+            HorizontalPager(
+                state = detailPager,
+                modifier = Modifier.fillMaxSize(),
+                flingBehavior = PagerDefaults.flingBehavior(
+                    state = detailPager,
+                    snapAnimationSpec = PagerNavigationSpringSpec,
+                ),
+                overscrollEffect = null,
+            ) { page ->
+                LazyColumn(
+                    modifier = listModifier,
+                    contentPadding = PaddingValues(top = 20.dp, bottom = contentPadding.calculateBottomPadding()),
+                    verticalArrangement = Arrangement.spacedBy(if (page == 0 && splitReadme) 0.dp else 20.dp),
+                ) { detailItems(page) }
+            }
+        }
     }
 
     OverlayBottomSheet(
@@ -2594,98 +2574,6 @@ private fun RetryHintCard(text: String, onClick: (() -> Unit)?) {
             style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
-    }
-}
-
-/** GitHub 仓库详情顶部：就是普通应用卡（图标 + 应用名 + 版本 + 下载按钮 + 已安装标记）。 */
-@Composable
-private fun GitHubRepoHeader(
-    current: AppDetail,
-    actionKind: AppActionKind,
-    downloadState: DownloadState?,
-    onAction: () -> Unit,
-    onResumeDownload: () -> Unit,
-    onInstallDownloaded: (String) -> Unit,
-    onCancel: (String) -> Unit,
-) {
-    val app = current.app
-    val installed = app.installedVersionCode > 0L
-    val repoPath = (app.publisherName + "/" + app.displayName).trim('/')
-    val actionText = when (actionKind) {
-        AppActionKind.INSTALL -> stringResource(Res.string.install)
-        AppActionKind.UPDATE -> stringResource(Res.string.update)
-        AppActionKind.OPEN -> stringResource(Res.string.open)
-        AppActionKind.RESERVE -> stringResource(Res.string.reserve)
-    }
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-        cornerRadius = 18.dp,
-        insideMargin = PaddingValues(16.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppIcon(
-                url = app.icon,
-                contentDescription = repoPath,
-                size = 52.dp,
-            )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = repoPath,
-                    style = MiuixTheme.textStyles.headline1,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MiuixTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = app.summaryText.ifBlank { app.packageName },
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "v" + app.versionName.ifBlank { "--" }.removePrefix("v"),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                    if (installed) {
-                        Spacer(Modifier.width(8.dp))
-                        LsposedChip(
-                            text = stringResource(
-                                Res.string.detail_installed_label,
-                                app.installedVersionName.ifBlank { app.installedVersionCode.toString() },
-                            ),
-                            highlight = false,
-                        )
-                    }
-                    if (installed && app.installedVersionCode < app.versionCode) {
-                        Spacer(Modifier.width(6.dp))
-                        LsposedChip(text = stringResource(Res.string.update_required), highlight = true)
-                    }
-                }
-            }
-            AppActionButton(
-                packageName = app.packageName,
-                actionText = actionText,
-                actionKind = actionKind,
-                downloadState = downloadState,
-                enabled = actionKind == AppActionKind.OPEN || !app.isDownloadBlocked(),
-                onAction = onAction,
-                onResumeDownload = onResumeDownload,
-                onInstallDownloaded = onInstallDownloaded,
-                onCancel = onCancel,
-                minHeight = 34.dp,
-                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-            )
-        }
     }
 }
 
