@@ -33,10 +33,10 @@ internal fun OobeGlassArrow(modifier: Modifier, onClick: () -> Unit, content: @C
         modifier = modifier,
         onClick = onClick,
         size = 70.dp,
-        fill = OobeButtonColor.copy(alpha = 0.32f),
+        fill = OobeButtonColor,
         material = GlassMaterial(
             blurRadius = 14.dp,
-            first = GlassColorLayer(color = OobeButtonColor.copy(alpha = 0.28f), mode = GlassColorBlendMode.SrcOver),
+            first = GlassColorLayer(color = OobeButtonColor.copy(alpha = 0.92f), mode = GlassColorBlendMode.SrcOver),
         ),
         stroke = GlassTabRowDefaults.stroke(),
         shadow = null,

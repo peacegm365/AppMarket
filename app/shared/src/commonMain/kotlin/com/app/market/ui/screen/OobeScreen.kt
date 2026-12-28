@@ -1,7 +1,6 @@
 package com.app.market.ui.screen
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -57,6 +56,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -134,25 +134,32 @@ private fun Modifier.oobeButtonPop(progress: Float): Modifier = graphicsLayer {
     translationY = -6.dp.toPx() * pop
 }
 
-private val WelcomeTiming = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
 private val SlideTiming = Easing { t -> ((1.0 - cos(PI * t)) / 2.0).toFloat() }
 
-// Reveal the unscaled destination through a rounded window growing from the arrow.
-@Composable
-private fun WelcomePageReveal(page: GraphicsLayer, bounds: Rect, progress: Float) {
-    Canvas(Modifier.fillMaxSize()) {
-        val p = progress.coerceIn(0f, 1f)
-        val reveal = Rect(
-            left = lerp(bounds.left, 0f, p),
-            top = lerp(bounds.top, 0f, p),
-            right = lerp(bounds.right, size.width, p),
-            bottom = lerp(bounds.bottom, size.height, p),
-        )
-        val radius = lerp(minOf(bounds.width, bounds.height) / 2f, 0f, p)
-        val roundedReveal = Path().apply {
-            addRoundRect(RoundRect(reveal, CornerRadius(radius, radius)))
+// Hand off the round button to the expanding window without scaling the page or arrow.
+private fun Modifier.welcomePageReveal(button: GraphicsLayer, bounds: Rect, progress: Float) = drawWithContent {
+    if (progress >= 1f || bounds.isEmpty) {
+        drawContent()
+        return@drawWithContent
+    }
+    val reveal = Rect(
+        left = lerp(bounds.left, 0f, progress),
+        top = lerp(bounds.top, 0f, progress),
+        right = lerp(bounds.right, size.width, progress),
+        bottom = lerp(bounds.bottom, size.height, progress),
+    )
+    val radius = lerp(minOf(bounds.width, bounds.height) / 2f, 0f, progress)
+    val window = Path().apply { addRoundRect(RoundRect(reveal, CornerRadius(radius, radius))) }
+    clipPath(window) {
+        this@drawWithContent.drawContent()
+        val opacity = (1f - progress * 4f).coerceAtLeast(0f)
+        if (opacity > 0f) {
+            drawRect(OobeButtonColor, alpha = opacity)
+            button.alpha = opacity
+            translate(reveal.center.x - bounds.width / 2f, reveal.center.y - bounds.height / 2f) {
+                drawLayer(button)
+            }
         }
-        clipPath(roundedReveal) { drawLayer(page) }
     }
 }
 
@@ -196,7 +203,7 @@ fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: 
     val position by transition.animateFloat(
         transitionSpec = {
             if (initialState == OobePage.Welcome || targetState == OobePage.Welcome) {
-                tween(OobeExpandMillis, easing = SlideTiming)
+                tween(500, easing = SlideTiming)
             } else {
                 tween(350, easing = SlideTiming)
             }
@@ -209,10 +216,10 @@ fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: 
             OobePage.Complete -> if (hasInstaller) 2f else 1f
         }
     }
-    val opening = WelcomeTiming.transform(position.coerceIn(0f, 1f))
+    val opening = position.coerceIn(0f, 1f)
     val slide = (position - 1f).coerceIn(0f, 1f)
     val ready = !enteringApp && transition.currentState == page
-    val destinationPage = rememberGraphicsLayer()
+    val buttonLayer = rememberGraphicsLayer()
     var buttonBounds by remember { mutableStateOf(Rect.Zero) }
     var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
     val welcomeScroll = rememberScrollState()
@@ -236,15 +243,13 @@ fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: 
                 scroll = welcomeScroll,
                 opening = opening,
                 buttonBounds = bounds,
-                onButtonPositioned = { buttonBounds = it },
+                buttonLayer = buttonLayer,
+                onButtonPositioned = { if (opening == 0f || buttonBounds.isEmpty) buttonBounds = it },
                 onContinue = { page = firstPage },
             )
         }
         if (page != OobePage.Welcome || transition.currentState != OobePage.Welcome) {
-            Box(Modifier.fillMaxSize().drawWithContent {
-                destinationPage.record { this@drawWithContent.drawContent() }
-                if (opening >= 1f) drawLayer(destinationPage)
-            }) {
+            Box(Modifier.fillMaxSize().welcomePageReveal(buttonLayer, bounds, opening)) {
                 if (hasInstaller && (page == OobePage.Installer || transition.currentState == OobePage.Installer)) {
                     Box(Modifier.fillMaxSize().graphicsLayer { translationX = -size.width * slide }) {
                         OobeInstallerPage(
@@ -268,9 +273,6 @@ fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: 
                     }
                 }
             }
-        }
-        if (opening > 0f && opening < 1f && !bounds.isEmpty) {
-            WelcomePageReveal(destinationPage, bounds, opening)
         }
     }
 }
@@ -408,6 +410,7 @@ private fun OobeWelcomePage(
     scroll: ScrollState,
     opening: Float,
     buttonBounds: Rect,
+    buttonLayer: GraphicsLayer,
     onButtonPositioned: (Rect) -> Unit,
     onContinue: () -> Unit,
 ) {
@@ -428,15 +431,13 @@ private fun OobeWelcomePage(
     val brand = Modifier.graphicsLayer {
         scaleX = logoScale.value
         scaleY = logoScale.value
-        alpha = logoAlpha.value * (1f - opening)
+        alpha = logoAlpha.value
     }
     BoxWithConstraints(
         Modifier.fillMaxSize().graphicsLayer {
-            val exit = FastOutSlowInEasing.transform(opening.coerceIn(0f, 1f))
-            val scale = lerp(1f, 0.9f, exit)
-            scaleX = scale
-            scaleY = scale
-            alpha = lerp(1f, 0.72f, exit)
+            scaleX = lerp(1f, 0.9f, opening)
+            scaleY = scaleX
+            alpha = 1f - opening
             transformOrigin = TransformOrigin(
                 pivotFractionX = (buttonBounds.center.x / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f),
                 pivotFractionY = (buttonBounds.center.y / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f),
@@ -461,7 +462,16 @@ private fun OobeWelcomePage(
                             .graphicsLayer {
                                 scaleX = 0.9f + button.value * 0.1f
                                 scaleY = scaleX
-                                alpha = button.value * (1f - opening)
+                                alpha = button.value
+                            }
+                            .drawWithContent {
+                                if (opening == 0f || !intro) {
+                                    buttonLayer.record { this@drawWithContent.drawContent() }
+                                }
+                                if (opening == 0f) {
+                                    buttonLayer.alpha = 1f
+                                    drawLayer(buttonLayer)
+                                }
                             },
                         onClick = { if (ready && button.value == 1f) onContinue() },
                     ) {
