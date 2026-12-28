@@ -247,16 +247,16 @@ fun SearchTab(
                 enter = expandHorizontally() + fadeIn(),
                 exit = shrinkHorizontally() + fadeOut(),
             ) {
-                Text(
-                    text = stringResource(Res.string.cancel),
-                    fontWeight = FontWeight.Bold,
-                    color = MiuixTheme.colorScheme.primary,
+                Icon(
+                    imageVector = AppIcons.Close,
+                    contentDescription = stringResource(Res.string.cancel),
+                    tint = MiuixTheme.colorScheme.primary,
                     modifier = Modifier
                         .padding(start = 4.dp, end = if (isMainTab) 4.dp else 16.dp)
                         .padding(bottom = 6.dp).then(collapsingTopPadding)
                         .then(if (hasWallpaper) Modifier.backgroundCapsuleMaterial() else Modifier)
                         .clickable(interactionSource = null, indication = null, onClick = cancelSearch)
-                        .then(if (hasWallpaper) Modifier.padding(horizontal = 14.dp, vertical = 8.dp) else Modifier),
+                        .size(44.dp).padding(11.dp),
                 )
             }
         }
