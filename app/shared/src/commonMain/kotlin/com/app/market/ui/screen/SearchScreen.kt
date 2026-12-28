@@ -87,7 +87,7 @@ import com.app.market.resources.update_source_all
 import com.app.market.resources.update_source_aggregate
 import com.app.market.ui.component.AppSearchField
 import com.app.market.ui.component.SearchSourceSwitch
-import com.app.market.ui.component.blur.BackgroundGlassProvider
+import com.app.market.ui.component.MarketPageContent
 import com.app.market.ui.component.backgroundCapsuleMaterial
 import com.app.market.ui.component.backgroundAwarePage
 import com.app.market.ui.component.backgroundAwareContainerColor
@@ -115,7 +115,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.squircle.squircleSurface
@@ -316,19 +315,16 @@ fun SearchTab(
             )
         },
     ) { innerPadding ->
-        val backdropModifier = if (page != null) Modifier.layerBackdrop(page) else Modifier
         val contentPadding = PaddingValues(
             start = 12.dp,
             end = 12.dp,
             top = innerPadding.calculateTopPadding() + PageVerticalPadding,
             bottom = bottomPadding + PageVerticalPadding,
         )
-        BackgroundGlassProvider {
+        MarketPageContent(page) {
             Crossfade(
                 targetState = state.loading && state.results.isEmpty(),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(backdropModifier),
+                modifier = Modifier.fillMaxSize(),
                 label = "search",
             ) { fullScreenLoading ->
                 if (fullScreenLoading) {

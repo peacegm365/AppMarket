@@ -88,12 +88,11 @@ fun IgnoredAppsScreen(
                 TopRightSelectAllButton(onClick = { viewModel.toggleMultiSelectAll() })
             }
         },
-    ) { innerPadding, backdropModifier, scrollBehavior ->
+    ) { innerPadding, scrollBehavior ->
         val layoutDirection = LocalLayoutDirection.current
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .then(backdropModifier)
                 .scrollEndHaptic()
                 .overScrollVertical()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),

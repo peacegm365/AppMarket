@@ -116,7 +116,7 @@ fun InstallHistoryScreen(
                 }
             }
         },
-    ) { innerPadding, backdropModifier, scrollBehavior ->
+    ) { innerPadding, scrollBehavior ->
         val groups = remember(entries) {
             entries.groupBy { localDateOf(it.timestamp) }
                 .map { (date, items) -> date to items }
@@ -125,7 +125,6 @@ fun InstallHistoryScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .then(backdropModifier)
                 .scrollEndHaptic()
                 .overScrollVertical()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),

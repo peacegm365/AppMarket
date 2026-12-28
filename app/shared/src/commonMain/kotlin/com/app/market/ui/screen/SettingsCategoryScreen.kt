@@ -231,11 +231,10 @@ fun SettingsCategoryScreen(
         SettingsCategories.DOWNLOAD_INSTALL -> stringResource(Res.string.settings_section_download_install)
         else -> stringResource(Res.string.general)
     }
-    MarketScaffold(title = title, onBack = onBack) { innerPadding, backdropModifier, scrollBehavior ->
+    MarketScaffold(title = title, onBack = onBack) { innerPadding, scrollBehavior ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .then(backdropModifier)
                 .scrollEndHaptic()
                 .overScrollVertical()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),

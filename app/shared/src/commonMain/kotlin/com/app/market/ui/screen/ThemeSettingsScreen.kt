@@ -392,11 +392,10 @@ private fun ThemeSettingsContent(
         title = stringResource(Res.string.theme),
         onBack = onBack,
         modifier = modifier,
-    ) { innerPadding, backdropModifier, scrollBehavior ->
+    ) { innerPadding, scrollBehavior ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .then(backdropModifier)
                 .scrollEndHaptic()
                 .overScrollVertical()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),

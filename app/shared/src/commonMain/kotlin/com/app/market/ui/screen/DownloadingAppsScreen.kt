@@ -306,10 +306,8 @@ fun DownloadingAppsScreen(
             title = title,
             onBack = onBack,
             actions = moreActions,
-        ) { innerPadding, backdropModifier, scrollBehavior ->
-            Box(Modifier.padding(top = innerPadding.calculateTopPadding()).then(backdropModifier)) {
-                listContent(Modifier.nestedScroll(scrollBehavior.nestedScrollConnection), PaddingValues())
-            }
+        ) { innerPadding, scrollBehavior ->
+            listContent(Modifier.nestedScroll(scrollBehavior.nestedScrollConnection), innerPadding)
         }
     } else {
         MainTabScaffold(

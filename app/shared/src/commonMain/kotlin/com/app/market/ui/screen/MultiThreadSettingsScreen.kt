@@ -58,12 +58,11 @@ fun MultiThreadSettingsScreen(
     MarketScaffold(
         title = stringResource(Res.string.download_multi_thread),
         onBack = onBack,
-    ) { innerPadding, backdropModifier, scrollBehavior ->
+    ) { innerPadding, scrollBehavior ->
         val layoutDirection = LocalLayoutDirection.current
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .then(backdropModifier)
                 .scrollEndHaptic()
                 .overScrollVertical()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),

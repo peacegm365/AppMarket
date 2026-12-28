@@ -84,11 +84,10 @@ fun TranslationSettingsScreen(onBack: () -> Unit) {
     var testFailed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
 
-    MarketScaffold(title = stringResource(Res.string.translation), onBack = onBack) { innerPadding, backdropModifier, scrollBehavior ->
+    MarketScaffold(title = stringResource(Res.string.translation), onBack = onBack) { innerPadding, scrollBehavior ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .then(backdropModifier)
                 .scrollEndHaptic()
                 .overScrollVertical()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),

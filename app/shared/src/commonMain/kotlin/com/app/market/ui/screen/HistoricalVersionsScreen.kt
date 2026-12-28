@@ -86,13 +86,12 @@ fun HistoricalVersionsScreen(
     MarketScaffold(
         title = stringResource(Res.string.historical_versions_title, displayName),
         onBack = onBack,
-    ) { innerPadding, backdropModifier, scrollBehavior ->
+    ) { innerPadding, scrollBehavior ->
         val layoutDirection = LocalLayoutDirection.current
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .then(backdropModifier)
                 .scrollEndHaptic()
                 .overScrollVertical()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),

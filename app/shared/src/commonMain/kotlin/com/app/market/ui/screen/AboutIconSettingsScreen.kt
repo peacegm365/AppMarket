@@ -21,10 +21,9 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
 internal fun AboutIconSettingsScreen(onBack: () -> Unit) {
-    MarketScaffold(title = stringResource(Res.string.about_icon_settings), onBack = onBack) { innerPadding, backdropModifier, scrollBehavior ->
+    MarketScaffold(title = stringResource(Res.string.about_icon_settings), onBack = onBack) { innerPadding, scrollBehavior ->
         LazyColumn(
             modifier = Modifier.fillMaxSize()
-                .then(backdropModifier)
                 .scrollEndHaptic()
                 .overScrollVertical()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),

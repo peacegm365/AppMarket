@@ -56,11 +56,10 @@ fun MiscSettingsScreen(
     val logLimitValues = listOf(256 * 1024, 1024 * 1024, 4 * 1024 * 1024, 16 * 1024 * 1024, 0)
     val logLimitLabels = listOf("256 KB", "1 MB", "4 MB", "16 MB", stringResource(Res.string.log_limit_unlimited))
 
-    MarketScaffold(title = stringResource(Res.string.misc), onBack = onBack) { innerPadding, backdropModifier, scrollBehavior ->
+    MarketScaffold(title = stringResource(Res.string.misc), onBack = onBack) { innerPadding, scrollBehavior ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .then(backdropModifier)
                 .scrollEndHaptic()
                 .overScrollVertical()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),

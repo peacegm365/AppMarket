@@ -114,7 +114,7 @@ import top.yukonga.miuix.kmp.blur.BlurBlendMode
 import top.yukonga.miuix.kmp.blur.BlurColors
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.blur.layerBackdrop
+import com.app.market.ui.component.MarketPageContent
 import top.yukonga.miuix.kmp.blur.textureBlur
 import com.app.market.ui.component.AppArrowPreference as ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -148,7 +148,7 @@ fun AboutScreen(
             }
         }
     }
-    val collapsed by remember { derivedStateOf { scrollProgress.value == 1f } }
+    val collapsed by remember { derivedStateOf { scrollProgress.value * 3f >= 1f } }
 
     val blurEnabled = rememberBlurEnabled().value
     val glassMode = com.app.market.ui.theme.isGlassMode()
@@ -177,7 +177,7 @@ fun AboutScreen(
                 expandable = false,
                 wrapWallpaperControls = true,
                 titleAlpha = { ((scrollProgress.value - 0.35f) / 0.65f).coerceIn(0f, 1f) },
-                backgroundAlpha = { if (blurEnabled) scrollProgress.value else 0f },
+                blurProgress = { scrollProgress.value },
                 navigationIcon = {
                     val layoutDirection = LocalLayoutDirection.current
                     com.app.market.ui.component.GlassTopAppBarIconButton(onClick = onBack) {
@@ -197,7 +197,7 @@ fun AboutScreen(
             .add(WindowInsets.displayCutout)
             .only(WindowInsetsSides.Horizontal),
     ) { innerPadding ->
-        Box(modifier = if (page != null) Modifier.layerBackdrop(page) else Modifier) {
+        MarketPageContent(page) {
             AboutContent(
                 innerPadding = innerPadding,
                 scrollBehavior = scrollBehavior,

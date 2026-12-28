@@ -1,6 +1,5 @@
 package com.app.market.ui.component
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -13,8 +12,6 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -23,32 +20,28 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.layoutId
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastFirst
 import androidx.compose.ui.util.fastRoundToInt
 import com.app.market.resources.Res
 import com.app.market.resources.back
@@ -69,6 +62,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.RectangleShape
 import com.app.market.ui.theme.isGlassMode
 import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -81,6 +75,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.app.market.ui.component.AppIcons
 
 private val LocalTopBarCapsuleBackdrop = compositionLocalOf<Backdrop?> { null }
+
+@Composable
+private fun topBarVisibilityAlpha(visible: Boolean): Float = animateFloatAsState(
+    targetValue = if (visible) 1f else 0f,
+    animationSpec = folmeSpring<Float>(damping = 1f, response = if (visible) 0.3f else 0.15f),
+).value
 
 @Composable
 private fun WallpaperTopBarCapsule(
@@ -120,31 +120,35 @@ internal fun MarketGlassTopAppBar(
     expandable: Boolean = true,
     largeTitle: String = title,
     defaultWindowInsetsPadding: Boolean = true,
+    toolbarModifier: Modifier = Modifier,
     titleAlpha: () -> Float = { 1f },
-    backgroundAlpha: (() -> Float)? = null,
+    blurProgress: (() -> Float)? = null,
+    expandedContent: @Composable () -> Unit = {},
     wrapWallpaperControls: Boolean = false,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     bottomContent: @Composable () -> Unit = {},
 ) {
-    val resolvedBackgroundAlpha = backgroundAlpha ?: { 1f }
-    val wallpaperBlurAlpha = remember(scrollBehavior, isContentScrolled) {
-        { scrollBehavior?.state?.collapsedFraction?.coerceIn(0f, 1f) ?: if (isContentScrolled) 1f else 0f }
+    val progress: () -> Float = blurProgress ?: {
+        val state = scrollBehavior?.state
+        if (state != null && state.heightOffsetLimit != 0f) state.collapsedFraction
+        else if (isContentScrolled) 1f else 0f
     }
     val useProgressiveBackdrop = blurEnabled && backdrop != null && (!glassMode || wallpaperBackdrop != null)
     val bandColor = if (glassMode || useProgressiveBackdrop) Color.Transparent else surfaceColor
     val bandBrush = remember(bandColor) { GlassTopAppBarDefaults.bandBrush(bandColor) }
     val wrapWallPaperControls = wrapWallpaperControls && glassMode && wallpaperBackdrop != null && backdrop != null
+    val capsuleAlpha = if (wrapWallPaperControls) topBarVisibilityAlpha(isContentScrolled) else 0f
     val resolvedNavigationIcon: @Composable () -> Unit = {
         if (wrapWallPaperControls) {
-            WallpaperTopBarCapsule(backdrop = backdrop, content = navigationIcon)
+            WallpaperTopBarCapsule(backdrop, capsuleAlpha, navigationIcon)
         } else {
             navigationIcon()
         }
     }
     val resolvedActions: @Composable RowScope.() -> Unit = {
         if (wrapWallPaperControls) {
-            WallpaperTopBarCapsule(backdrop) {
+            WallpaperTopBarCapsule(backdrop, capsuleAlpha) {
                 Row { actions() }
             }
         } else {
@@ -156,7 +160,7 @@ internal fun MarketGlassTopAppBar(
         if (useProgressiveBackdrop && backdrop != null) {
             Box(
                 Modifier.matchParentSize()
-                    .graphicsLayer { alpha = wallpaperBlurAlpha().coerceIn(0f, 1f) * resolvedBackgroundAlpha() }
+                    .graphicsLayer { alpha = progress().coerceIn(0f, 1f) }
                     .progressiveTextureBlur(
                         backdrop = backdrop,
                         shape = RectangleShape,
@@ -165,11 +169,13 @@ internal fun MarketGlassTopAppBar(
                     ),
             )
         }
+        expandedContent()
         CompositionLocalProvider(
             LocalTopBarCapsuleBackdrop provides if (glassMode && wallpaperBackdrop != null) backdrop else null,
         ) {
             GlassTopAppBar(
                 title = title,
+                modifier = toolbarModifier,
                 expandable = expandable,
                 largeTitle = largeTitle,
                 scrollBehavior = scrollBehavior,
@@ -179,7 +185,6 @@ internal fun MarketGlassTopAppBar(
                 bandBrush = bandBrush,
                 defaultWindowInsetsPadding = defaultWindowInsetsPadding,
                 titleAlpha = titleAlpha,
-                backgroundAlpha = resolvedBackgroundAlpha,
                 navigationIcon = resolvedNavigationIcon,
                 actions = resolvedActions,
                 bottomContent = bottomContent,
@@ -201,9 +206,12 @@ fun AdaptiveTopAppBar(
     blurEnabled: Boolean = false,
     glassMode: Boolean = false,
 ) {
-    val isContentScrolled by remember(scrollBehavior) {
+    val expandable = !rememberIsWideScreen()
+    val isContentScrolled by remember(scrollBehavior, expandable) {
         derivedStateOf {
-            scrollBehavior.state.contentOffset < -1f || scrollBehavior.state.overscrollOffset < -1f
+            val state = scrollBehavior.state
+            if (expandable) state.collapsedFraction * 3f >= 1f
+            else state.contentOffset < -1f || state.overscrollOffset < -1f
         }
     }
     MarketGlassTopAppBar(
@@ -215,7 +223,7 @@ fun AdaptiveTopAppBar(
         blurEnabled = blurEnabled,
         glassMode = glassMode,
         surfaceColor = color,
-        expandable = !rememberIsWideScreen(),
+        expandable = expandable,
         wrapWallpaperControls = true,
         navigationIcon = navigationIcon,
         actions = actions,
@@ -247,122 +255,72 @@ fun CollapsibleContentTopAppBar(
     val density = LocalDensity.current
     val toolbarHeightPx = with(density) { TopAppBarDefaults.CollapsedHeight.roundToPx() }
     val systemTopInsetPx = WindowInsets.systemBars.getTop(density)
-    val topInsetPx = if (expandedContentBehindToolbar && applyWindowInsets) systemTopInsetPx else 0
+    val topInsetPx = if (applyWindowInsets) systemTopInsetPx else 0
     val collapsedHeightPx = toolbarHeightPx + topInsetPx
-    val heightOffset = remember(scrollBehavior) { { scrollBehavior.state.heightOffset } }
-    val collapsedFraction = remember(scrollBehavior) { { scrollBehavior.state.collapsedFraction } }
-    val expandedAlpha = remember(scrollBehavior) {
-        { 1f - (collapsedFraction() * 3f).coerceIn(0f, 1f) }
-    }
     val compactContentVisible by remember(scrollBehavior) {
         derivedStateOf { scrollBehavior.state.collapsedFraction * 3f >= 1f }
     }
-    val compactTitleAlpha = remember { Animatable(if (compactContentVisible) 1f else 0f) }
+    val compactTitleAlpha = topBarVisibilityAlpha(compactContentVisible)
 
-    LaunchedEffect(compactContentVisible) {
-        val animation = if (compactContentVisible) {
-            folmeSpring<Float>(damping = 1f, response = 0.3f)
-        } else {
-            folmeSpring<Float>(damping = 1f, response = 0.15f)
-        }
-        compactTitleAlpha.animateTo(if (compactContentVisible) 1f else 0f, animation)
-    }
-
-    Layout(
-        content = {
-            Box(
-                Modifier
-                    .layoutId("expandedContent")
-                    .then(
-                        if (expandedContentBehindToolbar) {
-                            Modifier
-                        } else {
-                            Modifier.padding(
-                                top = with(density) {
-                                    (toolbarHeightPx + if (applyWindowInsets) systemTopInsetPx else 0).toDp()
-                                },
-                            )
-                        },
-                    )
-                    .graphicsLayer { alpha = expandedAlpha() },
-            ) {
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset(0, heightOffset().fastRoundToInt()) }
-                        .onSizeChanged { size ->
-                            val expansionHeight = if (expandedContentBehindToolbar) {
-                                (size.height - collapsedHeightPx).coerceAtLeast(0)
-                            } else {
-                                size.height
-                            }
-                            val limit = -expansionHeight.toFloat()
-                            if (scrollBehavior.state.heightOffsetLimit != limit) {
-                                scrollBehavior.state.heightOffsetLimit = limit
-                            }
-                        },
-                ) {
-                    expandedContent()
-                }
-            }
-            Box(Modifier.layoutId("glassToolbar")) {
-                MarketGlassTopAppBar(
-                    title = title,
-                    scrollBehavior = scrollBehavior,
-                    isContentScrolled = compactContentVisible,
-                    backdrop = backdrop,
-                    wallpaperBackdrop = wallpaperBackdrop,
-                    blurEnabled = blurEnabled,
-                    glassMode = glassMode,
-                    surfaceColor = color,
-                    modifier = if (applyWindowInsets) Modifier else Modifier.offset {
-                        IntOffset(0, -systemTopInsetPx)
-                    },
-                    expandable = false,
-                    defaultWindowInsetsPadding = false,
-                    titleAlpha = { compactTitleAlpha.value },
-                    navigationIcon = { navigationIcon(compactTitleAlpha.value) },
-                    actions = {
-                        if (compactContentVisible || alwaysShowActions) actions()
-                    },
-                )
-            }
-        },
+    // Include the expanded header in the same blur band as the compact toolbar.
+    MarketGlassTopAppBar(
+        title = title,
+        // The fixed Miuix toolbar would reset the custom header's collapse range.
+        scrollBehavior = null,
+        blurProgress = { scrollBehavior.state.collapsedFraction },
+        isContentScrolled = compactContentVisible,
+        backdrop = backdrop,
+        wallpaperBackdrop = wallpaperBackdrop,
+        blurEnabled = blurEnabled,
+        glassMode = glassMode,
+        surfaceColor = color,
         modifier = modifier
             .then(
-                if (!applyWindowInsets) {
-                    Modifier
-                } else {
-                    Modifier
-                        .windowInsetsPadding(
-                            WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal),
-                        )
-                        .windowInsetsPadding(
-                            WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
-                        )
-                },
+                if (applyWindowInsets) {
+                    Modifier.windowInsetsPadding(
+                        WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal),
+                    )
+                } else Modifier,
             )
             .clipToBounds()
             .pointerInput(Unit) { detectTapGestures { } },
-    ) { measurables, constraints ->
-        val glassToolbar = measurables.fastFirst { it.layoutId == "glassToolbar" }
-            .measure(constraints.copy(minWidth = 0, minHeight = 0))
-        val expanded = measurables.fastFirst { it.layoutId == "expandedContent" }
-            .measure(
-                constraints.copy(
-                    minWidth = 0,
-                    minHeight = 0,
-                    maxHeight = Constraints.Infinity,
-                ),
-            )
-        val expansion = (expanded.height - collapsedHeightPx).coerceAtLeast(0)
-        val barHeight = (collapsedHeightPx + expansion + heightOffset().fastRoundToInt())
-            .coerceIn(collapsedHeightPx, collapsedHeightPx + expansion)
-
-        layout(constraints.maxWidth, barHeight) {
-            expanded.placeRelative(x = 0, y = 0)
-            glassToolbar.placeRelative(x = 0, y = 0)
-        }
-    }
+        expandable = false,
+        defaultWindowInsetsPadding = false,
+        toolbarModifier = if (applyWindowInsets) Modifier else Modifier.layout { measurable, constraints ->
+            val toolbar = measurable.measure(constraints)
+            layout(toolbar.width, (toolbar.height - systemTopInsetPx).coerceAtLeast(0)) {
+                toolbar.placeRelative(0, -systemTopInsetPx)
+            }
+        },
+        titleAlpha = { compactTitleAlpha },
+        expandedContent = {
+            Box(
+                Modifier.fillMaxWidth()
+                    .layout { measurable, constraints ->
+                        val header = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+                        val range = (header.height - collapsedHeightPx).coerceAtLeast(0)
+                        val state = scrollBehavior.state
+                        if (state.heightOffsetLimit != -range.toFloat()) state.heightOffsetLimit = -range.toFloat()
+                        val offset = state.heightOffset.fastRoundToInt().coerceIn(-range, 0)
+                        layout(header.width, collapsedHeightPx + range + offset) {
+                            header.placeRelative(0, offset)
+                        }
+                    }
+                    .then(
+                        if (expandedContentBehindToolbar) Modifier
+                        else Modifier.padding(top = with(density) { collapsedHeightPx.toDp() }),
+                    )
+                    .graphicsLayer {
+                        val fade = (scrollBehavior.state.collapsedFraction * 3f).coerceIn(0f, 1f)
+                        alpha = 1f - fade
+                        val radius = GlassTopAppBarDefaults.TitleBlurRadius.toPx() * fade
+                        renderEffect = if (radius > 0.1f) BlurEffect(radius, radius, TileMode.Decal) else null
+                    },
+            ) { expandedContent() }
+        },
+        navigationIcon = { navigationIcon(compactTitleAlpha) },
+        actions = { if (compactContentVisible || alwaysShowActions) actions() },
+    )
 }
 
 @Composable
@@ -484,16 +442,22 @@ fun CollapsibleMarketScaffold(
             WindowInsets(0)
         },
     ) { innerPadding ->
-        val backdropModifier = if (page != null) Modifier.layerBackdrop(page) else Modifier
-        BackgroundGlassProvider { content(innerPadding, backdropModifier, scrollBehavior) }
+        // Keep the OOBE bottom action outside the recorded page.
+        BackgroundGlassProvider { content(innerPadding, pageBackdropModifier(page), scrollBehavior) }
     }
 }
 
-/**
- * Blurred, collapsible-app-bar scaffold used by the pushed sub-screens.
- * The [content] receives the inner padding, a backdrop [Modifier] to apply to its scrollable
- * container (so the bars frost over it) and the [ScrollBehavior] to wire into nested scroll.
- */
+// Only the full-size page belongs in the blur source, not the bars or overlays.
+private fun pageBackdropModifier(page: LayerBackdrop?): Modifier =
+    if (page != null) Modifier.layerBackdrop(page) else Modifier
+
+@Composable
+internal fun MarketPageContent(page: LayerBackdrop?, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().then(pageBackdropModifier(page))) {
+        BackgroundGlassProvider(content)
+    }
+}
+
 @Composable
 fun MarketScaffold(
     title: String,
@@ -501,7 +465,7 @@ fun MarketScaffold(
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
     bottomContent: @Composable (ScrollBehavior) -> Unit = {},
-    content: @Composable (innerPadding: PaddingValues, backdropModifier: Modifier, scrollBehavior: ScrollBehavior) -> Unit,
+    content: @Composable (innerPadding: PaddingValues, scrollBehavior: ScrollBehavior) -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val blurEnabled = rememberBlurEnabled().value
@@ -543,8 +507,7 @@ fun MarketScaffold(
             )
         },
     ) { innerPadding ->
-        val backdropModifier = if (page != null) Modifier.layerBackdrop(page) else Modifier
-        BackgroundGlassProvider { content(innerPadding, backdropModifier, scrollBehavior) }
+        MarketPageContent(page) { content(innerPadding, scrollBehavior) }
     }
 }
 
@@ -594,13 +557,9 @@ internal fun MainTabScaffold(
                 surfaceColor = surfaceColor,
                 actions = {
                     if (glassMode && wallpaper != null && hasHeaderAction && !LocalMainTabActionCapsuleSuppressed.current) {
-                        val visibility = animateFloatAsState(
-                            targetValue = if (smallTitleVisible) 1f else 0f,
-                            animationSpec = folmeSpring<Float>(damping = 1f, response = if (smallTitleVisible) 0.3f else 0.15f),
-                        )
                         WallpaperTopBarCapsule(
                             backdrop = backdrop,
-                            capsuleAlpha = visibility.value,
+                            capsuleAlpha = topBarVisibilityAlpha(smallTitleVisible),
                         ) {
                             Row { actions?.invoke(this) }
                         }
@@ -612,10 +571,7 @@ internal fun MainTabScaffold(
         },
     ) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
-            // 只采样页面内容，不把顶栏和底部过渡层录进背景。
-            Box(Modifier.fillMaxSize().then(if (page != null) Modifier.layerBackdrop(page) else Modifier)) {
-                BackgroundGlassProvider { content(innerPadding, scrollBehavior) }
-            }
+            MarketPageContent(page) { content(innerPadding, scrollBehavior) }
             if (bottomTransitionHeight > 0.dp && !glassMode) {
                 Box(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomTransitionHeight)

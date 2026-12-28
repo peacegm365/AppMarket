@@ -121,7 +121,7 @@ fun UpdateHistoryScreen(
                 }
             }
         },
-    ) { innerPadding, backdropModifier, scrollBehavior ->
+    ) { innerPadding, scrollBehavior ->
         val groups = remember(entries) {
             entries.groupBy { localDateOf(it.installedAt) }
                 .map { (date, items) -> HistoryDayGroup(date, items) }
@@ -130,7 +130,6 @@ fun UpdateHistoryScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .then(backdropModifier)
                 .scrollEndHaptic()
                 .overScrollVertical()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),

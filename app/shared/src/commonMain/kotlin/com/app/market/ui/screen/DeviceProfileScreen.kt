@@ -185,7 +185,7 @@ fun DeviceProfileScreen(
     val focusManager = LocalFocusManager.current
 
     if (editableSources.any { profiles[it] == null }) {
-        MarketScaffold(title = stringResource(Res.string.device_profile), onBack = onBack) { innerPadding, _, _ ->
+        MarketScaffold(title = stringResource(Res.string.device_profile), onBack = onBack) { innerPadding, _ ->
             LoadingBox(Modifier.fillMaxSize().padding(innerPadding))
         }
         return
@@ -227,11 +227,10 @@ fun DeviceProfileScreen(
                 )
             }
         },
-    ) { innerPadding, backdropModifier, scrollBehavior ->
-        // 只在分页容器录制背景，子列表再绑定同一图层会重入 RenderNode.beginRecording。
+    ) { innerPadding, scrollBehavior ->
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.fillMaxSize().then(backdropModifier),
+            modifier = Modifier.fillMaxSize(),
             overscrollEffect = null,
             userScrollEnabled = false,
         ) { page ->

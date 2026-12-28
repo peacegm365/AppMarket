@@ -40,11 +40,10 @@ fun GithubMirrorSettingsScreen(onBack: () -> Unit) {
     var mirrorInput by remember(savedMirror) { mutableStateOf(savedMirror) }
     val scope = rememberCoroutineScope()
 
-    MarketScaffold(title = stringResource(Res.string.proxy_github_mirror), onBack = onBack) { innerPadding, backdropModifier, scrollBehavior ->
+    MarketScaffold(title = stringResource(Res.string.proxy_github_mirror), onBack = onBack) { innerPadding, scrollBehavior ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .then(backdropModifier)
                 .scrollEndHaptic()
                 .overScrollVertical()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
