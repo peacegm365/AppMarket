@@ -605,11 +605,6 @@ internal fun AppMarketProjectLinks(onOpenUrl: (String) -> Unit) {
         summary = "github.com/peacegm365/AppMarket",
         onClick = { onOpenUrl("https://github.com/peacegm365/AppMarket") },
     )
-    ArrowPreference(
-        title = "HyperCeiler",
-        summary = "github.com/ReChronoRain/HyperCeiler",
-        onClick = { onOpenUrl("https://github.com/ReChronoRain/HyperCeiler") },
-    )
 }
 
 @Composable
