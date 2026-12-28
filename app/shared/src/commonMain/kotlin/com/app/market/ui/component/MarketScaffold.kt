@@ -242,8 +242,7 @@ fun CollapsibleContentTopAppBar(
     modifier: Modifier = Modifier,
     color: Color = MiuixTheme.colorScheme.surface,
     navigationIcon: @Composable (capsuleAlpha: Float) -> Unit = {},
-    actions: @Composable RowScope.() -> Unit = {},
-    alwaysShowActions: Boolean = false,
+    actions: @Composable RowScope.(capsuleAlpha: Float) -> Unit = {},
     expandedContentBehindToolbar: Boolean = false,
     applyWindowInsets: Boolean = true,
     backdrop: Backdrop? = null,
@@ -319,7 +318,7 @@ fun CollapsibleContentTopAppBar(
             ) { expandedContent() }
         },
         navigationIcon = { navigationIcon(compactTitleAlpha) },
-        actions = { if (compactContentVisible || alwaysShowActions) actions() },
+        actions = { actions(compactTitleAlpha) },
     )
 }
 
@@ -364,8 +363,7 @@ internal fun GlassTopAppBarIconButton(
 fun CollapsibleMarketScaffold(
     title: String,
     onBack: () -> Unit,
-    actions: @Composable RowScope.() -> Unit = {},
-    alwaysShowActions: Boolean = false,
+    actions: @Composable RowScope.(capsuleAlpha: Float) -> Unit = {},
     expandedContentBehindToolbar: Boolean = false,
     expandedNavigationIconTint: Color = MiuixTheme.colorScheme.onSurface,
     showNavigationIcon: Boolean = true,
@@ -430,7 +428,6 @@ fun CollapsibleMarketScaffold(
                     }
                 },
                 actions = actions,
-                alwaysShowActions = alwaysShowActions,
                 expandedContentBehindToolbar = expandedContentBehindToolbar,
                 applyWindowInsets = applyWindowInsets,
                 expandedContent = expandedContent,

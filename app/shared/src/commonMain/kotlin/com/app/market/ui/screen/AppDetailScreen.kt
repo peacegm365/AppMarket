@@ -5,11 +5,17 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -93,6 +99,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 // 页签切换动画已移除，相关 import 一并清理
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -104,6 +112,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
@@ -240,6 +249,8 @@ import com.app.market.ui.util.splitAppDisplayName
 import com.app.market.ui.util.topRegionLuminance
 import com.app.market.viewmodel.AppDetailViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -426,10 +437,11 @@ fun AppDetailScreen(
         translation.error.isNotBlank() -> stringResource(Res.string.translation_failed)
         else -> stringResource(Res.string.translation)
     }
-    val translationButton: @Composable () -> Unit = {
+    val translationButton: @Composable (Float) -> Unit = { capsuleAlpha ->
         GlassTopAppBarIconButton(
             onClick = toggleTranslation,
             useWallpaperCapsule = true,
+            capsuleAlpha = capsuleAlpha,
         ) {
             val darkTheme = LocalAppDarkTheme.current
             val iconWhite = if (darkTheme) Color.White else MiuixTheme.colorScheme.onSurface
@@ -519,10 +531,9 @@ fun AppDetailScreen(
             CollapsibleMarketScaffold(
                 title = collapsedTitle,
                 onBack = onBack,
-                alwaysShowActions = false,
-                actions = {
+                actions = { capsuleAlpha ->
                     if (current != null) {
-                        translationButton()
+                        translationButton(capsuleAlpha)
                     }
                     if (current != null && current.app.source in AppSource.RepositorySources) {
                         val target = current.app.openLink.ifBlank { current.homepageUrl }
@@ -531,6 +542,7 @@ fun AppDetailScreen(
                             Spacer(Modifier.width(8.dp))
                             GlassTopAppBarIconButton(
                                 useWallpaperCapsule = true,
+                                capsuleAlpha = capsuleAlpha,
                                 onClick = {
                                     runCatching { uriHandler.openUri(target) }
                                         .onFailure { uiPlatform.showToast(openFailedText) }
@@ -777,6 +789,50 @@ private fun rememberDetailBlocks(
         }
     }
     return blocks
+}
+
+// NavDisplay checks consumption after the children. Leave an outward swipe on the first page to it.
+private fun Modifier.detailPageGestures(
+    pager: PagerState,
+    fling: FlingBehavior,
+    direction: LayoutDirection,
+) = pointerInput(pager, fling, direction) {
+    val sign = if (direction == LayoutDirection.Ltr) -1f else 1f
+    coroutineScope {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            var firstDelta = 0f
+            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
+                if (pager.canScrollBackward || (change.position.x - down.position.x) * sign > 0f) {
+                    firstDelta = overSlop * sign
+                    change.consume()
+                }
+            } ?: return@awaitEachGesture
+
+            val tracker = VelocityTracker()
+            tracker.addPosition(down.uptimeMillis, down.position)
+            tracker.addPosition(start.uptimeMillis, start.position)
+            val deltas = Channel<Float>(Channel.UNLIMITED)
+            var velocity = 0f
+            launch {
+                pager.scroll(MutatePriority.UserInput) {
+                    scrollBy(firstDelta)
+                    for (delta in deltas) scrollBy(delta)
+                    with(fling) { performFling(velocity) }
+                }
+            }
+            try {
+                val released = horizontalDrag(start.id) { change ->
+                    tracker.addPosition(change.uptimeMillis, change.position)
+                    deltas.trySend(change.positionChange().x * sign)
+                    change.consume()
+                }
+                if (released) velocity = tracker.calculateVelocity().x * sign
+            } finally {
+                deltas.close()
+            }
+        }
+    }
 }
 
 @Composable
@@ -1169,13 +1225,15 @@ private fun AppDetailContent(
                 onSelect = { index -> scope.launch { detailPager.springAnimateToPage(index) } },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
             )
+            val fling = PagerDefaults.flingBehavior(
+                state = detailPager,
+                snapAnimationSpec = PagerNavigationSpringSpec,
+            )
             HorizontalPager(
                 state = detailPager,
-                modifier = Modifier.fillMaxSize(),
-                flingBehavior = PagerDefaults.flingBehavior(
-                    state = detailPager,
-                    snapAnimationSpec = PagerNavigationSpringSpec,
-                ),
+                modifier = Modifier.fillMaxSize().detailPageGestures(detailPager, fling, direction),
+                userScrollEnabled = false,
+                flingBehavior = fling,
                 overscrollEffect = null,
             ) { page ->
                 LazyColumn(
