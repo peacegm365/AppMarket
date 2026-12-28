@@ -49,14 +49,17 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -91,9 +94,9 @@ import com.app.market.resources.oobe_start
 import com.app.market.ui.component.AppIcons
 import com.app.market.ui.component.CollapsibleMarketScaffold
 import com.app.market.ui.component.LocalPageGlassBackdrop
-import com.app.market.ui.component.OobeButtonColor
 import com.app.market.ui.component.OobeGlassAction
 import com.app.market.ui.component.OobeGlassArrow
+import com.app.market.ui.component.blur.rememberBlurEnabled
 import com.app.market.ui.component.rememberOobeShader
 import com.app.market.ui.theme.LocalAppBackgroundImage
 import com.app.market.ui.theme.LocalAppDarkTheme
@@ -102,8 +105,10 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 import com.app.market.i18n.appStringResource as stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -111,6 +116,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val OobeGlowRed = Color(0xFFF52828)
@@ -136,32 +142,50 @@ private fun Modifier.oobeButtonPop(progress: Float): Modifier = graphicsLayer {
 
 private val SlideTiming = Easing { t -> ((1.0 - cos(PI * t)) / 2.0).toFloat() }
 
-// Hand off the round button to the expanding window without scaling the page or arrow.
-private fun Modifier.welcomePageReveal(button: GraphicsLayer, bounds: Rect, progress: Float) = drawWithContent {
+// HyperOS rounded-window spring: damping 0.95, response 0.39 s, zero initial velocity.
+private const val WelcomeMillis = 497
+private val welcomeDecay = 0.95 * 2 * PI / 0.39
+private val welcomeFrequency = 2 * PI / 0.39 * sqrt(1 - 0.95 * 0.95)
+
+private fun welcomeSpring(elapsedMillis: Float): Float {
+    if (elapsedMillis >= WelcomeMillis) return 1f
+    val t = elapsedMillis / 1000.0
+    val phase = welcomeFrequency * t
+    return (1 - exp(-welcomeDecay * t) * (cos(phase) + welcomeDecay / welcomeFrequency * sin(phase))).toFloat()
+}
+
+private fun Modifier.welcomePageReveal(
+    button: GraphicsLayer,
+    bounds: Rect,
+    progress: Float,
+    pageAlpha: Float,
+    screenRadius: Float,
+) = drawWithContent {
     if (progress >= 1f || bounds.isEmpty) {
         drawContent()
         return@drawWithContent
     }
-    val reveal = Rect(
-        left = lerp(bounds.left, 0f, progress),
-        top = lerp(bounds.top, 0f, progress),
-        right = lerp(bounds.right, size.width, progress),
-        bottom = lerp(bounds.bottom, size.height, progress),
-    )
-    val radius = lerp(minOf(bounds.width, bounds.height) / 2f, 0f, progress)
+    val cx = lerp(bounds.center.x, center.x, progress)
+    val cy = lerp(bounds.center.y, center.y, progress)
+    val width = lerp(bounds.width, size.width, progress)
+    val ratio = lerp(bounds.width / bounds.height, size.width / size.height, progress)
+    val height = width / ratio
+    val reveal = Rect(cx - width / 2f, cy - height / 2f, cx + width / 2f, cy + height / 2f)
+    val radius = lerp(bounds.width / 2f, screenRadius, progress)
     val window = Path().apply { addRoundRect(RoundRect(reveal, CornerRadius(radius, radius))) }
     clipPath(window) {
-        this@drawWithContent.drawContent()
-        val opacity = (1f - progress * 4f).coerceAtLeast(0f)
-        if (opacity > 0f) {
-            drawRect(OobeButtonColor, alpha = opacity)
-            button.alpha = opacity
-            translate(reveal.center.x - bounds.width / 2f, reveal.center.y - bounds.height / 2f) {
-                drawLayer(button)
-            }
+        // Fill the window uniformly and crop the excess instead of stretching the page.
+        val zoom = max(width / size.width, height / size.height)
+        withTransform({
+            translate(reveal.left, reveal.top)
+            scale(zoom, zoom, pivot = Offset.Zero)
+        }) { this@drawWithContent.drawContent() }
+        if (pageAlpha < 1f) {
+            button.alpha = 1f - pageAlpha
+            translate(cx - bounds.width / 2f, cy - bounds.height / 2f) { drawLayer(button) }
         }
     }
-}
+}.graphicsLayer { alpha = pageAlpha }
 
 // Reveal the destination through a rounded window that grows from the launch button.
 internal fun Modifier.oobeExpandFrom(
@@ -203,7 +227,7 @@ fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: 
     val position by transition.animateFloat(
         transitionSpec = {
             if (initialState == OobePage.Welcome || targetState == OobePage.Welcome) {
-                tween(500, easing = SlideTiming)
+                tween(WelcomeMillis, easing = LinearEasing)
             } else {
                 tween(350, easing = SlideTiming)
             }
@@ -216,7 +240,15 @@ fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: 
             OobePage.Complete -> if (hasInstaller) 2f else 1f
         }
     }
-    val opening = position.coerceIn(0f, 1f)
+    // The card handoff and blur use wall-clock time, not the spring displacement.
+    val returning = page == OobePage.Welcome
+    val fraction = position.coerceIn(0f, 1f)
+    val elapsed = (if (returning) 1f - fraction else fraction) * WelcomeMillis
+    val motion = welcomeSpring(elapsed)
+    val opening = if (returning) 1f - motion else motion
+    val first100ms = (elapsed / 100f).coerceAtMost(1f)
+    val pageAlpha = if (returning) ((200f - elapsed) / 100f).coerceIn(0f, 1f) else first100ms
+    val screenRadius = with(LocalDensity.current) { rememberNavSystemCornerRadius().toPx() }
     val slide = (position - 1f).coerceIn(0f, 1f)
     val ready = !enteringApp && transition.currentState == page
     val buttonLayer = rememberGraphicsLayer()
@@ -242,14 +274,15 @@ fun OobeScreen(enteringApp: Boolean, appEnterProgress: () -> Float, onComplete: 
                 ready = ready && page == OobePage.Welcome,
                 scroll = welcomeScroll,
                 opening = opening,
-                buttonBounds = bounds,
+                blurRadius = 40f * (if (returning) 1f - first100ms else first100ms),
+                hasInstaller = hasInstaller,
                 buttonLayer = buttonLayer,
                 onButtonPositioned = { if (opening == 0f || buttonBounds.isEmpty) buttonBounds = it },
                 onContinue = { page = firstPage },
             )
         }
         if (page != OobePage.Welcome || transition.currentState != OobePage.Welcome) {
-            Box(Modifier.fillMaxSize().welcomePageReveal(buttonLayer, bounds, opening)) {
+            Box(Modifier.fillMaxSize().welcomePageReveal(buttonLayer, bounds, opening, pageAlpha, screenRadius)) {
                 if (hasInstaller && (page == OobePage.Installer || transition.currentState == OobePage.Installer)) {
                     Box(Modifier.fillMaxSize().graphicsLayer { translationX = -size.width * slide }) {
                         OobeInstallerPage(
@@ -409,7 +442,8 @@ private fun OobeWelcomePage(
     ready: Boolean,
     scroll: ScrollState,
     opening: Float,
-    buttonBounds: Rect,
+    blurRadius: Float,
+    hasInstaller: Boolean,
     buttonLayer: GraphicsLayer,
     onButtonPositioned: (Rect) -> Unit,
     onContinue: () -> Unit,
@@ -433,15 +467,17 @@ private fun OobeWelcomePage(
         scaleY = logoScale.value
         alpha = logoAlpha.value
     }
+    val blurEnabled = rememberBlurEnabled().value
     BoxWithConstraints(
-        Modifier.fillMaxSize().graphicsLayer {
+        Modifier.fillMaxSize().drawWithContent {
+            drawContent()
+            if (hasInstaller && opening > 0f) drawRect(Color.Black, alpha = 0.5f * opening)
+        }.graphicsLayer {
             scaleX = lerp(1f, 0.9f, opening)
             scaleY = scaleX
-            alpha = 1f - opening
-            transformOrigin = TransformOrigin(
-                pivotFractionX = (buttonBounds.center.x / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f),
-                pivotFractionY = (buttonBounds.center.y / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f),
-            )
+            // The completion page shares the transparent color-flow background.
+            alpha = if (hasInstaller) 1f else 1f - opening
+            renderEffect = if (blurEnabled && blurRadius > 0f) BlurEffect(blurRadius, blurRadius, TileMode.Decal) else null
         },
     ) {
         // Keep the three weights bounded even in a short landscape window.
@@ -465,10 +501,10 @@ private fun OobeWelcomePage(
                                 alpha = button.value
                             }
                             .drawWithContent {
-                                if (opening == 0f || !intro) {
+                                if (ready || !intro) {
                                     buttonLayer.record { this@drawWithContent.drawContent() }
                                 }
-                                if (opening == 0f) {
+                                if (ready) {
                                     buttonLayer.alpha = 1f
                                     drawLayer(buttonLayer)
                                 }
