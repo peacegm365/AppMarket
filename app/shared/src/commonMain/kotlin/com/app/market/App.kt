@@ -4,11 +4,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.key
 import androidx.compose.ui.geometry.Rect
-import com.app.market.ui.screen.oobeExpandFrom
-import androidx.compose.ui.graphics.graphicsLayer
+import com.app.market.ui.screen.oobeReveal
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.zIndex
 import com.app.market.ui.screen.OobeExpandMillis
-import com.app.market.ui.screen.oobeRevealProgress
+import com.app.market.ui.screen.OobeTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.Image
@@ -136,6 +136,7 @@ fun App(
     }
     var startBounds by remember { mutableStateOf<Rect?>(null) }
     val enteringApp = startBounds != null
+    val startButton = rememberGraphicsLayer()
     var homeSession by rememberSaveable { mutableStateOf(0) }
     val expansion = remember(enteringApp) { Animatable(0f) }
     LaunchedEffect(enteringApp) {
@@ -327,22 +328,21 @@ fun App(
                                 Box(Modifier.fillMaxSize().layerBackdrop(backgroundBackdrop))
                             }
                             Box(Modifier.fillMaxSize().layerBackdrop(popupBackdrop)) {
-                                if (backgroundImage != null) {
-                                    Image(
-                                        bitmap = backgroundImage,
-                                        contentDescription = null,
-                                        modifier = Modifier.fillMaxSize().kyantBackgroundSource(),
-                                        contentScale = ContentScale.Crop,
-                                    )
-                                }
-                                if (oobeVisibility.showNavigation || enteringApp) {
-                                    val origin = startBounds
-                                    val home = Modifier.fillMaxSize()
-                                    Box(if (origin == null) home else home.zIndex(1f).oobeExpandFrom(
-                                        origin,
-                                        progress = { oobeRevealProgress(expansion.value) },
-                                        opacity = { if (oobeRevealProgress(expansion.value) > 0f) 1f else 0f },
-                                    )) {
+                                val origin = startBounds
+                                val homeTransition = if (origin != null) OobeTransition(expansion.value) else null
+                                val home = Modifier.fillMaxSize()
+                                Box(if (origin != null && homeTransition != null) {
+                                    home.zIndex(1f).oobeReveal(startButton, origin, homeTransition)
+                                } else home) {
+                                    if (backgroundImage != null) {
+                                        Image(
+                                            bitmap = backgroundImage,
+                                            contentDescription = null,
+                                            modifier = Modifier.fillMaxSize().kyantBackgroundSource(),
+                                            contentScale = ContentScale.Crop,
+                                        )
+                                    }
+                                    if (oobeVisibility.showNavigation || enteringApp) {
                                         key(homeSession) {
                                             AppNavigation(
                                                 externalDetailLink = externalDetailLink,
@@ -365,7 +365,7 @@ fun App(
                                     }
                                 }
                                 if (oobeVisibility.showOnboarding) {
-                                    OobeScreen(enteringApp = enteringApp, appEnterProgress = { expansion.value }) { bounds ->
+                                    OobeScreen(homeTransition, startButton) { bounds ->
                                         if (startBounds == null) {
                                             // A replay must land on the configured home tab, not the Misc route.
                                             if (oobeRequested) homeSession++

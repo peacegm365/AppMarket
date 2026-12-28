@@ -413,6 +413,7 @@ fun CollapsibleMarketScaffold(
     showNavigationIcon: Boolean = true,
     navigationIconModifier: Modifier = Modifier,
     applyWindowInsets: Boolean = true,
+    containerColor: Color = backgroundAwareContainerColor(),
     expandedContent: @Composable () -> Unit,
     content: @Composable (
         innerPadding: PaddingValues,
@@ -424,9 +425,8 @@ fun CollapsibleMarketScaffold(
     val blurEnabled = rememberBlurEnabled().value
     val glassMode = isGlassMode()
     val wallpaper = LocalPageGlassBackdrop.current
-    val background = backgroundAwareContainerColor()
     val page = if (!isRuntimeShaderSupported() || blurEnabled || wallpaper != null) {
-        rememberLayerBackdrop(backgroundColor = background)
+        rememberLayerBackdrop(backgroundColor = containerColor)
     } else null
     val backdrop = if (wallpaper != null && page != null) rememberCombinedBackdrop(wallpaper, page) else page
     val navigationIconTint = if (expandedContentBehindToolbar) {
@@ -441,7 +441,7 @@ fun CollapsibleMarketScaffold(
 
     Scaffold(
         modifier = Modifier.backgroundAwarePage(),
-        containerColor = backgroundAwareContainerColor(),
+        containerColor = containerColor,
         topBar = {
             CollapsibleContentTopAppBar(
                 title = title,
